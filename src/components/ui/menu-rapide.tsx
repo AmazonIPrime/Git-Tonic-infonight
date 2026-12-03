@@ -8,9 +8,9 @@ import { Icone } from "./icones";
 import { TuileLien } from "./tuile-lien";
 
 const FEUILLE = [
-  // Mobile : feuille en bas, à portée du pouce.
-  "fixed inset-x-0 top-auto bottom-0 m-0 max-h-[88dvh] w-full max-w-none overflow-y-auto",
-  "rounded-t-3xl border-t border-ligne bg-surface p-0 text-encre shadow-2xl backdrop:bg-encre/30",
+  // Mobile : boîte flottante en bas, à portée du pouce, détachée des bords comme les feuilles de la carte.
+  "fixed inset-x-2 top-auto bottom-[max(0.5rem,env(safe-area-inset-bottom))] m-0 max-h-[88dvh] w-auto max-w-none overflow-y-auto",
+  "rounded-3xl border border-ligne bg-surface p-0 text-encre shadow-2xl backdrop:bg-encre/25 backdrop:backdrop-blur-[2px]",
   // Grand écran : panneau ancré sous la barre, aligné sur le bouton Menu.
   "md:left-auto md:right-[max(2rem,calc((100vw-72rem)/2+2rem))] md:top-[calc(var(--hauteur-barre)+0.5rem)] md:bottom-auto md:w-[26rem] md:rounded-2xl md:border",
   // Entrée douce (coupée par prefers-reduced-motion).
@@ -54,7 +54,7 @@ export function MenuRapide() {
         aria-expanded={ouvert}
         aria-controls="menu-rapide"
         onClick={ouvrir}
-        className="inline-flex h-11 items-center gap-2 rounded-xl border border-encre bg-encre px-4 text-base font-medium text-surface shadow-sm transition-colors hover:border-encre-2 hover:bg-encre-2"
+        className="inline-flex h-11 items-center gap-2 rounded-xl border border-ligne bg-surface/96 px-3.5 text-base font-semibold text-encre shadow-md backdrop-blur-xl transition-colors hover:border-accent-700/35"
       >
         <Icone nom="menu" />
         Menu
@@ -72,7 +72,7 @@ export function MenuRapide() {
         <div className="p-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:p-5">
           <span aria-hidden="true" className="mx-auto mb-3 block h-1 w-10 rounded-full bg-ligne-forte court:mb-2 md:hidden" />
           <div className="mb-4 flex items-center justify-between gap-3 court:mb-3">
-            <h2 id="menu-rapide-titre" className="font-titre text-2xl font-medium">
+            <h2 id="menu-rapide-titre" className="text-lg font-semibold tracking-[-0.01em]">
               Aller à
             </h2>
             <Bouton variante="discret" taille="icone" aria-label="Fermer le menu" onClick={fermer}>

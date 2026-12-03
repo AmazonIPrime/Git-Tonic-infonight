@@ -12,11 +12,14 @@ describe("Barre", () => {
     expect(screen.getByRole("link", { name: "Explorateur, accueil" })).toHaveAttribute("href", "/");
     expect(screen.getByRole("button", { name: "Menu" })).toBeInTheDocument();
     expect(container.querySelector("header > div > p")).toBeNull();
+    // Sur la carte d'accueil, la barre flotte au-dessus de la carte.
+    expect(container.querySelector("header")).toHaveClass("fixed");
   });
 
   it("rappelle la page courante", () => {
     chemin = "/sante";
     const { container } = render(<Barre />);
     expect(container.querySelector("header > div > p")).toHaveTextContent("Environnement et santé");
+    expect(container.querySelector("header")).toHaveClass("sticky");
   });
 });
