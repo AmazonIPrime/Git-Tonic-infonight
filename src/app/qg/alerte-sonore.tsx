@@ -49,13 +49,37 @@ function ecrireChoix(actif: boolean) {
   for (const rappel of abonnes) rappel();
 }
 
-/** Crée l'AudioContext au besoin et le relance ; vrai quand le son peut jouer. */
-async function debloquerAudio(contexte: RefObject<AudioContext | null>): Promise<boolean> {
+function etatContexte(audio: AudioContext): EtatSon {
+  return audio.state === "running" ? "pret" : "bloque";
+}
+
+/**
+ * Crée l'AudioContext au besoin, suit son état (iOS le suspend quand l'écran se verrouille ou que l'appli passe
+ * en arrière-plan) et le relance. Le navigateur ne l'autorise que pendant un geste de l'utilisateur.
+ */
+async function debloquerAudio(contexte: RefObject<AudioContext | null>, surEtat: (son: EtatSon) => void): Promise<EtatSon> {
   const Classe = globalThis.AudioContext ?? (globalThis as GlobalAudio).webkitAudioContext;
-  if (!Classe) return false;
-  contexte.current ??= new Classe();
-  await contexte.current.resume();
-  return true;
+  if (!Classe) return "impossible";
+  try {
+    let audio = contexte.current;
+    if (!audio) {
+      const nouveau = new Classe();
+      nouveau.onstatechange = () => surEtat(etatContexte(nouveau));
+      contexte.current = audio = nouveau;
+    }
+    await audio.resume();
+    return etatContexte(audio);
+  } catch {
+    return "bloque";
+  }
+}
+
+function fermerAudio(contexte: RefObject<AudioContext | null>) {
+  const audio = contexte.current;
+  contexte.current = null;
+  if (!audio) return;
+  audio.onstatechange = null;
+  audio.close().catch(() => undefined);
 }
 
 /** Bip court généré par un oscillateur : aucun fichier son à charger. */
@@ -78,7 +102,9 @@ function vibrer(motif: number | number[]) {
 function messageSon(actif: boolean, son: EtatSon): string {
   if (!actif) return "Alertes sonores désactivées.";
   if (son === "impossible") return "Ce navigateur ne sait pas jouer de son : seule la vibration préviendra.";
-  if (son === "bloque") return "Alertes sonores activées : touche l'écran une fois pour que le navigateur autorise le son.";
+  if (son === "bloque") {
+    return "Alertes sonores activées, mais le navigateur attend un geste : touche l'écran une fois, sinon le téléphone ne pourra ni sonner ni vibrer.";
+  }
   return "Alertes sonores activées : un bip retentit quand le QG passe en ALERTE.";
 }
 
@@ -95,39 +121,41 @@ export function AlerteSonore({ statut }: Readonly<{ statut: Statut }>) {
     statutPrecedent.current = statut;
     if (!passeEnAlerte(precedent, statut)) return;
     vibrer([...MOTIF_VIBRATION_ALERTE]);
-    if (!actif) return;
-    void debloquerAudio(contexte).then((pret) => {
-      if (pret && contexte.current) bip.current = jouerBip(contexte.current);
-    });
+    // Hors d'un geste, on ne crée ni ne relance l'AudioContext : seul un contexte déjà autorisé peut sonner.
+    const audio = contexte.current;
+    if (actif && audio?.state === "running") bip.current = jouerBip(audio);
   }, [statut, actif]);
 
-  // Choix retrouvé après un rechargement : le navigateur n'autorise le son qu'après un geste sur la page.
+  // Son bloqué (rechargement, écran verrouillé) : on retente à chaque geste qui autorise l'audio sur téléphone
+  // (click, keydown ; pas pointerdown), et on n'arrête d'écouter qu'une fois le son débloqué.
   useEffect(() => {
     if (!actif || son !== "bloque") return;
     function surGeste() {
-      void debloquerAudio(contexte).then((pret) => setSon(pret ? "pret" : "impossible"));
+      void debloquerAudio(contexte, setSon).then(setSon);
     }
-    document.addEventListener("pointerdown", surGeste, { once: true });
-    document.addEventListener("keydown", surGeste, { once: true });
+    document.addEventListener("click", surGeste);
+    document.addEventListener("keydown", surGeste);
     return () => {
-      document.removeEventListener("pointerdown", surGeste);
+      document.removeEventListener("click", surGeste);
       document.removeEventListener("keydown", surGeste);
     };
   }, [actif, son]);
 
+  useEffect(() => () => fermerAudio(contexte), []);
+
   async function activer() {
+    const etat = debloquerAudio(contexte, setSon);
     ecrireChoix(true);
-    const pret = await debloquerAudio(contexte);
-    setSon(pret ? "pret" : "impossible");
-    if (pret && contexte.current) bip.current = jouerBip(contexte.current);
+    const nouveau = await etat;
+    setSon(nouveau);
+    if (nouveau === "pret" && contexte.current) bip.current = jouerBip(contexte.current);
   }
 
   function couper() {
     bip.current?.stop();
     bip.current = null;
     vibrer(0);
-    void contexte.current?.close();
-    contexte.current = null;
+    fermerAudio(contexte);
     setSon("bloque");
     ecrireChoix(false);
   }

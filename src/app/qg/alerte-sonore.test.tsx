@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   DUREE_BIP_S,
@@ -12,20 +12,29 @@ import { AlerteSonore, CLE_ALERTES_SONORES } from "./alerte-sonore";
 const oscillateur = { type: "", frequency: { value: 0 }, connect: vi.fn((n: unknown) => n), start: vi.fn(), stop: vi.fn() };
 const volume = { gain: { value: 0 }, connect: vi.fn((n: unknown) => n) };
 let contextes: FauxContexte[] = [];
+/** Réponse du navigateur à resume() : autorisé, laissé suspendu (pas de geste valable) ou rejeté. */
+let autorisation: "oui" | "non" | "erreur" = "oui";
 
-/** AudioContext factice : suspendu jusqu'à resume(), comme dans un navigateur sans geste de l'utilisateur. */
+/** AudioContext factice : suspendu jusqu'à un resume() autorisé, comme dans un navigateur. */
 class FauxContexte {
-  state = "suspended";
+  state: AudioContextState = "suspended";
+  onstatechange: (() => void) | null = null;
   currentTime = 2;
   destination = { nom: "haut-parleur" };
   resume = vi.fn(async () => {
-    this.state = "running";
+    if (autorisation === "erreur") throw new Error("refusé");
+    if (autorisation === "oui") this.changer("running");
   });
-  close = vi.fn(async () => {});
+  close = vi.fn(async () => this.changer("closed"));
   createOscillator = vi.fn(() => oscillateur);
   createGain = vi.fn(() => volume);
   constructor() {
     contextes.push(this);
+  }
+  /** iOS suspend le contexte quand l'écran se verrouille ou que l'appli passe en arrière-plan. */
+  changer(etat: AudioContextState) {
+    this.state = etat;
+    this.onstatechange?.();
   }
 }
 
@@ -48,10 +57,17 @@ function message() {
   return screen.getByRole("status");
 }
 
+async function geste(evenement: "click" | "keyDown" | "pointerDown" = "click") {
+  await act(async () => fireEvent[evenement](document.body, { key: "Enter" }));
+}
+
+const BLOQUE = "touche l'écran une fois, sinon le téléphone ne pourra ni sonner ni vibrer";
+
 describe("alerte sonore du QG", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     contextes = [];
+    autorisation = "oui";
     vi.stubGlobal("AudioContext", FauxContexte);
     vi.stubGlobal("navigator", { vibrate });
   });
@@ -108,13 +124,70 @@ describe("alerte sonore du QG", () => {
     expect(vibrate).not.toHaveBeenCalled();
   });
 
-  it("retrouve le choix après un rechargement et attend un geste pour débloquer le son", async () => {
+  it("retrouve le choix après un rechargement et attend un geste valable sur téléphone pour débloquer le son", async () => {
     localStorage.setItem(CLE_ALERTES_SONORES, "oui");
     afficher("ok");
-    expect(message()).toHaveTextContent("touche l'écran une fois");
-    await act(async () => fireEvent.pointerDown(document.body));
+    expect(message()).toHaveTextContent(BLOQUE);
+    await geste("pointerDown");
+    expect(contextes).toHaveLength(0);
+    await geste("click");
     expect(contextes[0].resume).toHaveBeenCalled();
     expect(message()).toHaveTextContent("un bip retentit");
+  });
+
+  it("se débloque aussi au clavier", async () => {
+    localStorage.setItem(CLE_ALERTES_SONORES, "oui");
+    afficher("ok");
+    await geste("keyDown");
+    expect(message()).toHaveTextContent("un bip retentit");
+  });
+
+  it("continue d'écouter les gestes tant que le navigateur refuse le son, puis arrête", async () => {
+    localStorage.setItem(CLE_ALERTES_SONORES, "oui");
+    afficher("ok");
+    autorisation = "non";
+    await geste();
+    autorisation = "erreur";
+    await geste();
+    expect(message()).toHaveTextContent(BLOQUE);
+    autorisation = "oui";
+    await geste();
+    expect(message()).toHaveTextContent("un bip retentit");
+    await geste();
+    expect(contextes[0].resume).toHaveBeenCalledTimes(3);
+  });
+
+  it("repasse en bloqué quand le téléphone suspend le son, et se réarme au geste suivant", async () => {
+    const rafraichir = afficher("ok");
+    await cliquer("Activer les alertes sonores");
+    act(() => contextes[0].changer("suspended"));
+    expect(message()).toHaveTextContent(BLOQUE);
+    oscillateur.start.mockClear();
+    await rafraichir("alerte");
+    expect(oscillateur.start).not.toHaveBeenCalled();
+    await geste();
+    expect(message()).toHaveTextContent("un bip retentit");
+  });
+
+  it("reste juste quand la création de l'AudioContext échoue", async () => {
+    vi.stubGlobal(
+      "AudioContext",
+      class {
+        constructor() {
+          throw new Error("trop de contextes audio");
+        }
+      },
+    );
+    afficher("ok");
+    await cliquer("Activer les alertes sonores");
+    expect(message()).toHaveTextContent(BLOQUE);
+  });
+
+  it("ferme l'AudioContext quand la page est quittée", async () => {
+    afficher("ok");
+    await cliquer("Activer les alertes sonores");
+    cleanup();
+    expect(contextes[0].close).toHaveBeenCalled();
   });
 
   it("coupe le son, la vibration et oublie le choix", async () => {
