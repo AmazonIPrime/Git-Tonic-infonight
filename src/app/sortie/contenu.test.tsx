@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { listerEquipements } from "@/lib/data/sortie";
 import { ContenuSortie } from "./contenu";
 
+vi.mock("@/defis/data-detective/controle-paquetage", () => ({ ControlePaquetage: () => <p>Contrôle des doublons</p> }));
 vi.mock("next/server", () => ({ connection: vi.fn() }));
 vi.mock("@/lib/data/sortie", () => ({ listerEquipements: vi.fn() }));
 vi.mock("./actions", () => ({ ajouter: vi.fn(), supprimer: vi.fn() }));
@@ -29,6 +30,7 @@ describe("contenu de la page sortie", () => {
     ]);
     await afficher({ heures: "2", difficulte: "facile" });
     expect(screen.getByText("PAS PRÊT")).toBeInTheDocument();
+    expect(screen.getByText("Contrôle des doublons")).toBeInTheDocument();
     expect(screen.getByText("Radio : non opérationnel.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Retirer Radio" })).toBeInTheDocument();
   });

@@ -1,4 +1,5 @@
 import { connection } from "next/server";
+import { ControlePaquetage } from "@/defis/data-detective/controle-paquetage";
 import { listerEquipements, type EquipementEnregistre } from "@/lib/data/sortie";
 import { CATEGORIES, DIFFICULTES, DUREE_MAX_HEURES, evaluerPaquetage, lireSortie } from "@/lib/domain/sortie";
 import { ajouter, supprimer } from "./actions";
@@ -48,6 +49,8 @@ export async function ContenuSortie({ searchParams }: Readonly<{ searchParams: P
       </form>
 
       <Verdict equipements={equipements} heures={heures} difficulte={difficulte} />
+
+      <ControlePaquetage searchParams={searchParams} />
 
       <section>
         <h2 className="text-xl font-bold">Mon équipement</h2>
