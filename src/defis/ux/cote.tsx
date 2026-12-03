@@ -11,6 +11,8 @@ export function coteCourte(c: Cote): string {
   return `${pourcent(c.moyenne)} (${pourcent(c.bas)} à ${pourcent(c.haut)})`;
 }
 
+export const detailObservations = (c: Cote) => `${c.propres} observation(s) propre(s), ${c.empruntees} empruntée(s)`;
+
 export function TexteCote({ cote, genre }: Readonly<{ cote: Cote; genre: Genre }>) {
   const total = observations(cote);
   if (total === 0) {

@@ -17,6 +17,8 @@ export type Carte = {
 type Controle = {
   genre: Genre;
   libelle: string;
+  /** Famille de problèmes calculés que ce contrôle permet de constater. */
+  constate?: "charge" | "etat";
   concerne: (e: Equipement) => boolean;
   consigne: (e: Equipement) => string;
 };
@@ -35,37 +37,53 @@ const CONTROLES: readonly Controle[] = [
   {
     genre: "fonctionnement",
     libelle: "essai réel",
+    constate: "etat",
     concerne: (e) => !consommable(e),
     consigne: (e) => `Essaie « ${e.nom} » pour de vrai : il s'allume, répond et rien n'est cassé ?`,
   },
   {
     genre: "conservation",
     libelle: "état et fermeture",
+    constate: "etat",
     concerne: consommable,
     consigne: (e) => `Inspecte « ${e.nom} » : fermé, sans fuite, pas abîmé par la chaleur ou le sable ?`,
   },
   {
     genre: "batterie",
     libelle: "charge de la batterie",
+    constate: "charge",
     concerne: electrique,
     consigne: (e) => `Lis la charge de « ${e.nom} » : au moins les ${e.batterie} % saisis ?`,
   },
   {
     genre: "connectique",
     libelle: "câble et chargeur",
+    constate: "charge",
     concerne: electrique,
     consigne: (e) => `Branche le câble de « ${e.nom} » : le bon connecteur est là et la charge démarre ?`,
   },
 ];
 
-function cartesEquipement(e: Equipement, problemes: readonly string[]): Carte[] {
-  const signalements = problemes.filter((p) => p.startsWith(`${e.nom} : `));
+/**
+ * Problèmes calculés pour un équipement, rangés en deux familles. On ne lit pas les règles :
+ * on redemande le calcul sans la batterie, ce qui disparaît relève de la charge.
+ */
+function problemesDe(e: Equipement, sortie: Sortie | null) {
+  if (!sortie) return { charge: [], etat: [] };
+  const calculer = (x: Equipement) =>
+    evaluerPaquetage([x], sortie.heures, sortie.difficulte).problemes.filter((p) => p.startsWith(`${x.nom} : `));
+  const etat = calculer({ ...e, batterie: null, autonomie: null });
+  return { charge: calculer(e).filter((p) => !etat.includes(p)), etat };
+}
+
+function cartesEquipement(e: Equipement, sortie: Sortie | null): Carte[] {
+  const problemes = problemesDe(e, sortie);
   return CONTROLES.filter((c) => c.concerne(e)).map((c) => ({
     cle: `${c.genre}:${e.nom.toLocaleLowerCase("fr")}`,
     genre: c.genre,
     titre: `${e.nom} : ${c.libelle}`,
     consigne: c.consigne(e),
-    signalements,
+    signalements: c.constate ? problemes[c.constate] : [],
   }));
 }
 
@@ -83,15 +101,24 @@ function carteAlerte(probleme: string): Carte {
   };
 }
 
+/** Deux lignes du même nom donnent la même carte : on la garde une fois, avec tous ses signalements. */
+function fusionner(cartes: readonly Carte[]): Carte[] {
+  const parCle = new Map<string, Carte>();
+  for (const c of cartes) {
+    const deja = parCle.get(c.cle);
+    parCle.set(c.cle, deja ? { ...deja, signalements: [...new Set([...deja.signalements, ...c.signalements])] } : c);
+  }
+  return [...parCle.values()];
+}
+
 /**
  * Les problèmes viennent d'`evaluerPaquetage` : aucune règle de la sortie n'est recopiée ici.
  * Sans sortie choisie, le paquet ne contient que les contrôles d'équipement.
  */
 export function construirePaquet(equipements: readonly Equipement[], sortie: Sortie | null): Carte[] {
   const problemes = sortie ? evaluerPaquetage(equipements, sortie.heures, sortie.difficulte).problemes : [];
-  const cartes = equipements.flatMap((e) => cartesEquipement(e, problemes));
+  const cartes = equipements.flatMap((e) => cartesEquipement(e, sortie));
   const rattaches = new Set(cartes.flatMap((c) => c.signalements));
   const alertes = problemes.filter((p) => !rattaches.has(p)).map(carteAlerte);
-  // Deux lignes du même nom donnent la même carte : on n'en garde qu'une.
-  return [...new Map([...alertes, ...cartes].map((c) => [c.cle, c])).values()];
+  return fusionner([...alertes, ...cartes]);
 }

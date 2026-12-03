@@ -37,7 +37,7 @@ describe("tirage de vérification", () => {
     expect(screen.getByRole("button", { name: "Tirer une carte" })).toBeInTheDocument();
     expect(screen.getByText(/Pioche : 2 carte\(s\), dont 0 prioritaire/)).toBeInTheDocument();
     expect(screen.getByText(/Indique durée et difficulté/)).toBeInTheDocument();
-    expect(screen.getByText("Gourde : présence : non informative, 0 observation(s)")).toBeInTheDocument();
+    expect(screen.getByText("Gourde : présence : non informative, 0 observation(s) propre(s), 0 empruntée(s)")).toBeInTheDocument();
   });
 
   it("montre la carte en main, sa priorité et sa cote non informative", async () => {

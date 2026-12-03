@@ -1,5 +1,5 @@
 /** Ce que la dernière réponse a appris au tirage, et le tableau des cotes. */
-import { coteCourte, observations } from "./cote";
+import { coteCourte, detailObservations, observations } from "./cote";
 import { coter, type Observation } from "./cotes";
 import type { Carte } from "./paquet";
 
@@ -43,7 +43,7 @@ export function TableauDesCotes({ paquet, historique }: Readonly<{ paquet: Carte
       <ul className="list-disc pl-6">
         {lignes.map(({ carte, cote }) => (
           <li key={carte.cle}>
-            {carte.titre} : {coteCourte(cote)}, {observations(cote)} observation(s)
+            {carte.titre} : {coteCourte(cote)}, {detailObservations(cote)}
           </li>
         ))}
       </ul>
