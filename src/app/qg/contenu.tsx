@@ -6,7 +6,7 @@ import {
   evaluerEtat,
   type EtatExplorateur,
   type Statut,
-  type TypeSigne,
+  type TypeEvenement,
 } from "@/lib/domain/qg";
 import { Activite } from "./activite";
 import { AlerteSonore } from "./alerte-sonore";
@@ -20,10 +20,11 @@ const STATUTS: Record<Statut, { libelle: string; bordure: string }> = {
   surveiller: { libelle: "À SURVEILLER", bordure: "border-amber-500" },
   alerte: { libelle: "ALERTE", bordure: "border-red-600" },
 };
-const SIGNES: Record<TypeSigne, string> = {
+const SIGNES: Record<TypeEvenement, string> = {
   checkin: "« Je vais bien »",
   mouvement: "mouvement détecté",
   test: "test de vigilance",
+  relance_sans_reponse: "pas de réponse à « Tout va bien ? »",
 };
 
 function EtatQg({ etat }: Readonly<{ etat: EtatExplorateur }>) {
@@ -44,7 +45,8 @@ function EtatQg({ etat }: Readonly<{ etat: EtatExplorateur }>) {
           </li>
         ))}
       </ul>
-      <p className="mt-2 text-sm">Alerte si aucun signe de vie depuis {INACTIVITE_MAX_MINUTES} min ou si la vigilance est dégradée.</p>
+      <p className="mt-2 text-sm">Alerte si aucun signe de vie depuis {INACTIVITE_MAX_MINUTES} min, si l&apos;explorateur ne répond pas à la relance
+        « Tout va bien ? » ou si la vigilance est dégradée.</p>
     </section>
   );
 }
@@ -61,7 +63,7 @@ function Historique({ tests, signes }: Readonly<{ tests: TestLu[]; signes: Signe
           </li>
         ))}
       </ul>
-      <h3 className="text-lg font-bold">Derniers check-ins et mouvements</h3>
+      <h3 className="text-lg font-bold">Derniers check-ins, mouvements et relances</h3>
       {signes.length === 0 && <p>Aucun check-in ni mouvement enregistré : touche « Je vais bien ».</p>}
       <ul>
         {signes.map((s) => (

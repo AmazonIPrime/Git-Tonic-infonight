@@ -63,4 +63,16 @@ describe("contenu de la page QG", () => {
     expect(screen.getByText("Aucun signe de vie depuis 120 min.")).toBeInTheDocument();
     expect(screen.getByText("Dernier test : vigilance dégradée.")).toBeInTheDocument();
   });
+
+  it("passe en alerte tout de suite quand l'explorateur ne répond pas à la relance", async () => {
+    vi.mocked(listerSignesVie).mockReturnValue([
+      { id: 2, date: "2026-12-03T21:58:00.000Z", type: "relance_sans_reponse", intensite: null },
+      { id: 1, date: "2026-12-03T21:35:00.000Z", type: "checkin", intensite: null },
+    ]);
+    await afficher();
+    expect(screen.getByText("ALERTE")).toBeInTheDocument();
+    expect(screen.getByText("L'explorateur ne répond pas à la relance « Tout va bien ? » (signalé il y a 2 min).")).toBeInTheDocument();
+    expect(screen.getAllByRole("listitem").map((li) => li.textContent)).toContain(`${formaterHorodatage("2026-12-03T21:58:00.000Z")} : pas de réponse à « Tout va bien ? »`);
+    expect(screen.getByText(/Dernier signe de vie/)).toHaveTextContent("« Je vais bien »");
+  });
 });

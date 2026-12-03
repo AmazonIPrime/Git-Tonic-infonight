@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { listerSignesVie, listerTests } from "@/lib/data/qg";
 import { fermerDb } from "@/lib/db/connexion";
 import { ECART_RELEVES_MOUVEMENT_MS, INTENSITE_MAX } from "@/lib/domain/qg";
-import { envoyerTestVigilance, signalerBienEtre, signalerMouvement } from "./actions";
+import { envoyerTestVigilance, signalerBienEtre, signalerMouvement, signalerRelanceSansReponse } from "./actions";
 
 vi.mock("next/cache", () => ({ refresh: vi.fn() }));
 
@@ -59,5 +59,20 @@ describe("actions du QG", () => {
   it("plafonne une chute violente au lieu de la rejeter", async () => {
     expect(await signalerMouvement(900)).toBe(true);
     expect(listerSignesVie()).toMatchObject([{ type: "mouvement", intensite: INTENSITE_MAX }]);
+  });
+
+  it("signale une relance sans réponse une seule fois, jusqu'au prochain signe de vie", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-03T22:00:00Z"));
+    await signalerRelanceSansReponse();
+    vi.setSystemTime(new Date("2026-12-03T22:00:10Z"));
+    await signalerRelanceSansReponse();
+    expect(listerSignesVie().map((s) => s.type)).toEqual(["relance_sans_reponse"]);
+    vi.setSystemTime(new Date("2026-12-03T22:01:00Z"));
+    await signalerBienEtre();
+    vi.setSystemTime(new Date("2026-12-03T22:30:00Z"));
+    await signalerRelanceSansReponse();
+    expect(listerSignesVie().map((s) => s.type)).toEqual(["relance_sans_reponse", "checkin", "relance_sans_reponse"]);
+    expect(refresh).toHaveBeenCalledTimes(4);
   });
 });
