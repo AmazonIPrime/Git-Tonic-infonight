@@ -1,0 +1,11 @@
+# Jobs CI du défi « data-detective » (propriétaire : responsable du défi).
+# Règles : jobs préfixés « data-detective: », lancés seulement si le périmètre du défi change,
+# allow_failure tant qu'ils sont expérimentaux, moins de 10 min, rien de lourd.
+# Exemple à activer (retirer le point devant le nom) :
+.data-detective:exemple:
+  stage: verifier
+  rules:
+    - changes: ["src/defis/data-detective/**/*"]
+  allow_failure: true
+  script:
+    - echo "job du défi data-detective"

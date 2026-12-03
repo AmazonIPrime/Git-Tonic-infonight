@@ -1,0 +1,11 @@
+# Jobs CI du défi « greenskill » (propriétaire : responsable du défi).
+# Règles : jobs préfixés « greenskill: », lancés seulement si le périmètre du défi change,
+# allow_failure tant qu'ils sont expérimentaux, moins de 10 min, rien de lourd.
+# Exemple à activer (retirer le point devant le nom) :
+.greenskill:exemple:
+  stage: verifier
+  rules:
+    - changes: ["src/defis/greenskill/**/*"]
+  allow_failure: true
+  script:
+    - echo "job du défi greenskill"
