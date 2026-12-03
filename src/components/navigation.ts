@@ -4,6 +4,9 @@ export type EntreeNavigation = { readonly href: string; readonly titre: string; 
 
 export const ACCUEIL = { href: "/", titre: "Accueil", resume: "Vue d'ensemble", icone: "accueil" } as const satisfies EntreeNavigation;
 
+/** La carte plein écran : GPS, itinéraire et météo en direct. */
+export const CARTE = { href: "/carte", titre: "Carte", resume: "GPS, itinéraire et météo", icone: "localiser" } as const satisfies EntreeNavigation;
+
 /** Routes des chantiers, posées d'avance pour que personne n'ait à modifier le layout. */
 export const CHANTIERS = [
   { href: "/cockpit", titre: "Cockpit", chantier: "C1", resume: "Position, météo et alertes", icone: "boussole" },
@@ -21,5 +24,12 @@ export function chantierCourant(chemin: string): EntreeNavigation | undefined {
 
 /** Entrée de la page courante (la route ou une sous-route), l'accueil sinon. */
 export function entreeCourante(chemin: string): EntreeNavigation {
+  if (chemin === CARTE.href) return CARTE;
   return chantierCourant(chemin) ?? ACCUEIL;
+}
+
+/** Route du menu à marquer « page courante » : accueil, carte ou chantier ; aucune sur une page inconnue. */
+export function routeCourante(chemin: string): string | undefined {
+  if (chemin === ACCUEIL.href || chemin === CARTE.href) return chemin;
+  return chantierCourant(chemin)?.href;
 }

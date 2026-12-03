@@ -2,8 +2,9 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { ACCUEIL, CHANTIERS, chantierCourant } from "@/components/navigation";
+import { ACCUEIL, CARTE, CHANTIERS, routeCourante } from "@/components/navigation";
 import { Bouton } from "./bouton";
+import { cx } from "./classes";
 import { Icone } from "./icones";
 import { BoutonTheme } from "./theme";
 import { TuileLien } from "./tuile-lien";
@@ -20,13 +21,16 @@ const FEUILLE = [
   "open:translate-y-0 open:opacity-100 starting:open:translate-y-2 starting:open:opacity-0",
 ].join(" ");
 
-/** Bouton « Menu » toujours visible et panneau de grosses tuiles (dialog natif : focus piégé, Échap, retour du focus). */
-export function MenuRapide() {
+/**
+ * Bouton « Menu » toujours visible et panneau de grosses tuiles (dialog natif : focus piégé, Échap, retour du focus).
+ * `iconeSeule` : bouton carré de 48 px sans le mot (en-tête de la carte), le nom reste pour les lecteurs d'écran.
+ */
+export function MenuRapide({ iconeSeule = false }: Readonly<{ iconeSeule?: boolean }>) {
   const ref = useRef<HTMLDialogElement>(null);
   const [ouvert, setOuvert] = useState(false);
   const chemin = usePathname();
-  /** Page courante : une route de chantier (ou sous-route), l'accueil à la racine seulement ; aucune sur une page inconnue (404). */
-  const courante = chemin === "/" ? "/" : chantierCourant(chemin)?.href;
+  /** Page courante : accueil, carte ou route de chantier (ou sous-route) ; aucune sur une page inconnue (404). */
+  const courante = routeCourante(chemin);
 
   // Une navigation ferme le menu : opération DOM, l'état suit via onClose.
   useEffect(() => {
@@ -56,10 +60,13 @@ export function MenuRapide() {
         aria-expanded={ouvert}
         aria-controls="menu-rapide"
         onClick={ouvrir}
-        className="inline-flex h-11 items-center gap-2 rounded-xl border border-ligne bg-surface/96 px-3.5 text-base font-semibold text-encre shadow-md backdrop-blur-xl transition-colors hover:border-accent-700/35"
+        className={cx(
+          "inline-flex items-center gap-2 rounded-xl border border-ligne bg-surface/96 text-base font-semibold text-encre shadow-md backdrop-blur-xl transition-colors hover:border-accent-700/35",
+          iconeSeule ? "size-12 justify-center" : "h-11 px-3.5",
+        )}
       >
-        <Icone nom="menu" />
-        Menu
+        <Icone nom="menu" taille={iconeSeule ? 22 : 20} />
+        {iconeSeule ? <span className="sr-only">Menu</span> : "Menu"}
       </button>
       <dialog
         id="menu-rapide"
@@ -86,7 +93,10 @@ export function MenuRapide() {
             {/* Téléphone : une colonne de rangées de 56 px, titre seul (tient sans défiler à 390 × 844). Plus large : grille de tuiles. */}
             <ul className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 sm:gap-2">
               <li className="sm:col-span-2">
-                <TuileLien variante="ligne" {...ACCUEIL} actif={courante === "/"} onClick={fermer} />
+                <TuileLien variante="ligne" {...ACCUEIL} actif={courante === ACCUEIL.href} onClick={fermer} />
+              </li>
+              <li className="sm:col-span-2">
+                <TuileLien variante="ligne" {...CARTE} actif={courante === CARTE.href} onClick={fermer} />
               </li>
               {CHANTIERS.map((c) => (
                 <li key={c.href}>

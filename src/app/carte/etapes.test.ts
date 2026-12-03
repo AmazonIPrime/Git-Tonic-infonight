@@ -1,0 +1,59 @@
+import { describe, expect, it } from "vitest";
+import { lireReponseItineraire, lireResultatsRecherche, MA_POSITION, nomPropose, pointDe, resumeCourt, urlItineraire, urlRecherche, type Affichage } from "./etapes";
+
+const a = { lat: -24.7, lon: 15.3 };
+const b = { lat: -24.8, lon: 15.4 };
+const resume = { distanceM: 12_400, deniveleMonteeM: 120.4, deniveleDescenteM: 80.6, dureeH: 3.17, altitudesIncompletes: false };
+
+describe("étapes", () => {
+  it("prend la position GPS pour « Ma position », le point choisi sinon", () => {
+    expect(pointDe(MA_POSITION, a)).toBe(a);
+    expect(pointDe(MA_POSITION, null)).toBeNull();
+    expect(pointDe({ nom: "Camp", point: b, genre: "lieu" }, a)).toBe(b);
+  });
+
+  it("construit les adresses du serveur de l'appli (URL relatives), position arrondie au kilomètre", () => {
+    expect(urlItineraire(a, b)).toBe("/api/geo/itineraire?de=-24.7%2C15.3&a=-24.8%2C15.4");
+    expect(urlRecherche("Sossus", null)).toBe("/api/geo/recherche?q=Sossus");
+    expect(urlRecherche("Sossus", { lat: -24.71234, lon: 15.30987 })).toBe("/api/geo/recherche?q=Sossus&lat=-24.71&lon=15.31");
+  });
+
+  it("propose un nom borné à 80 caractères", () => {
+    expect(nomPropose(MA_POSITION, { nom: "Sossusvlei", point: b, genre: "adresse" })).toBe("De Ma position à Sossusvlei");
+    expect(nomPropose(MA_POSITION, { nom: "x".repeat(200), point: b, genre: "adresse" })).toHaveLength(80);
+  });
+
+  it("résume l'itinéraire en une ligne", () => {
+    const affichage: Affichage = { titre: "Vers B", mode: "vol-oiseau", source: "s", points: [a, b], resume, nomPropose: null };
+    expect(resumeCourt(affichage)).toBe("12,4 km · 3 h 10 de marche · à vol d'oiseau, hors piste");
+  });
+});
+
+describe("lireReponseItineraire", () => {
+  const bonne = { itineraire: { mode: "pied", points: [a, b], source: "OSRM" }, resume };
+
+  it("lit une réponse complète", () => {
+    expect(lireReponseItineraire(bonne)).toEqual({ itineraire: { mode: "pied", points: [a, b], source: "OSRM" }, resume });
+  });
+
+  it.each([
+    ["rien", null],
+    ["sans résumé", { itineraire: bonne.itineraire }],
+    ["mode inconnu", { ...bonne, itineraire: { ...bonne.itineraire, mode: "voiture" } }],
+    ["un seul point", { ...bonne, itineraire: { ...bonne.itineraire, points: [a] } }],
+    ["point faux", { ...bonne, itineraire: { ...bonne.itineraire, points: [a, { lat: 200, lon: 0 }] } }],
+    ["source absente", { ...bonne, itineraire: { mode: "pied", points: [a, b] } }],
+    ["distance absente", { ...bonne, resume: { ...resume, distanceM: "12" } }],
+  ])("refuse une réponse %s", (_, json) => {
+    expect(lireReponseItineraire(json)).toBeNull();
+  });
+});
+
+describe("lireResultatsRecherche", () => {
+  it("garde les résultats bien formés", () => {
+    const bon = { nom: "Sossusvlei", detail: "Hardap, Namibie", lat: -24.73, lon: 15.29 };
+    expect(lireResultatsRecherche({ resultats: [bon, { nom: "x" }, null] })).toEqual([bon]);
+    expect(lireResultatsRecherche({})).toEqual([]);
+    expect(lireResultatsRecherche(null)).toEqual([]);
+  });
+});

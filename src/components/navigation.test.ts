@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ACCUEIL, CHANTIERS, chantierCourant, entreeCourante } from "./navigation";
+import { ACCUEIL, CARTE, CHANTIERS, chantierCourant, entreeCourante, routeCourante } from "./navigation";
 
 describe("entreeCourante", () => {
   it("reconnaît l'accueil, une route et une sous-route", () => {
@@ -21,6 +21,16 @@ describe("entreeCourante", () => {
 
 describe("entrées de navigation", () => {
   it("ont toutes un résumé court", () => {
-    for (const e of [ACCUEIL, ...CHANTIERS]) expect(e.resume.length).toBeLessThanOrEqual(40);
+    for (const e of [ACCUEIL, CARTE, ...CHANTIERS]) expect(e.resume.length).toBeLessThanOrEqual(40);
+  });
+});
+
+describe("carte et page courante", () => {
+  it("reconnaît la carte, l'accueil et les chantiers, rien sur une page inconnue", () => {
+    expect(entreeCourante("/carte")).toBe(CARTE);
+    expect(routeCourante("/carte")).toBe("/carte");
+    expect(routeCourante("/")).toBe("/");
+    expect(routeCourante("/qg/relance")).toBe("/qg");
+    expect(routeCourante("/inconnue")).toBeUndefined();
   });
 });

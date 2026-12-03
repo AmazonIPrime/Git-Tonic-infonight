@@ -37,7 +37,7 @@ describe("MenuRapide", () => {
     ouvrir();
     expect(boutonMenu()).toHaveAttribute("aria-expanded", "true");
     const liens = screen.getAllByRole("link");
-    expect(liens.map((l) => l.getAttribute("href"))).toEqual(["/", ...CHANTIERS.map((c) => c.href)]);
+    expect(liens.map((l) => l.getAttribute("href"))).toEqual(["/", "/carte", ...CHANTIERS.map((c) => c.href)]);
     const courant = screen.getByRole("link", { name: /Planifier un trajet/ });
     expect(courant).toHaveAttribute("aria-current", "page");
     expect(courant).toHaveFocus();
@@ -111,6 +111,15 @@ describe("MenuRapide", () => {
     expect(screen.queryByText("Tu es ici")).not.toBeInTheDocument();
     expect(liens[0]).toHaveAttribute("href", "/");
     expect(liens[0]).toHaveFocus();
+  });
+
+  it("en icône seule (en-tête de la carte), garde son nom accessible et marque la carte comme page courante", () => {
+    chemin = "/carte";
+    render(<MenuRapide iconeSeule />);
+    expect(boutonMenu()).toHaveClass("size-12");
+    expect(boutonMenu()).toHaveTextContent(/^Menu$/);
+    ouvrir();
+    expect(screen.getByRole("link", { name: /^Carte/ })).toHaveAttribute("aria-current", "page");
   });
 
   it("ne fait rien si on le ferme déjà fermé", () => {

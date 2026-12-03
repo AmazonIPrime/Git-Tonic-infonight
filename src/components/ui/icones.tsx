@@ -26,7 +26,9 @@ export type NomIcone =
   | "ok"
   | "info"
   | "lune"
-  | "soleil";
+  | "soleil"
+  | "retour"
+  | "recherche";
 
 /** Point plein (cercles marqués « point » dans le dessin) : rempli, sans trait. */
 function Point({ cx: x, cy: y, r = 0.9 }: Readonly<{ cx: number; cy: number; r?: number }>) {
@@ -44,6 +46,13 @@ const CHEMINS: Record<NomIcone, ReactNode> = {
     </>
   ),
   fermer: <path d="M6 6l12 12M18 6 6 18" />,
+  retour: <path d="M19 12H5M11 6l-6 6 6 6" />,
+  recherche: (
+    <>
+      <circle cx="10.5" cy="10.5" r="6" />
+      <path d="m15 15 5 5" />
+    </>
+  ),
   accueil: <path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z" />,
   boussole: (
     <>
