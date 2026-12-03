@@ -1,0 +1,69 @@
+import { render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import type { ProtocoleResume } from "@/lib/data/protocoles";
+import { FormulaireProtocole, ListeProtocoles } from "./liste";
+
+vi.mock("./actions", () => ({ creer: vi.fn() }));
+
+const maintenant = new Date("2026-12-03T21:00:00Z");
+const resume: ProtocoleResume = {
+  id: 1,
+  nom: "Panneaux",
+  categorie: "énergie",
+  periodiciteJours: 7,
+  creeLe: "2026-11-20T08:00:00Z",
+  nombreEtapes: 2,
+  derniereExecution: "2026-12-01T08:00:00Z",
+  dernierConforme: true,
+};
+
+describe("liste des protocoles", () => {
+  it("invite à créer le premier protocole", () => {
+    render(<ListeProtocoles protocoles={[]} maintenant={maintenant} />);
+    expect(screen.getByText(/Aucun protocole pour l'instant/)).toBeInTheDocument();
+  });
+
+  it("met les retards en haut et les signale", () => {
+    render(
+      <ListeProtocoles
+        maintenant={maintenant}
+        protocoles={[
+          resume,
+          { ...resume, id: 2, nom: "Bilan", periodiciteJours: 1, dernierConforme: false },
+          { ...resume, id: 3, nom: "Camp", periodiciteJours: null, derniereExecution: null, dernierConforme: null },
+        ]}
+      />,
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent("1 protocole en retard ou à refaire");
+    const liens = screen.getAllByRole("link");
+    expect(liens.map((l) => l.textContent)).toEqual(["Exécuter Bilan", "Exécuter Camp", "Exécuter Panneaux"]);
+    expect(liens[0]).toHaveAttribute("href", "/protocoles?protocole=2");
+    expect(screen.getByText("EN RETARD de 1 jour (dû le 2026-12-02)")).toBeInTheDocument();
+    expect(screen.getByText(/Dernière exécution NON CONFORME/)).toBeInTheDocument();
+    expect(screen.getByText(/Dernière exécution conforme/)).toBeInTheDocument();
+    expect(screen.getByText(/Jamais exécuté/)).toBeInTheDocument();
+  });
+
+  it("compte dans le bandeau un périodique jamais fait et un ponctuel non conforme", () => {
+    render(
+      <ListeProtocoles
+        maintenant={maintenant}
+        protocoles={[
+          { ...resume, id: 1, nom: "Robot", derniereExecution: null, dernierConforme: null },
+          { ...resume, id: 2, nom: "Radio", periodiciteJours: null, dernierConforme: false },
+        ]}
+      />,
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent("2 protocoles en retard ou à refaire");
+    expect(screen.getByText("EN RETARD de 13 jours (dû le 2026-11-20)")).toBeInTheDocument();
+    expect(screen.getByText("À REFAIRE : dernière exécution non conforme")).toBeInTheDocument();
+  });
+
+  it("propose le formulaire de création et signale une saisie refusée", () => {
+    const { rerender } = render(<FormulaireProtocole erreur={null} />);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    rerender(<FormulaireProtocole erreur="30 étapes au plus." />);
+    expect(screen.getByRole("alert")).toHaveTextContent("Protocole non créé. 30 étapes au plus.");
+    expect(screen.getByRole("button", { name: "Créer le protocole" })).toBeInTheDocument();
+  });
+});

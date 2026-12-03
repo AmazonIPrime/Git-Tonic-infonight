@@ -1,0 +1,174 @@
+import { describe, expect, it } from "vitest";
+import {
+  calculerEcheance,
+  conformiteGlobale,
+  estUrgent,
+  formaterDate,
+  libelleEcheance,
+  libellePeriodicite,
+  messageErreurSaisie,
+  lireEtapes,
+  lireIdentifiant,
+  trierParEcheance,
+  validerExecution,
+  validerProtocole,
+  type ErreurSaisie,
+  type SuiviProtocole,
+} from "./protocoles";
+
+describe("saisie des protocoles", () => {
+  it("lit une étape par ligne avec son critère facultatif", () => {
+    expect(lireEtapes("Mesurer la tension | tension ≥ 12 V\r\n\n  Nettoyer les panneaux  \nVérifier |  ")).toEqual([
+      { libelle: "Mesurer la tension", critere: "tension ≥ 12 V" },
+      { libelle: "Nettoyer les panneaux", critere: null },
+      { libelle: "Vérifier", critere: null },
+    ]);
+  });
+
+  it("valide un protocole périodique ou ponctuel", () => {
+    expect(validerProtocole({ nom: " Panneaux ", categorie: "énergie", periodicite: "7", etapes: "Nettoyer" })).toEqual({
+      protocole: { nom: "Panneaux", categorie: "énergie", periodiciteJours: 7, etapes: [{ libelle: "Nettoyer", critere: null }] },
+    });
+    expect(validerProtocole({ nom: "Bilan", categorie: "santé", periodicite: "", etapes: "Pouls" })).toMatchObject({
+      protocole: { periodiciteJours: null },
+    });
+  });
+
+  it("refuse une saisie incomplète ou incohérente en nommant la raison", () => {
+    const ok = { nom: "Bilan", categorie: "santé", periodicite: "1", etapes: "Pouls" };
+    const refus: [Record<string, unknown>, ErreurSaisie][] = [
+      [{ nom: "" }, "nom"],
+      [{ nom: "a".repeat(81) }, "nom"],
+      [{ categorie: "cuisine" }, "categorie"],
+      [{ periodicite: "0" }, "periodicite"],
+      [{ periodicite: "1.5" }, "periodicite"],
+      [{ periodicite: "366" }, "periodicite"],
+      [{ periodicite: "abc" }, "periodicite"],
+      [{ etapes: "" }, "etapes"],
+      [{ etapes: undefined }, "etapes"],
+      [{ etapes: "x\n".repeat(31) }, "trop_etapes"],
+      [{ etapes: "| critère sans étape" }, "ligne"],
+      [{ etapes: "a".repeat(121) }, "ligne"],
+      [{ etapes: `Pouls | ${"a".repeat(121)}` }, "ligne"],
+    ];
+    for (const [mauvais, erreur] of refus) expect(validerProtocole({ ...ok, ...mauvais })).toEqual({ erreur });
+  });
+
+  it("donne le message d'une erreur de saisie avec sa limite", () => {
+    expect(messageErreurSaisie("trop_etapes")).toBe("30 étapes au plus.");
+    expect(messageErreurSaisie("ligne")).toContain("120 caractères au plus");
+    expect(messageErreurSaisie("nom")).toContain("80 caractères");
+    expect(messageErreurSaisie("periodicite")).toContain("de 1 à 365");
+    for (const inconnu of ["execution", "toString", undefined, ["nom"]]) expect(messageErreurSaisie(inconnu)).toBeNull();
+  });
+
+  it("lit un identifiant positif", () => {
+    expect(lireIdentifiant(" 12 ")).toBe(12);
+    for (const v of ["0", "-1", "1.5", "abc", "", undefined, 3]) expect(lireIdentifiant(v)).toBeNull();
+  });
+
+  it("décrit la périodicité", () => {
+    expect(libellePeriodicite(null)).toBe("Ponctuel");
+    expect(libellePeriodicite(1)).toBe("Tous les jours");
+    expect(libellePeriodicite(14)).toBe("Tous les 14 jours");
+  });
+});
+
+describe("exécution d'un protocole", () => {
+  it("lit le résultat de chaque étape", () => {
+    const saisie = { "etat-0": "conforme", "etat-1": "non_conforme", "remarque-1": " 11,2 V " };
+    expect(validerExecution(saisie, 2)).toEqual([
+      { conforme: true, remarque: "" },
+      { conforme: false, remarque: "11,2 V" },
+    ]);
+  });
+
+  it("refuse une étape non cochée, une remarque trop longue ou un protocole sans étape", () => {
+    expect(validerExecution({ "etat-0": "conforme" }, 2)).toBeNull();
+    expect(validerExecution({ "etat-0": "peut-être" }, 1)).toBeNull();
+    expect(validerExecution({ "etat-0": "conforme", "remarque-0": "a".repeat(201) }, 1)).toBeNull();
+    expect(validerExecution({}, 0)).toBeNull();
+  });
+
+  it("n'est conforme que si toutes les étapes le sont", () => {
+    const conforme = { conforme: true, remarque: "" };
+    expect(conformiteGlobale([conforme, conforme])).toBe(true);
+    expect(conformiteGlobale([conforme, { conforme: false, remarque: "" }])).toBe(false);
+    expect(conformiteGlobale([])).toBe(false);
+  });
+});
+
+describe("échéances des protocoles", () => {
+  const maintenant = new Date("2026-12-03T21:00:00Z");
+  const suivi = (periodiciteJours: number | null, derniereExecution: string | null, autres: Partial<SuiviProtocole> = {}) => ({
+    periodiciteJours,
+    derniereExecution,
+    creeLe: "2026-11-30T10:00:00Z",
+    dernierConforme: derniereExecution === null ? null : true,
+    ...autres,
+  });
+
+  it("calcule la prochaine date due après la dernière exécution", () => {
+    expect(calculerEcheance(suivi(7, "2026-11-20T08:00:00Z"), maintenant)).toEqual({ statut: "en_retard", date: "2026-11-27", jours: -6 });
+    expect(calculerEcheance(suivi(1, "2026-12-02T23:59:00Z"), maintenant)).toEqual({ statut: "aujourdhui", date: "2026-12-03", jours: 0 });
+    expect(calculerEcheance(suivi(3, "2026-12-03T06:00:00Z"), maintenant)).toEqual({ statut: "a_venir", date: "2026-12-06", jours: 3 });
+  });
+
+  it("rend dû un protocole périodique jamais exécuté le jour de sa création, en retard ensuite", () => {
+    expect(calculerEcheance(suivi(7, null, { creeLe: "2026-12-03T06:00:00Z" }), maintenant)).toEqual({
+      statut: "aujourdhui",
+      date: "2026-12-03",
+      jours: 0,
+    });
+    expect(calculerEcheance(suivi(7, null), maintenant)).toEqual({ statut: "en_retard", date: "2026-11-30", jours: -3 });
+  });
+
+  it("ne termine un protocole ponctuel que sur une exécution conforme", () => {
+    expect(calculerEcheance(suivi(null, null), maintenant)).toEqual({ statut: "jamais_fait" });
+    expect(calculerEcheance(suivi(null, "2026-12-01T06:00:00Z"), maintenant)).toEqual({ statut: "termine" });
+    const nonConforme = calculerEcheance(suivi(null, "2026-12-01T06:00:00Z", { dernierConforme: false }), maintenant);
+    expect(nonConforme).toEqual({ statut: "a_refaire" });
+    expect(estUrgent(nonConforme)).toBe(true);
+    expect(estUrgent({ statut: "jamais_fait" })).toBe(false);
+  });
+
+  it("met les retards en haut, les plus anciens d'abord", () => {
+    const protocoles = [
+      { nom: "terminé", ...suivi(null, "2026-12-01T06:00:00Z") },
+      { nom: "dans 5 j", ...suivi(7, "2026-12-01T06:00:00Z") },
+      { nom: "dans 1 j", ...suivi(2, "2026-12-02T06:00:00Z") },
+      { nom: "jamais ponctuel", ...suivi(null, null) },
+      { nom: "jamais ponctuel 2", ...suivi(null, null) },
+      { nom: "à refaire", ...suivi(null, "2026-12-01T06:00:00Z", { dernierConforme: false }) },
+      { nom: "retard 1 j", ...suivi(1, "2026-12-01T06:00:00Z") },
+      { nom: "aujourd'hui", ...suivi(1, "2026-12-02T06:00:00Z") },
+      { nom: "retard 9 j", ...suivi(1, "2026-11-23T06:00:00Z") },
+      { nom: "jamais périodique", ...suivi(7, null) },
+    ];
+    expect(trierParEcheance(protocoles, maintenant).map((p) => p.nom)).toEqual([
+      "retard 9 j",
+      "jamais périodique",
+      "retard 1 j",
+      "à refaire",
+      "aujourd'hui",
+      "jamais ponctuel",
+      "jamais ponctuel 2",
+      "dans 1 j",
+      "dans 5 j",
+      "terminé",
+    ]);
+  });
+
+  it("décrit l'échéance en clair", () => {
+    expect(libelleEcheance({ statut: "jamais_fait" })).toBe("Jamais fait");
+    expect(libelleEcheance({ statut: "termine" })).toBe("Fait (ponctuel)");
+    expect(libelleEcheance({ statut: "a_refaire" })).toBe("À REFAIRE : dernière exécution non conforme");
+    expect(libelleEcheance({ statut: "aujourdhui", date: "2026-12-03", jours: 0 })).toBe("À faire aujourd'hui (2026-12-03)");
+    expect(libelleEcheance({ statut: "en_retard", date: "2026-12-02", jours: -1 })).toBe("EN RETARD de 1 jour (dû le 2026-12-02)");
+    expect(libelleEcheance({ statut: "a_venir", date: "2026-12-06", jours: 3 })).toBe("À faire dans 3 jours (le 2026-12-06)");
+  });
+
+  it("formate un horodatage", () => {
+    expect(formaterDate("2026-12-03T21:05:42.123Z")).toBe("2026-12-03 21:05 UTC");
+  });
+});
