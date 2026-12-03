@@ -35,7 +35,7 @@ export function TableLignes({ legende, lignes }: Readonly<{ legende: string; lig
   );
 }
 
-function libelleVerdict({ verdict }: Resultat): string {
+export function libelleVerdict({ verdict }: Resultat): string {
   if (!verdict) return "non calculé (durée et difficulté non précisées)";
   return verdict.pret ? "PRÊT À PARTIR" : "PAS PRÊT";
 }

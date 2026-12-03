@@ -66,6 +66,27 @@ describe("contrôle du paquetage", () => {
     expect(carte).toHaveTextContent("garder la ligne n° 2 et retirer la ligne n° 1");
   });
 
+  it("dit sans rien déplier que le doublon rend prêt à tort", async () => {
+    const equipements = [
+      gourde(1),
+      gourde(2),
+      { ...RADIO, operationnel: true, batterie: 100, autonomie: 20 },
+      { ...gourde(4), nom: "Rations", categorie: "vivres" as const, quantite: 5000 },
+      { ...gourde(5), nom: "Trousse", categorie: "securite" as const },
+    ];
+    vi.mocked(listerEquipements).mockReturnValue(equipements);
+    await afficher({ heures: "4", difficulte: "facile" });
+    const alerte = screen.getByText(/Ce doublon change le verdict/);
+    expect(alerte).toHaveTextContent("PRÊT À PARTIR avec toutes les lignes, PAS PRÊT sans le doublon");
+    expect(alerte.closest("details")).toBeNull();
+  });
+
+  it("ne signale pas de changement de verdict quand il reste le même", async () => {
+    vi.mocked(listerEquipements).mockReturnValue([gourde(1), gourde(2)]);
+    await afficher({ heures: "2", difficulte: "facile" });
+    expect(screen.queryByText(/Ce doublon change le verdict/)).not.toBeInTheDocument();
+  });
+
   it("rappelle le motif d'une anomalie laissée à vérifier", async () => {
     const equipements = [gourde(1), gourde(2)];
     const [anomalie] = detecterDoublons(equipements);
