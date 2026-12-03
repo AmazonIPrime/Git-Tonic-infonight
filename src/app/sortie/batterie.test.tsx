@@ -58,6 +58,18 @@ describe("bloc batterie du téléphone", () => {
     expect(retrait).toHaveBeenCalledTimes(3);
   });
 
+  it("n'ajoute aucun écouteur si le bloc est démonté avant la réponse du téléphone", async () => {
+    const batterie = batterieFactice(0.5, false, Infinity);
+    const ajout = vi.spyOn(batterie, "addEventListener");
+    const retrait = vi.spyOn(batterie, "removeEventListener");
+    let repondre: (b: typeof batterie) => void = () => {};
+    const { unmount } = afficher(() => new Promise((resolve) => (repondre = resolve)));
+    unmount();
+    await act(async () => repondre(batterie));
+    expect(ajout).not.toHaveBeenCalled();
+    expect(retrait).not.toHaveBeenCalled();
+  });
+
   it("attend la mesure du téléphone sans rien inventer", () => {
     afficher(() => new Promise(() => {}));
     expect(screen.getByText("Lecture de la batterie du téléphone…")).toBeInTheDocument();

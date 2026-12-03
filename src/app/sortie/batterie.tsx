@@ -38,6 +38,8 @@ function useBatterie(presente: boolean | null) {
     };
     (navigator as NavigateurAvecBatterie).getBattery?.().then(
       (b) => {
+        // Démonté avant la réponse : le nettoyage est déjà passé, on n'ajoute aucun écouteur.
+        if (!actif) return;
         batterie = b;
         lire();
         for (const e of EVENEMENTS) b.addEventListener(e, lire);
