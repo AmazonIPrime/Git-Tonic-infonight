@@ -97,3 +97,67 @@ export function libellePeriodicite(periodiciteJours: number | null): string {
   if (periodiciteJours === null) return "Ponctuel";
   return periodiciteJours === 1 ? "Tous les jours" : `Tous les ${periodiciteJours} jours`;
 }
+
+/** Statuts d'échéance, du plus urgent au moins urgent : c'est l'ordre d'affichage de la liste. */
+export const STATUTS = ["en_retard", "aujourdhui", "jamais_fait", "a_venir", "termine"] as const;
+export type Statut = (typeof STATUTS)[number];
+
+export type Echeance =
+  | { statut: "jamais_fait" }
+  | { statut: "termine" }
+  | { statut: "en_retard" | "aujourdhui" | "a_venir"; /** AAAA-MM-JJ */ date: string; /** Négatif en cas de retard. */ jours: number };
+
+const JOUR_MS = 86_400_000;
+
+/** Jours entiers depuis l'origine, en temps universel : la base horaire de toutes les échéances. */
+function jourUniversel(d: Date): number {
+  return Math.floor(d.getTime() / JOUR_MS);
+}
+
+function statutSelon(jours: number): "en_retard" | "aujourdhui" | "a_venir" {
+  if (jours < 0) return "en_retard";
+  return jours === 0 ? "aujourdhui" : "a_venir";
+}
+
+/** Prochaine date due = dernière exécution + périodicité, comparée au jour de « maintenant ». */
+export function calculerEcheance(periodiciteJours: number | null, derniereExecution: string | null, maintenant: Date): Echeance {
+  if (derniereExecution === null) return { statut: "jamais_fait" };
+  if (periodiciteJours === null) return { statut: "termine" };
+  const jourDu = jourUniversel(new Date(derniereExecution)) + periodiciteJours;
+  const jours = jourDu - jourUniversel(maintenant);
+  return { statut: statutSelon(jours), date: new Date(jourDu * JOUR_MS).toISOString().slice(0, 10), jours };
+}
+
+type AvecEcheance = { periodiciteJours: number | null; derniereExecution: string | null };
+
+function joursRestants(e: Echeance): number {
+  return "jours" in e ? e.jours : 0;
+}
+
+/** Ajoute l'échéance à chaque protocole et trie : retards (les plus anciens d'abord) en haut, terminés en bas. */
+export function trierParEcheance<T extends AvecEcheance>(protocoles: readonly T[], maintenant: Date): (T & { echeance: Echeance })[] {
+  return protocoles
+    .map((p) => ({ ...p, echeance: calculerEcheance(p.periodiciteJours, p.derniereExecution, maintenant) }))
+    .toSorted(
+      (a, b) =>
+        STATUTS.indexOf(a.echeance.statut) - STATUTS.indexOf(b.echeance.statut) ||
+        joursRestants(a.echeance) - joursRestants(b.echeance),
+    );
+}
+
+function enJours(n: number): string {
+  return n > 1 ? `${n} jours` : `${n} jour`;
+}
+
+export function libelleEcheance(e: Echeance): string {
+  if (e.statut === "jamais_fait") return "Jamais fait";
+  if (e.statut === "termine") return "Fait (ponctuel)";
+  if (e.statut === "aujourdhui") return `À faire aujourd'hui (${e.date})`;
+  if (e.statut === "en_retard") return `EN RETARD de ${enJours(-e.jours)} (dû le ${e.date})`;
+  return `À faire dans ${enJours(e.jours)} (le ${e.date})`;
+}
+
+/** Date et heure universelles lisibles d'un horodatage ISO enregistré. */
+export function formaterDate(iso: string): string {
+  return `${iso.slice(0, 10)} ${iso.slice(11, 16)} UTC`;
+}

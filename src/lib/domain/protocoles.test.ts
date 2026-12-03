@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  calculerEcheance,
   conformiteGlobale,
+  formaterDate,
+  libelleEcheance,
   libellePeriodicite,
   lireEtapes,
   lireIdentifiant,
+  trierParEcheance,
   validerExecution,
   validerProtocole,
 } from "./protocoles";
@@ -83,5 +87,53 @@ describe("exécution d'un protocole", () => {
     expect(conformiteGlobale([conforme, conforme])).toBe(true);
     expect(conformiteGlobale([conforme, { conforme: false, remarque: "" }])).toBe(false);
     expect(conformiteGlobale([])).toBe(false);
+  });
+});
+
+describe("échéances des protocoles", () => {
+  const maintenant = new Date("2026-12-03T21:00:00Z");
+
+  it("calcule la prochaine date due et son statut", () => {
+    expect(calculerEcheance(7, "2026-11-20T08:00:00Z", maintenant)).toEqual({ statut: "en_retard", date: "2026-11-27", jours: -6 });
+    expect(calculerEcheance(1, "2026-12-02T23:59:00Z", maintenant)).toEqual({ statut: "aujourdhui", date: "2026-12-03", jours: 0 });
+    expect(calculerEcheance(3, "2026-12-03T06:00:00Z", maintenant)).toEqual({ statut: "a_venir", date: "2026-12-06", jours: 3 });
+    expect(calculerEcheance(3, null, maintenant)).toEqual({ statut: "jamais_fait" });
+    expect(calculerEcheance(null, null, maintenant)).toEqual({ statut: "jamais_fait" });
+    expect(calculerEcheance(null, "2026-12-01T06:00:00Z", maintenant)).toEqual({ statut: "termine" });
+  });
+
+  it("met les retards en haut, les plus anciens d'abord", () => {
+    const protocoles = [
+      { nom: "terminé", periodiciteJours: null, derniereExecution: "2026-12-01T06:00:00Z" },
+      { nom: "dans 5 j", periodiciteJours: 7, derniereExecution: "2026-12-01T06:00:00Z" },
+      { nom: "dans 1 j", periodiciteJours: 2, derniereExecution: "2026-12-02T06:00:00Z" },
+      { nom: "jamais", periodiciteJours: 7, derniereExecution: null },
+      { nom: "jamais ponctuel", periodiciteJours: null, derniereExecution: null },
+      { nom: "retard 1 j", periodiciteJours: 1, derniereExecution: "2026-12-01T06:00:00Z" },
+      { nom: "aujourd'hui", periodiciteJours: 1, derniereExecution: "2026-12-02T06:00:00Z" },
+      { nom: "retard 9 j", periodiciteJours: 1, derniereExecution: "2026-11-23T06:00:00Z" },
+    ];
+    expect(trierParEcheance(protocoles, maintenant).map((p) => p.nom)).toEqual([
+      "retard 9 j",
+      "retard 1 j",
+      "aujourd'hui",
+      "jamais",
+      "jamais ponctuel",
+      "dans 1 j",
+      "dans 5 j",
+      "terminé",
+    ]);
+  });
+
+  it("décrit l'échéance en clair", () => {
+    expect(libelleEcheance({ statut: "jamais_fait" })).toBe("Jamais fait");
+    expect(libelleEcheance({ statut: "termine" })).toBe("Fait (ponctuel)");
+    expect(libelleEcheance({ statut: "aujourdhui", date: "2026-12-03", jours: 0 })).toBe("À faire aujourd'hui (2026-12-03)");
+    expect(libelleEcheance({ statut: "en_retard", date: "2026-12-02", jours: -1 })).toBe("EN RETARD de 1 jour (dû le 2026-12-02)");
+    expect(libelleEcheance({ statut: "a_venir", date: "2026-12-06", jours: 3 })).toBe("À faire dans 3 jours (le 2026-12-06)");
+  });
+
+  it("formate un horodatage", () => {
+    expect(formaterDate("2026-12-03T21:05:42.123Z")).toBe("2026-12-03 21:05 UTC");
   });
 });
