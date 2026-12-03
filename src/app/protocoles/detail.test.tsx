@@ -1,0 +1,56 @@
+import { render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import type { ProtocoleEnregistre } from "@/lib/data/protocoles";
+import { DetailProtocole } from "./detail";
+
+vi.mock("./actions", () => ({ executer: vi.fn(), supprimer: vi.fn() }));
+
+const protocole: ProtocoleEnregistre = {
+  id: 4,
+  nom: "Panneaux",
+  categorie: "énergie",
+  periodiciteJours: 7,
+  etapes: [
+    { id: 10, libelle: "Nettoyer", critere: null },
+    { id: 11, libelle: "Mesurer la tension", critere: "tension ≥ 12 V" },
+  ],
+};
+
+describe("détail d'un protocole", () => {
+  it("propose chaque étape à valider et invite à une première exécution", () => {
+    render(<DetailProtocole protocole={protocole} executions={[]} erreur={false} />);
+    expect(screen.getByRole("heading", { name: "Panneaux" })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "2. Mesurer la tension" })).toBeInTheDocument();
+    expect(screen.getByText("Critère : tension ≥ 12 V")).toBeInTheDocument();
+    expect(screen.getAllByRole("radio", { name: "Non conforme" })).toHaveLength(2);
+    expect(screen.getByText("Aucune exécution enregistrée.")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("affiche l'historique avec les étapes non conformes et signale une exécution incomplète", () => {
+    render(
+      <DetailProtocole
+        protocole={protocole}
+        erreur
+        executions={[
+          { id: 2, date: "2026-12-03T08:15:00.000Z", conforme: true, nonConformes: [] },
+          {
+            id: 1,
+            date: "2026-12-01T08:00:00.000Z",
+            conforme: false,
+            nonConformes: [
+              { libelle: "Nettoyer", remarque: "" },
+              { libelle: "Mesurer la tension", remarque: "11,2 V" },
+            ],
+          },
+        ]}
+      />,
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent("pour chaque étape");
+    expect(screen.getByText("CONFORME")).toBeInTheDocument();
+    expect(screen.getByText("NON CONFORME")).toBeInTheDocument();
+    expect(screen.getByText("2026-12-03 08:15 UTC", { exact: false })).toBeInTheDocument();
+    expect(screen.getByText("Mesurer la tension : 11,2 V")).toBeInTheDocument();
+    expect(screen.getByText("Nettoyer").tagName).toBe("LI");
+  });
+});

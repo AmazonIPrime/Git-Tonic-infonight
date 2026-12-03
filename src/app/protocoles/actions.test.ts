@@ -1,8 +1,8 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { listerProtocoles } from "@/lib/data/protocoles";
+import { ajouterProtocole, listerExecutions, listerProtocoles } from "@/lib/data/protocoles";
 import { fermerDb } from "@/lib/db/connexion";
-import { creer } from "./actions";
+import { creer, executer, supprimer } from "./actions";
 
 vi.mock("next/cache", () => ({ refresh: vi.fn() }));
 vi.mock("next/navigation", () => ({
@@ -35,6 +35,27 @@ describe("actions des protocoles", () => {
     await expect(creer(formulaire({ nom: "Bilan", categorie: "santé", etapes: "" }))).rejects.toThrow(
       "redirection /protocoles?erreur=saisie",
     );
+    expect(listerProtocoles()).toEqual([]);
+  });
+
+  it("enregistre une exécution étape par étape", async () => {
+    const id = ajouterProtocole({ nom: "Bilan", categorie: "santé", periodiciteJours: 1, etapes: [{ libelle: "Pouls", critere: null }, { libelle: "Tension", critere: "< 14" }] });
+    await executer(formulaire({ protocole: String(id), "etat-0": "conforme", "etat-1": "non_conforme", "remarque-1": "15" }));
+    expect(listerExecutions(id)).toMatchObject([{ conforme: false, nonConformes: [{ libelle: "Tension", remarque: "15" }] }]);
+    await expect(executer(formulaire({ protocole: String(id), "etat-0": "conforme" }))).rejects.toThrow(
+      `redirection /protocoles?protocole=${id}&erreur=execution`,
+    );
+    for (const protocole of ["999", "abc"]) {
+      await expect(executer(formulaire({ protocole }))).rejects.toThrow("redirection /protocoles");
+    }
+    expect(listerExecutions(id)).toHaveLength(1);
+  });
+
+  it("supprime un protocole puis revient à la liste", async () => {
+    const id = ajouterProtocole({ nom: "Camp", categorie: "camp", periodiciteJours: null, etapes: [{ libelle: "Tour", critere: null }] });
+    await expect(supprimer(formulaire({ protocole: "abc" }))).rejects.toThrow("redirection /protocoles");
+    expect(listerProtocoles()).toHaveLength(1);
+    await expect(supprimer(formulaire({ protocole: String(id) }))).rejects.toThrow("redirection /protocoles");
     expect(listerProtocoles()).toEqual([]);
   });
 });
