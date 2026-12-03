@@ -8,7 +8,7 @@ const ACTIF = "border-matcha-700 bg-matcha-50 ring-1 ring-inset ring-matcha-700"
 const REPOS = "border-ligne bg-surface hover:border-ligne-forte hover:bg-creux";
 const PASTILLE = "grid size-9 shrink-0 place-items-center rounded-lg bg-matcha-50 text-matcha-700 group-aria-[current=page]:bg-surface";
 const SOCLES: Record<VarianteTuile, string> = {
-  tuile: "flex min-h-24 flex-col justify-between gap-3 rounded-xl border p-3.5 court:min-h-20 court:gap-2 court:p-3",
+  tuile: "flex h-full min-h-24 flex-col justify-between gap-3 rounded-xl border p-3.5 court:min-h-20 court:gap-2 court:p-3",
   ligne: "flex min-h-14 items-center gap-3 rounded-xl border px-3.5 py-2",
   // Sans bordure propre : c'est la liste parente qui en a une. Elle rogne ses bords, d'où le contour de focus en dedans.
   rangee: "flex min-h-16 items-center gap-4 px-4 py-3 focus-visible:outline-offset-[-3px]",

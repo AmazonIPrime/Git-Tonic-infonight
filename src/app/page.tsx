@@ -20,7 +20,7 @@ const AXES = [
   {
     id: "assistance",
     titre: "Télé-assistance vie",
-    description: "Vigilance et activité de l'explorateur suivies automatiquement, remontées au QG.",
+    description: "Vigilance et activité de l’explorateur suivies automatiquement, remontées au QG.",
     routes: ["/qg"],
   },
 ] as const;
@@ -30,7 +30,7 @@ export default function PageAccueil() {
     <div className="space-y-12 md:space-y-16">
       <header className="max-w-3xl md:pt-4">
         <p className="text-sm font-medium text-matcha-700">Désert du Namib · mission en solitaire</p>
-        <h1 className="mt-3 text-4xl font-medium md:text-5xl">Assistance numérique de l&apos;explorateur</h1>
+        <h1 className="mt-3 text-4xl font-medium md:text-5xl">Assistance numérique de l’explorateur</h1>
         <p className="mt-4 max-w-[52ch] text-lg text-encre-2">Seul dans le Namib : garder toute sa concentration sur la mission, même épuisé.</p>
         <div className="mt-8 flex flex-wrap gap-3">
           <Link href="/cockpit" className={classesBouton({ variante: "primaire", taille: "lg" })}>
@@ -54,7 +54,8 @@ export default function PageAccueil() {
                 </h2>
                 <p className="mt-1.5 text-encre-2">{axe.description}</p>
               </div>
-              <ul className="divide-y divide-ligne overflow-hidden rounded-2xl border border-ligne bg-surface shadow-sm md:col-span-8">
+              {/* Première et dernière rangées arrondies comme la liste (rayon moins la bordure) : le contour de focus en suit les coins. */}
+              <ul className="divide-y divide-ligne overflow-hidden rounded-2xl border border-ligne bg-surface shadow-sm md:col-span-8 [&>li:first-child>a]:rounded-t-[calc(var(--radius-2xl)-1px)] [&>li:last-child>a]:rounded-b-[calc(var(--radius-2xl)-1px)]">
                 {CHANTIERS.filter((c) => (axe.routes as readonly string[]).includes(c.href)).map((c) => (
                   <li key={c.href}>
                     <TuileLien variante="rangee" href={c.href} titre={c.titre} resume={c.resume} icone={c.icone} />

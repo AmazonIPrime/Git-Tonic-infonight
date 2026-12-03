@@ -24,15 +24,16 @@ const MENTIONS_EN_HAUT =
 
 /** Anneau clair et ombre : le marqueur se détache du plan comme du satellite. */
 const SOCLE_LIEU = "grid size-[26px] place-items-center border-2 border-[#FFFDF8] text-white shadow-[0_1px_4px_rgb(22_21_15/0.45)]";
-const TENTE =
-  '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20 12 4l9 16ZM12 20v-6"/></svg>';
+/** Maison et non tente : un triangle se lirait comme le panneau « attention ». */
+const MAISON =
+  '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11 12 4l8 7v9h-5v-5.5h-6V20H4Z"/></svg>';
 
 /**
  * Un type de lieu se reconnaît à sa FORME et à son nom dans l'étiquette, la teinte n'est qu'un appoint :
- * camp rond matcha marqué d'une tente, hélisurface carrée à l'encre marquée H, repère en losange terre.
+ * camp rond matcha marqué d'une maison (le camp de base), hélisurface carrée à l'encre marquée H, repère en losange terre.
  */
 const LIEUX: Record<Lieu["type"], { nom: string; html: string }> = {
-  camp: { nom: "Camp", html: `<span class="${SOCLE_LIEU} rounded-full bg-[#38552A]">${TENTE}</span>` },
+  camp: { nom: "Camp", html: `<span class="${SOCLE_LIEU} rounded-full bg-[#38552A]">${MAISON}</span>` },
   helisurface: { nom: "Hélisurface", html: `<span class="${SOCLE_LIEU} rounded-md bg-[#16150F] text-[15px] leading-none font-bold">H</span>` },
   repere: {
     nom: "Repère",
@@ -148,9 +149,9 @@ export default function CarteLeaflet({
             <Tooltip>Point {i + 1}</Tooltip>
           </CircleMarker>
         ))}
-        {/* keyboard={false} : comme les anciens cercles, les lieux ne sont pas des arrêts de tabulation sans nom. */}
+        {/* keyboard={false} : comme les anciens cercles, les lieux ne sont pas des arrêts de tabulation sans nom. zIndexOffset : au-dessus des étiquettes météo. */}
         {lieux.map((l) => (
-          <Marker key={l.id} position={[l.lat, l.lon]} icon={iconeLieu(l.type)} keyboard={false}>
+          <Marker key={l.id} position={[l.lat, l.lon]} icon={iconeLieu(l.type)} keyboard={false} zIndexOffset={1000}>
             <Tooltip permanent>
               <span className="text-encre-2">{LIEUX[l.type].nom} · </span>
               <span className="font-semibold">{l.nom}</span>

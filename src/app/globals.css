@@ -360,6 +360,9 @@
     padding-block: 0.625rem;
     cursor: pointer;
   }
+  summary::marker {
+    color: var(--matcha-700);
+  }
 
   :where([role="status"]:not([class])) {
     color: var(--encre-2);
