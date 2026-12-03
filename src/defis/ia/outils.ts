@@ -8,6 +8,7 @@ import { alertes, lirePosition } from "@/lib/domain/cockpit";
 import { CATEGORIES, DIFFICULTES, DUREE_MAX_HEURES, evaluerPaquetage, lireSortie, validerEquipement } from "@/lib/domain/sortie";
 import { schema } from "./arguments";
 import { AVERTISSEMENT, ErreurOutil, INVISIBLES, LECTURE, nettoyer, type Outil } from "./commun";
+import { OUTILS_PROTOCOLES } from "./outils-protocoles";
 import { codeConfirmation, confirmationValide } from "./securite";
 
 export { AVERTISSEMENT, ErreurOutil, type Contexte, type Outil } from "./commun";
@@ -133,4 +134,4 @@ const ajouterOutil: Outil = {
   },
 };
 
-export const OUTILS: readonly Outil[] = [listerOutil, evaluerOutil, meteoOutil, ajouterOutil];
+export const OUTILS: readonly Outil[] = [listerOutil, evaluerOutil, meteoOutil, ajouterOutil, ...OUTILS_PROTOCOLES];
