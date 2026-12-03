@@ -8,8 +8,9 @@ import {
   type Statut,
   type TypeSigne,
 } from "@/lib/domain/qg";
-import { signalerBienEtre } from "./actions";
 import { Activite } from "./activite";
+import { BoutonBienEtre } from "./bouton-bien-etre";
+import { Rafraichisseur } from "./rafraichisseur";
 import { TestVigilance } from "./test-vigilance";
 
 const STATUTS: Record<Statut, { libelle: string; bordure: string }> = {
@@ -84,9 +85,8 @@ export async function ContenuQg() {
   const etat = evaluerEtat(tests, signes, new Date());
   return (
     <div className="mt-4 flex max-w-md flex-col gap-8">
-      <form action={signalerBienEtre}>
-        <button className="w-full rounded border-4 px-4 py-8 text-3xl font-bold">Je vais bien</button>
-      </form>
+      <Rafraichisseur />
+      <BoutonBienEtre />
       <TestVigilance />
       <Activite />
       <section className="flex flex-col gap-3">

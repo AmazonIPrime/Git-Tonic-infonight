@@ -5,8 +5,9 @@ import { ContenuQg } from "./contenu";
 
 vi.mock("next/server", () => ({ connection: vi.fn() }));
 vi.mock("@/lib/data/qg", () => ({ listerTests: vi.fn(), listerSignesVie: vi.fn() }));
-vi.mock("./actions", () => ({ signalerBienEtre: vi.fn() }));
 vi.mock("./activite", () => ({ Activite: () => null }));
+vi.mock("./bouton-bien-etre", () => ({ BoutonBienEtre: () => <button>Je vais bien</button> }));
+vi.mock("./rafraichisseur", () => ({ Rafraichisseur: () => <p>rafraîchissement automatique</p> }));
 vi.mock("./test-vigilance", () => ({ TestVigilance: () => null }));
 
 async function afficher() {
@@ -25,6 +26,7 @@ describe("contenu de la page QG", () => {
   it("part vide avec un message d'invite", async () => {
     await afficher();
     expect(screen.getByRole("button", { name: "Je vais bien" })).toBeInTheDocument();
+    expect(screen.getByText("rafraîchissement automatique")).toBeInTheDocument();
     expect(screen.getByText("À SURVEILLER")).toBeInTheDocument();
     expect(screen.getByText("Aucun signe de vie enregistré pour l'instant.")).toBeInTheDocument();
     expect(screen.getByText(/Aucun test passé/)).toBeInTheDocument();

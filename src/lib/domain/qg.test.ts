@@ -7,6 +7,7 @@ import {
   classerVigilance,
   delaiAleatoire,
   evaluerEtat,
+  heureLocale,
   intensiteMouvement,
   mediane,
   mouvementAEnregistrer,
@@ -72,6 +73,12 @@ describe("test de vigilance", () => {
     ]) {
       expect(validerTest(temps, faux)).toBeNull();
     }
+  });
+});
+
+describe("affichage", () => {
+  it("donne l'heure locale en HH:MM", () => {
+    expect(heureLocale(new Date(2026, 11, 3, 7, 5))).toBe("07:05");
   });
 });
 

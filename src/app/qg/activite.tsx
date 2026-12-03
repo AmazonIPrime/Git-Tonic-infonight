@@ -1,7 +1,7 @@
 "use client";
 
 import { startTransition, useEffect, useRef, useState } from "react";
-import { SEUIL_MOUVEMENT, intensiteMouvement, mouvementAEnregistrer } from "@/lib/domain/qg";
+import { SEUIL_MOUVEMENT, heureLocale, intensiteMouvement, mouvementAEnregistrer } from "@/lib/domain/qg";
 import { signalerMouvement } from "./actions";
 
 type EtatCapteur = "eteint" | "indisponible" | "refuse" | "actif";
@@ -24,10 +24,6 @@ async function autoriserCapteur(): Promise<EtatCapteur> {
   } catch {
     return "refuse";
   }
-}
-
-function heureLocale(): string {
-  return new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
 }
 
 function libelleActivite(recu: boolean, mouvement: boolean): string {
@@ -56,7 +52,7 @@ export function Activite() {
       startTransition(async () => {
         try {
           await signalerMouvement(intensite);
-          setEnvoi(`Dernier mouvement transmis au QG à ${heureLocale()}.`);
+          setEnvoi(`Dernier mouvement transmis au QG à ${heureLocale(new Date())}.`);
         } catch {
           setEnvoi("Mouvement non transmis au QG (réseau ?) : nouvel essai au prochain mouvement.");
           dernierEnvoiMs.current = null;

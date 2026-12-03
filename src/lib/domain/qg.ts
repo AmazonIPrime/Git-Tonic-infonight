@@ -29,6 +29,9 @@ export const INACTIVITE_MAX_MINUTES = 30;
 /** Au-delà de cet âge, un test dégradé ne décrit plus l'état actuel : on demande de le refaire au lieu d'alerter. */
 export const ANCIENNETE_MAX_TEST_MINUTES = 120;
 
+/** Le QG relit la base à cet intervalle, pour que l'alerte d'inactivité apparaisse sans action de personne. */
+export const INTERVALLE_RAFRAICHISSEMENT_QG_MS = 30_000;
+
 /** Accélération (hors gravité, m/s²) à partir de laquelle on parle de mouvement. */
 export const SEUIL_MOUVEMENT = 1.5;
 /** Plafond enregistré : une chute violente reste un signe de vie, on la garde à cette valeur. */
@@ -149,4 +152,9 @@ export function evaluerEtat(
   const constats = [constatActivite(minutesDepuis), constatVigilance(dernierTest, maintenant)].filter((c) => c !== null);
   const statut = STATUTS[Math.max(0, ...constats.map((c) => STATUTS.indexOf(c.gravite)))];
   return { statut, dernierSigne, minutesDepuis, alertes: constats.map((c) => c.message) };
+}
+
+/** Heure locale du téléphone (HH:MM), pour confirmer un envoi à l'explorateur. */
+export function heureLocale(date: Date): string {
+  return date.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
 }
