@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { heureLocale } from "@/lib/domain/qg";
+import { formaterHorodatage } from "@/lib/domain/qg";
 import { signalerBienEtre } from "./actions";
 
 /** Check-in « Je vais bien » avec retour clair : envoi, reçu à HH:MM, ou pas de réseau. */
@@ -13,7 +13,7 @@ export function BoutonBienEtre() {
     demarrerEnvoi(async () => {
       try {
         await signalerBienEtre();
-        setMessage(`Reçu par le QG à ${heureLocale(new Date())}.`);
+        setMessage(`Reçu par le QG à ${formaterHorodatage(new Date(), { jour: false })}.`);
       } catch {
         setMessage("Non envoyé, pas de réseau : réessaie.");
       }

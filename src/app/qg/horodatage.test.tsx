@@ -1,0 +1,32 @@
+import { act, render, screen } from "@testing-library/react";
+import { hydrateRoot } from "react-dom/client";
+import { renderToString } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+import { formaterHorodatage } from "@/lib/domain/qg";
+import { Horodatage } from "./horodatage";
+
+const DATE = "2026-12-03T23:30:00.000Z";
+
+describe("horodatage du QG", () => {
+  it("rend côté serveur un texte stable en UTC, qui ne dépend pas du fuseau du serveur", () => {
+    expect(renderToString(<Horodatage date={DATE} />)).toBe('<time dateTime="2026-12-03T23:30:00.000Z">03/12 à 23:30 UTC</time>');
+  });
+
+  it("affiche l'heure du téléphone une fois dans le navigateur", () => {
+    render(<Horodatage date={DATE} />);
+    const heure = screen.getByText(formaterHorodatage(DATE));
+    expect(heure).toHaveAttribute("dateTime", DATE);
+    expect(heure).not.toHaveTextContent("UTC");
+  });
+
+  it("s'hydrate sans erreur puis passe à l'heure locale", async () => {
+    const conteneur = document.createElement("div");
+    conteneur.innerHTML = renderToString(<Horodatage date={DATE} />);
+    const erreur = vi.fn();
+    const racine = await act(async () => hydrateRoot(conteneur, <Horodatage date={DATE} />, { onRecoverableError: erreur }));
+    expect(erreur).not.toHaveBeenCalled();
+    expect(conteneur).toHaveTextContent(formaterHorodatage(DATE));
+    expect(conteneur).not.toHaveTextContent("UTC");
+    act(() => racine.unmount());
+  });
+});

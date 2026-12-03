@@ -181,7 +181,24 @@ export function evaluerEtat(
   return { statut, dernierSigne, minutesDepuis, alertes: constats.map((c) => c.message) };
 }
 
-/** Heure locale du téléphone (HH:MM), pour confirmer un envoi à l'explorateur. */
-export function heureLocale(date: Date): string {
-  return date.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+export type OptionsHorodatage = {
+  /** Fuseau IANA (ex. « UTC ») ; absent, c'est celui du téléphone qui affiche. */
+  fuseau?: string;
+  /** Faux : l'heure seule (HH:MM). Vrai par défaut : « JJ/MM à HH:MM ». */
+  jour?: boolean;
+};
+
+/** Seule mise en forme des dates du QG : « 03/12 à 21:55 », ou « 21:55 » sans le jour, en français. */
+export function formaterHorodatage(date: Date | string, { fuseau, jour = true }: OptionsHorodatage = {}): string {
+  const parties = new Intl.DateTimeFormat("fr-FR", {
+    timeZone: fuseau,
+    day: "2-digit",
+    month: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(new Date(date));
+  const valeur = (type: Intl.DateTimeFormatPartTypes) => parties.find((p) => p.type === type)?.value ?? "";
+  const heure = `${valeur("hour")}:${valeur("minute")}`;
+  return jour ? `${valeur("day")}/${valeur("month")} à ${heure}` : heure;
 }

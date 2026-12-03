@@ -6,7 +6,7 @@ import {
   DELAI_REESSAI_MOUVEMENT_MS,
   SEUIL_MOUVEMENT,
   envoiMouvementPossible,
-  heureLocale,
+  formaterHorodatage,
   intensiteMouvement,
   prochainEnvoiMouvement,
 } from "@/lib/domain/qg";
@@ -69,7 +69,7 @@ export function Activite() {
       prochainEnvoiMs.current = prochainEnvoiMouvement(maintenant, true);
       startTransition(async () => {
         if (await transmettre(intensite)) {
-          setEnvoi(`Dernier mouvement transmis au QG à ${heureLocale(new Date())}.`);
+          setEnvoi(`Dernier mouvement transmis au QG à ${formaterHorodatage(new Date(), { jour: false })}.`);
           return;
         }
         prochainEnvoiMs.current = prochainEnvoiMouvement(Date.now(), false);

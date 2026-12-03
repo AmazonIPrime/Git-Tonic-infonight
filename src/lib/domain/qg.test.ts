@@ -9,7 +9,7 @@ import {
   delaiAleatoire,
   envoiMouvementPossible,
   evaluerEtat,
-  heureLocale,
+  formaterHorodatage,
   intensiteMouvement,
   mediane,
   mouvementAEnregistrer,
@@ -80,8 +80,20 @@ describe("test de vigilance", () => {
 });
 
 describe("affichage", () => {
-  it("donne l'heure locale en HH:MM", () => {
-    expect(heureLocale(new Date(2026, 11, 3, 7, 5))).toBe("07:05");
+  it("donne l'heure seule en HH:MM, dans le fuseau du téléphone par défaut", () => {
+    expect(formaterHorodatage(new Date(2026, 11, 3, 7, 5), { jour: false })).toBe("07:05");
+    expect(formaterHorodatage(new Date(2026, 11, 3, 7, 5))).toBe("03/12 à 07:05");
+  });
+
+  it("donne le jour et l'heure dans le fuseau demandé", () => {
+    const date = "2026-12-03T23:30:00.000Z";
+    expect(formaterHorodatage(date, { fuseau: "UTC" })).toBe("03/12 à 23:30");
+    expect(formaterHorodatage(date, { fuseau: "Africa/Windhoek" })).toBe("04/12 à 01:30");
+    expect(formaterHorodatage(date, { fuseau: "America/Montreal", jour: false })).toBe("18:30");
+  });
+
+  it("écrit minuit 00:00 et non 24:00", () => {
+    expect(formaterHorodatage("2026-12-03T00:05:00.000Z", { fuseau: "UTC" })).toBe("03/12 à 00:05");
   });
 });
 
