@@ -2,13 +2,14 @@
 
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
-import { ajouterProtocole, enregistrerExecution, lireProtocole, supprimerProtocole } from "@/lib/data/protocoles";
+import { ajouterProtocole, enregistrerExecution, lireProtocole, modifierProtocole, supprimerProtocole } from "@/lib/data/protocoles";
 import {
   conformiteGlobale,
   lireIdentifiant,
   lireValeursSaisie,
   validerExecution,
   validerProtocole,
+  valeursDe,
   type ErreurSaisie,
   type EtatSaisie,
 } from "@/lib/domain/protocoles";
@@ -26,6 +27,20 @@ export async function creer(_etat: EtatSaisie, formData: FormData): Promise<Etat
   ajouterProtocole(resultat.protocole, new Date().toISOString());
   refresh();
   redirect("/protocoles");
+}
+
+/**
+ * Réussite : on reste sur le protocole, le formulaire reprend les valeurs enregistrées (erreur null).
+ * Protocole introuvable : retour à la liste.
+ */
+export async function modifier(_etat: EtatSaisie, formData: FormData): Promise<EtatSaisie> {
+  const id = lireIdentifiant(formData.get("protocole"));
+  const saisie = Object.fromEntries(formData);
+  const resultat = validerProtocole(saisie);
+  if ("erreur" in resultat) return refus(resultat.erreur, saisie);
+  if (id === null || !modifierProtocole(id, resultat.protocole)) redirect("/protocoles");
+  refresh();
+  return { erreur: null, valeurs: valeursDe(resultat.protocole) };
 }
 
 export async function executer(formData: FormData) {

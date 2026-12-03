@@ -9,34 +9,65 @@ import {
   PERIODICITE_MAX_JOURS,
   SEPARATEUR_CRITERE,
   VALEURS_VIDES,
+  valeursDe,
   type EtatSaisie,
 } from "@/lib/domain/protocoles";
-import { creer } from "./actions";
+import type { ProtocoleEnregistre } from "@/lib/data/protocoles";
+import { creer, modifier } from "./actions";
 import { BoutonEnvoi } from "./bouton-envoi";
 import { CHAMP } from "./styles";
 
-/** Réponse de l'action et numéro de la réponse. */
+/** Réponse de l'action et numéro de la réponse (0 : rien envoyé). */
 type Reponse = { etat: EtatSaisie; numero: number };
+type ActionSaisie = (etat: EtatSaisie, formData: FormData) => Promise<EtatSaisie>;
 
-const REPONSE_INITIALE: Reponse = { etat: { erreur: null, valeurs: VALEURS_VIDES }, numero: 0 };
-
-/** Une réussite redirige : la promesse de l'action est alors rejetée et Next fait la navigation. */
-async function envoyerA(precedente: Reponse, formData: FormData): Promise<Reponse> {
-  return { etat: await creer(precedente.etat, formData), numero: precedente.numero + 1 };
+/** Numérote les réponses. Une création réussie redirige : la promesse est alors rejetée et Next fait la navigation. */
+function numeroter(action: ActionSaisie) {
+  return async (precedente: Reponse, formData: FormData): Promise<Reponse> => ({
+    etat: await action(precedente.etat, formData),
+    numero: precedente.numero + 1,
+  });
 }
 
+const MODES = {
+  creation: {
+    envoyer: numeroter(creer),
+    titre: "Nouveau protocole",
+    refus: "Protocole non créé.",
+    bouton: "Créer le protocole",
+    enCours: "Création…",
+  },
+  modification: {
+    envoyer: numeroter(modifier),
+    titre: "Modifier le protocole",
+    refus: "Protocole non modifié.",
+    bouton: "Enregistrer les modifications",
+    enCours: "Enregistrement…",
+  },
+};
+
 /**
- * Création d'un protocole. Saisie refusée : le formulaire revient avec le texte tapé et la raison du refus.
- * Champs non contrôlés, remontés à chaque réponse (clé = numéro) avec les valeurs renvoyées : la remise à zéro
- * automatique de React après un envoi ne rétablit pas toujours la valeur d'un <select>.
+ * Création (sans protocole) ou modification d'un protocole. Saisie refusée : le formulaire revient avec le texte tapé
+ * et la raison du refus. Champs non contrôlés, remontés à chaque réponse (clé = numéro) avec les valeurs renvoyées :
+ * la remise à zéro automatique de React après un envoi ne rétablit pas toujours la valeur d'un <select>.
  */
-export function FormulaireProtocole() {
-  const [{ etat, numero }, envoyer] = useActionState(envoyerA, REPONSE_INITIALE);
+export function FormulaireProtocole({ protocole }: Readonly<{ protocole?: ProtocoleEnregistre }>) {
+  const mode = MODES[protocole ? "modification" : "creation"];
+  const [{ etat, numero }, envoyer] = useActionState(mode.envoyer, {
+    etat: { erreur: null, valeurs: protocole ? valeursDe(protocole) : VALEURS_VIDES },
+    numero: 0,
+  });
   const { valeurs } = etat;
   return (
     <form key={numero} action={envoyer} className="flex flex-col gap-3">
-      <h2 className="text-xl font-bold">Nouveau protocole</h2>
-      {etat.erreur && <p role="alert">Protocole non créé. {ERREURS_SAISIE[etat.erreur]}</p>}
+      <h2 className="text-xl font-bold">{mode.titre}</h2>
+      {etat.erreur && (
+        <p role="alert">
+          {mode.refus} {ERREURS_SAISIE[etat.erreur]}
+        </p>
+      )}
+      {numero > 0 && !etat.erreur && <p role="status">Modifications enregistrées.</p>}
+      {protocole && <input type="hidden" name="protocole" value={protocole.id} />}
       <label>
         Nom
         <input className={CHAMP} name="nom" required maxLength={NOM_MAX} defaultValue={valeurs.nom} />
@@ -72,7 +103,7 @@ export function FormulaireProtocole() {
           defaultValue={valeurs.etapes}
         />
       </label>
-      <BoutonEnvoi enCours="Création…">Créer le protocole</BoutonEnvoi>
+      <BoutonEnvoi enCours={mode.enCours}>{mode.bouton}</BoutonEnvoi>
     </form>
   );
 }

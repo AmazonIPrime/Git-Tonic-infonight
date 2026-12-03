@@ -1,9 +1,9 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ajouterProtocole, listerExecutions, listerProtocoles } from "@/lib/data/protocoles";
+import { ajouterProtocole, enregistrerExecution, listerExecutions, listerProtocoles, lireProtocole } from "@/lib/data/protocoles";
 import { fermerDb } from "@/lib/db/connexion";
 import { VALEURS_VIDES } from "@/lib/domain/protocoles";
-import { creer, executer, supprimer } from "./actions";
+import { creer, executer, modifier, supprimer } from "./actions";
 
 vi.mock("next/cache", () => ({ refresh: vi.fn() }));
 vi.mock("next/navigation", () => ({
@@ -48,6 +48,25 @@ describe("actions des protocoles", () => {
     const tropEspace = { nom: "Bilan", categorie: "santé", periodicite: "400", etapes: "Pouls" };
     expect(await creer(etatInitial, formulaire(tropEspace))).toEqual({ erreur: "periodicite", valeurs: tropEspace });
     expect(listerProtocoles()).toEqual([]);
+  });
+
+  it("modifie un protocole, garde l'historique et renvoie les valeurs enregistrées", async () => {
+    const id = ajouterProtocole({ nom: "Bilan", categorie: "santé", periodiciteJours: 1, etapes: [{ libelle: "Pouls", critere: null }] }, creation);
+    const [pouls] = lireProtocole(id)?.etapes ?? [];
+    enregistrerExecution({ protocoleId: id, date: creation, conforme: false, resultats: [{ etapeId: pouls.id, conforme: false, remarque: "120" }] });
+    const saisie = { protocole: String(id), nom: " Bilan du soir ", categorie: "santé", periodicite: "", etapes: "Pouls au repos | < 100" };
+    expect(await modifier(etatInitial, formulaire(saisie))).toEqual({
+      erreur: null,
+      valeurs: { nom: "Bilan du soir", categorie: "santé", periodicite: "", etapes: "Pouls au repos | < 100" },
+    });
+    expect(lireProtocole(id)).toMatchObject({ nom: "Bilan du soir", periodiciteJours: null, etapes: [{ libelle: "Pouls au repos" }] });
+    expect(listerExecutions(id)[0].nonConformes).toEqual([{ libelle: "Pouls", remarque: "120" }]);
+    const refusee = { ...saisie, etapes: "" };
+    expect(await modifier(etatInitial, formulaire(refusee))).toEqual({
+      erreur: "etapes",
+      valeurs: { nom: " Bilan du soir ", categorie: "santé", periodicite: "", etapes: "" },
+    });
+    for (const protocole of ["999", "abc"]) await redirigeVers(modifier(etatInitial, formulaire({ ...saisie, protocole })), "/protocoles");
   });
 
   it("enregistre une exécution étape par étape puis revient sur le protocole", async () => {

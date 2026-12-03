@@ -9,7 +9,7 @@ vi.mock("@/lib/data/protocoles", () => ({
   listerExecutions: vi.fn(() => []),
   lireProtocole: vi.fn(() => null),
 }));
-vi.mock("./actions", () => ({ creer: vi.fn(), executer: vi.fn(), supprimer: vi.fn() }));
+vi.mock("./actions", () => ({ creer: vi.fn(), modifier: vi.fn(), executer: vi.fn(), supprimer: vi.fn() }));
 
 async function afficher(params: Record<string, string>) {
   render(await ContenuProtocoles({ searchParams: Promise.resolve(params) }));

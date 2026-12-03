@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { ProtocoleEnregistre } from "@/lib/data/protocoles";
 import { DetailProtocole } from "./detail";
 
-vi.mock("./actions", () => ({ executer: vi.fn(), supprimer: vi.fn() }));
+vi.mock("./actions", () => ({ creer: vi.fn(), modifier: vi.fn(), executer: vi.fn(), supprimer: vi.fn() }));
 
 const protocole: ProtocoleEnregistre = {
   id: 4,
@@ -25,6 +25,8 @@ describe("détail d'un protocole", () => {
     expect(screen.getByText("Critère : tension ≥ 12 V")).toBeInTheDocument();
     expect(screen.getAllByRole("radio", { name: "Non conforme" })).toHaveLength(2);
     expect(screen.getByText("Aucune exécution enregistrée.")).toBeInTheDocument();
+    expect(screen.getByText("Modifier ce protocole")).toBeInTheDocument();
+    expect(screen.getByLabelText("Nom")).toHaveValue("Panneaux");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 

@@ -3,6 +3,7 @@ import type { ExecutionEnregistree, ProtocoleEnregistre } from "@/lib/data/proto
 import { REMARQUE_MAX, formaterDate, libellePeriodicite } from "@/lib/domain/protocoles";
 import { executer, supprimer } from "./actions";
 import { BoutonEnvoi } from "./bouton-envoi";
+import { FormulaireProtocole } from "./formulaire";
 import { BOUTON, CHAMP } from "./styles";
 
 const CHOIX = "flex flex-1 items-center gap-2 rounded border-2 p-3 font-bold";
@@ -76,6 +77,14 @@ export function DetailProtocole({ protocole, executions, erreur }: Readonly<Prop
       </form>
 
       <Historique executions={executions} />
+
+      <details>
+        <summary>Modifier ce protocole</summary>
+        <p className="my-2">
+          Une étape retirée ou retouchée qui a déjà été exécutée est archivée : l&apos;historique garde son libellé d&apos;origine.
+        </p>
+        <FormulaireProtocole protocole={protocole} />
+      </details>
 
       <details>
         <summary>Supprimer ce protocole et son historique</summary>
