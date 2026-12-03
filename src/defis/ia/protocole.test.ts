@@ -45,6 +45,8 @@ describe("protocole MCP", () => {
       "consulter_meteo",
       "ajouter_equipement",
       "lister_protocoles",
+      "consulter_alertes_robots",
+      "acquitter_alerte_robot",
     ]);
     expect(tools[0]).not.toHaveProperty("executer");
   });
