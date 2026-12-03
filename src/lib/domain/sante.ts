@@ -28,11 +28,13 @@ export type ConstantesDatees = Constantes & { id: number; saisie: string };
 export const NIVEAUX = ["faible", "modéré", "élevé", "critique"] as const;
 export type Niveau = (typeof NIVEAUX)[number];
 export type Facteur = { nom: string; valeur: string; points: number; explication: string };
+/** niveau null : données insuffisantes pour conclure, aucune recommandation de départ. */
 export type Risque = {
-  niveau: Niveau;
+  niveau: Niveau | null;
+  titre: string;
   points: number;
   reporter: boolean;
-  recommandation: string;
+  recommandation: string | null;
   facteurs: Facteur[];
   manquantes: string[];
 };
@@ -49,6 +51,8 @@ export const REGLE = {
   paliersHydratation: [0.8, 0.5],
   /** Points à partir desquels le niveau devient modéré, élevé, critique. La confusion donne « critique » d'office. */
   seuilsNiveau: [2, 4, 6],
+  /** Indice de chaleur NOAA « danger » (°C) : niveau élevé au minimum, même sans autre facteur. */
+  indiceDangerCelsius: 41,
   validiteConstantesHeures: 12,
 };
 
@@ -81,17 +85,25 @@ export function paliers(valeur: number, seuils: readonly number[]): number {
 
 const arrondi = (n: number) => Math.round(n * 10) / 10;
 
-/**
- * Indice de chaleur NOAA (régression de Rothfusz), calculé à partir de 27 °C.
- * Jamais inférieur à la température de l'air : en air sec la régression la sous-estimerait.
- */
-export function indiceChaleur(temperature: number, humidite: number): number {
-  if (temperature < 27) return temperature;
-  const t = (temperature * 9) / 5 + 32;
-  const h = humidite;
-  const f =
+/** Régression de Rothfusz (°F) avec les deux corrections NOAA : air très sec, air très humide. */
+function rothfusz(t: number, h: number): number {
+  const brut =
     -42.379 + 2.04901523 * t + 10.14333127 * h - 0.22475541 * t * h - 0.00683783 * t * t -
     0.05481717 * h * h + 0.00122874 * t * t * h + 0.00085282 * t * h * h - 0.00000199 * t * t * h * h;
+  if (h < 13 && t >= 80 && t <= 112) return brut - ((13 - h) / 4) * Math.sqrt((17 - Math.abs(t - 95)) / 17);
+  if (h > 85 && t >= 80 && t <= 87) return brut + ((h - 85) / 10) * ((87 - t) / 5);
+  return brut;
+}
+
+/**
+ * Indice de chaleur NOAA complet : formule simple de Steadman, puis Rothfusz corrigée
+ * si la moyenne de ce résultat et de la température atteint 80 °F.
+ * Jamais inférieur à la température de l'air : en air sec l'indice la sous-estimerait.
+ */
+export function indiceChaleur(temperature: number, humidite: number): number {
+  const t = (temperature * 9) / 5 + 32;
+  const simple = 0.5 * (t + 61 + (t - 68) * 1.2 + humidite * 0.094);
+  const f = (simple + t) / 2 >= 80 ? rothfusz(t, humidite) : simple;
   return Math.max(temperature, ((f - 32) * 5) / 9);
 }
 
@@ -193,26 +205,47 @@ function facteurSymptomes(symptomes: readonly Symptome[]): Facteur {
   };
 }
 
-/** Risque de coup de chaleur pour le jour du départ ; les données absentes sont listées, jamais remplacées. */
-export function evaluerRisque(jour: Jour | null, constantes: Constantes | null): Risque {
+/**
+ * Plancher de sécurité (rang dans NIVEAUX) : la confusion donne « critique », un indice de chaleur
+ * de 41 °C ou plus donne « élevé ». Il s'applique même quand les autres données manquent.
+ */
+function plancher(indice: number | null, constantes: Constantes | null): number {
+  if (constantes?.symptomes.includes("confusion")) return NIVEAUX.indexOf("critique");
+  return indice !== null && indice >= REGLE.indiceDangerCelsius ? NIVEAUX.indexOf("élevé") : 0;
+}
+
+/**
+ * Risque de coup de chaleur pour le jour du départ ; les données absentes sont listées, jamais remplacées.
+ * Sans météo du jour ou sans constantes récentes, le risque est « non évaluable » : jamais de « départ possible »,
+ * seul le plancher de sécurité peut alors donner un niveau. `remarques` s'ajoute aux données manquantes.
+ */
+export function evaluerRisque(jour: Jour | null, constantes: Constantes | null, remarques: readonly string[] = []): Risque {
   const facteurs: Facteur[] = [];
   const manquantes: string[] = [];
+  const raisons: string[] = [];
   if (jour) facteurs.push(facteurChaleur(jour));
-  else manquantes.push("Météo du jour à ta position : besoin en eau minimal retenu.");
+  else {
+    manquantes.push("Météo du jour à ta position : besoin en eau minimal retenu.");
+    raisons.push("météo indisponible");
+  }
   if (constantes) {
     const besoin = REGLE.besoinEauLitres[facteurs[0]?.points ?? 0];
     facteurs.push(facteurPouls(constantes.frequenceCardiaque), facteurEau(constantes.eauLitres, besoin), facteurSymptomes(constantes.symptomes));
   } else {
     manquantes.push(`Constantes de moins de ${REGLE.validiteConstantesHeures} h : saisis-les ci-dessous.`);
+    raisons.push("saisis tes constantes");
   }
   const points = facteurs.reduce((total, f) => total + f.points, 0);
-  const niveau = constantes?.symptomes.includes("confusion") ? "critique" : NIVEAUX[paliers(points, REGLE.seuilsNiveau)];
+  const rangMinimum = plancher(jour && indiceChaleur(jour.temperatureMax, jour.humiditeMin), constantes);
+  const rang = raisons.length === 0 ? Math.max(paliers(points, REGLE.seuilsNiveau), rangMinimum) : rangMinimum;
+  const niveau = raisons.length > 0 && rang === 0 ? null : NIVEAUX[rang];
   return {
     niveau,
+    titre: niveau ? `Risque de coup de chaleur : ${niveau.toUpperCase()}` : `Risque non évaluable : ${raisons.join(", ")}`,
     points,
     reporter: niveau === "élevé" || niveau === "critique",
-    recommandation: RECOMMANDATIONS[niveau],
+    recommandation: niveau && RECOMMANDATIONS[niveau],
     facteurs,
-    manquantes,
+    manquantes: [...manquantes, ...remarques],
   };
 }

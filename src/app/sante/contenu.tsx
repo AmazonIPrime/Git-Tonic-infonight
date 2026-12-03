@@ -8,9 +8,9 @@ import { dateLisible, FormulaireConstantes, HistoriqueConstantes } from "./const
 function BlocRisque({ risque }: Readonly<{ risque: Risque }>) {
   return (
     <section aria-label="Risque de coup de chaleur" className="rounded border-4 p-4">
-      <p className="text-2xl font-bold">Risque de coup de chaleur : {risque.niveau.toUpperCase()}</p>
+      <p className="text-2xl font-bold">{risque.titre}</p>
       {risque.reporter && <p className="text-xl font-bold">REPORTER LE DÉPART</p>}
-      <p>{risque.recommandation}</p>
+      {risque.recommandation && <p>{risque.recommandation}</p>}
       <h2 className="mt-3 font-bold">Règle de calcul : {risque.points} point(s)</h2>
       <ul className="list-disc pl-6">
         {risque.facteurs.map((f) => (

@@ -60,12 +60,14 @@ describe("santé : indice de chaleur", () => {
     expect(paliers(32, [27, 32])).toBe(2);
   });
 
-  it("garde la température sous 27 °C ou en air sec", () => {
-    expect(indiceChaleur(25, 90)).toBe(25);
+  it("garde la température par temps frais ou en air sec", () => {
+    expect(indiceChaleur(20, 50)).toBe(20);
     expect(indiceChaleur(35, 5)).toBe(35);
   });
 
-  it("augmente avec l'humidité", () => {
+  it("suit l'algorithme NOAA complet avec ses corrections", () => {
+    expect(indiceChaleur(26.9, 95)).toBeCloseTo(31.7, 1);
+    expect(indiceChaleur(26.9, 80)).toBeCloseTo(29.5, 1);
     expect(indiceChaleur(35, 60)).toBeCloseTo(45.1, 0);
   });
 });
@@ -127,13 +129,29 @@ describe("santé : risque de coup de chaleur", () => {
     expect(risque.facteurs[2].valeur).toBe("1 L pour 6 L nécessaires (17 %)");
   });
 
-  it("passe en critique d'office en cas de confusion", () => {
+  it("passe en critique d'office en cas de confusion, même sans météo", () => {
     expect(evaluerRisque(jour(20), { ...bien, symptomes: ["confusion"] })).toMatchObject({ niveau: "critique", points: 1 });
+    expect(evaluerRisque(null, { ...bien, symptomes: ["confusion"] })).toMatchObject({ niveau: "critique", reporter: true });
   });
 
-  it("liste les données manquantes sans les inventer", () => {
-    expect(evaluerRisque(null, null)).toMatchObject({ niveau: "faible", facteurs: [], manquantes: [expect.stringMatching(/Météo/), expect.stringMatching(/Constantes/)] });
-    const sansMeteo = evaluerRisque(null, { ...bien, eauLitres: 2 });
+  it("ne dit jamais « départ possible » avec un indice de chaleur de danger", () => {
+    const risque = evaluerRisque(jour(41.5), { ...bien, eauLitres: 6 });
+    expect(risque).toMatchObject({ niveau: "élevé", points: 3, reporter: true });
+    expect(evaluerRisque(jour(41.5), null)).toMatchObject({ niveau: "élevé", reporter: true });
+  });
+
+  it("n'évalue pas le risque sans données, sans recommandation de départ", () => {
+    const risque = evaluerRisque(null, null);
+    expect(risque).toMatchObject({ niveau: null, reporter: false, recommandation: null, facteurs: [] });
+    expect(risque.titre).toBe("Risque non évaluable : météo indisponible, saisis tes constantes");
+    expect(risque.manquantes).toEqual([expect.stringMatching(/Météo/), expect.stringMatching(/Constantes/)]);
+    expect(evaluerRisque(jour(25), null).titre).toBe("Risque non évaluable : saisis tes constantes");
+  });
+
+  it("garde les facteurs connus et ajoute les remarques aux données manquantes", () => {
+    const sansMeteo = evaluerRisque(null, { ...bien, eauLitres: 2 }, ["Météo d'un relevé antérieur."]);
+    expect(sansMeteo).toMatchObject({ niveau: null, titre: "Risque non évaluable : météo indisponible" });
     expect(sansMeteo.facteurs[1]).toMatchObject({ valeur: "2 L pour 2.5 L nécessaires (80 %)", points: 0 });
+    expect(sansMeteo.manquantes[1]).toBe("Météo d'un relevé antérieur.");
   });
 });

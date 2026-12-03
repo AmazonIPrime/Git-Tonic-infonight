@@ -33,6 +33,8 @@ describe("contenu de la page santé", () => {
     await afficher();
     expect(obtenirConditions).toHaveBeenCalledWith(null);
     expect(screen.getByRole("link", { name: "Cockpit" })).toHaveAttribute("href", "/cockpit");
+    expect(screen.getByText("Risque non évaluable : météo indisponible, saisis tes constantes")).toBeInTheDocument();
+    expect(screen.queryByText(/Départ possible/)).not.toBeInTheDocument();
     expect(screen.getByText(/Météo du jour/)).toBeInTheDocument();
     expect(screen.getByText("Aucune constante saisie.")).toBeInTheDocument();
   });
