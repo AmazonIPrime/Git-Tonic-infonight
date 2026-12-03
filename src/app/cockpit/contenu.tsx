@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 import { obtenirMeteo, type Meteo } from "@/lib/data/cockpit";
-import { alertes, lirePosition } from "@/lib/domain/cockpit";
+import { alertes, distanceKm, lirePosition, SEUILS, type Position } from "@/lib/domain/cockpit";
 import { BoutonPosition } from "./bouton-position";
 
 const CHAMP = "block w-full rounded border p-3 bg-background";
@@ -35,6 +35,17 @@ function Tableau({ meteo }: Readonly<{ meteo: Meteo }>) {
   );
 }
 
+/** La dernière donnée reçue peut venir d'ailleurs : ses alertes ne valent pas pour ici. */
+function AutreLieu({ ici, releve }: Readonly<{ ici: Position; releve: Position }>) {
+  const km = distanceKm(ici, releve);
+  if (km < SEUILS.autreLieuKm) return null;
+  return (
+    <p role="alert" className="rounded border-4 p-4 font-bold">
+      Météo et alertes ci-dessous ne décrivent pas ta position : le relevé a été pris à {Math.round(km)} km.
+    </p>
+  );
+}
+
 export async function ContenuCockpit({ searchParams }: Readonly<{ searchParams: PageProps<"/cockpit">["searchParams"] }>) {
   await connection();
   const { lat, lon } = await searchParams;
@@ -45,6 +56,7 @@ export async function ContenuCockpit({ searchParams }: Readonly<{ searchParams: 
       <BoutonPosition />
       {!position && <p>Donne ta position pour voir la météo et les alertes.</p>}
       {position && !meteo && <p role="alert">Météo injoignable et aucune donnée déjà reçue.</p>}
+      {position && meteo && <AutreLieu ici={position} releve={meteo.position} />}
       {meteo && <Tableau meteo={meteo} />}
       <details>
         <summary>Saisir la position à la main</summary>

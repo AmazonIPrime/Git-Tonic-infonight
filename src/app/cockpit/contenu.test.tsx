@@ -39,6 +39,18 @@ describe("contenu du cockpit", () => {
     expect(screen.getByText(/Chaleur de 40/)).toBeInTheDocument();
   });
 
+  it("prévient quand le relevé de secours vient d'un autre lieu", async () => {
+    vi.mocked(obtenirMeteo).mockResolvedValue({ ...meteo, enDirect: false });
+    await afficher({ lat: "5", lon: "2" });
+    expect(screen.getByText(/ne décrivent pas ta position : le relevé a été pris à 445 km/)).toHaveAttribute("role", "alert");
+  });
+
+  it("ne parle pas d'autre lieu pour un relevé pris tout près", async () => {
+    vi.mocked(obtenirMeteo).mockResolvedValue({ ...meteo, enDirect: false });
+    await afficher({ lat: "1.001", lon: "2" });
+    expect(screen.queryByText(/ne décrivent pas ta position/)).not.toBeInTheDocument();
+  });
+
   it("dit quand aucune donnée n'existe", async () => {
     vi.mocked(obtenirMeteo).mockResolvedValue(null);
     await afficher({ lat: "1", lon: "2" });
