@@ -38,7 +38,7 @@ describe("protocole MCP", () => {
   it("répond au ping et annonce les outils sans leur code", async () => {
     expect(await requete("ping")).toEqual({ jsonrpc: "2.0", id: 1, result: {} });
     const liste = await requete("tools/list");
-    const { tools } = (liste as { result: { tools: Record<string, unknown>[] } }).result;
+    const { tools } = (liste as unknown as { result: { tools: Record<string, unknown>[] } }).result;
     expect(tools.map((t) => t.name)).toEqual(["lister_equipements", "evaluer_paquetage", "consulter_meteo", "ajouter_equipement"]);
     expect(tools[0]).not.toHaveProperty("executer");
   });
