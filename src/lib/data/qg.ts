@@ -39,3 +39,9 @@ export function listerSignesVie(limite = LIMITE_HISTORIQUE): SigneEnregistre[] {
     intensite: l.intensite as number | null,
   }));
 }
+
+/** Date ISO du dernier mouvement enregistré, null s'il n'y en a pas. */
+export function dateDernierMouvement(): string | null {
+  const ligne = getDb().prepare("SELECT MAX(date) AS date FROM signes_vie WHERE type = 'mouvement'").get();
+  return (ligne?.date as string | null | undefined) ?? null;
+}

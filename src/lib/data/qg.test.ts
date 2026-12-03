@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { fermerDb } from "@/lib/db/connexion";
-import { enregistrerSigneVie, enregistrerTest, listerSignesVie, listerTests } from "./qg";
+import { dateDernierMouvement, enregistrerSigneVie, enregistrerTest, listerSignesVie, listerTests } from "./qg";
 
 const heure = (h: number) => new Date(Date.UTC(2026, 11, 3, h));
 
@@ -17,6 +17,7 @@ describe("données du QG", () => {
   it("part d'un historique vide", () => {
     expect(listerTests()).toEqual([]);
     expect(listerSignesVie()).toEqual([]);
+    expect(dateDernierMouvement()).toBeNull();
   });
 
   it("enregistre les tests et les relit du plus récent au plus ancien", () => {
@@ -36,5 +37,8 @@ describe("données du QG", () => {
       { date: "2026-12-03T22:00:00.000Z", type: "mouvement", intensite: 2.4 },
       { date: "2026-12-03T20:00:00.000Z", type: "checkin", intensite: null },
     ]);
+    enregistrerSigneVie("mouvement", 3, heure(21));
+    enregistrerSigneVie("checkin", null, heure(23));
+    expect(dateDernierMouvement()).toBe("2026-12-03T22:00:00.000Z");
   });
 });

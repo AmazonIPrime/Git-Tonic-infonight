@@ -26,9 +26,12 @@ export const FAUX_DEPARTS_MAX = 50;
 
 /** Sans aucun signe de vie (test, « Je vais bien », mouvement) depuis ce délai, le QG passe en alerte. */
 export const INACTIVITE_MAX_MINUTES = 30;
+/** Au-delà de cet âge, un test dégradé ne décrit plus l'état actuel : on demande de le refaire au lieu d'alerter. */
+export const ANCIENNETE_MAX_TEST_MINUTES = 120;
 
 /** Accélération (hors gravité, m/s²) à partir de laquelle on parle de mouvement. */
 export const SEUIL_MOUVEMENT = 1.5;
+/** Plafond enregistré : une chute violente reste un signe de vie, on la garde à cette valeur. */
 export const INTENSITE_MAX = 200;
 /** Au plus un relevé de mouvement en base par intervalle : pas de flux continu. */
 export const ECART_RELEVES_MOUVEMENT_MS = 5 * 60 * 1000;
@@ -100,9 +103,10 @@ export function mouvementAEnregistrer(intensite: number, dernierEnvoiMs: number 
   return dernierEnvoiMs === null || maintenantMs - dernierEnvoiMs >= ECART_RELEVES_MOUVEMENT_MS;
 }
 
+/** Intensité acceptée par le serveur : un vrai mouvement, plafonné à INTENSITE_MAX ; null sinon. */
 export function validerIntensite(v: unknown): number | null {
-  if (typeof v !== "number" || !(v >= SEUIL_MOUVEMENT && v <= INTENSITE_MAX)) return null;
-  return v;
+  if (typeof v !== "number" || Number.isNaN(v) || v < SEUIL_MOUVEMENT) return null;
+  return Math.min(v, INTENSITE_MAX);
 }
 
 function plusRecent<T extends { date: string }>(liste: readonly T[]): T | null {
@@ -123,9 +127,13 @@ function constatActivite(minutes: number | null): Constat | null {
   return null;
 }
 
-function constatVigilance(niveau: NiveauVigilance | undefined): Constat | null {
-  if (niveau === "degradee") return { gravite: "alerte", message: "Dernier test : vigilance dégradée." };
-  if (niveau === "moyenne") return { gravite: "surveiller", message: "Dernier test : vigilance moyenne." };
+function constatVigilance(test: TestEnregistre | null, maintenant: Date): Constat | null {
+  if (test?.niveau === "degradee") {
+    const minutes = minutesEcoulees(test.date, maintenant);
+    if (minutes <= ANCIENNETE_MAX_TEST_MINUTES) return { gravite: "alerte", message: "Dernier test : vigilance dégradée." };
+    return { gravite: "surveiller", message: `Dernier test ancien (dégradé il y a ${minutes} min) : refais le test.` };
+  }
+  if (test?.niveau === "moyenne") return { gravite: "surveiller", message: "Dernier test : vigilance moyenne." };
   return null;
 }
 
@@ -138,7 +146,7 @@ export function evaluerEtat(
   const dernierTest = plusRecent(tests);
   const dernierSigne = plusRecent<SigneDeVie>([...signes, ...tests.map((t) => ({ type: "test" as const, date: t.date }))]);
   const minutesDepuis = dernierSigne ? minutesEcoulees(dernierSigne.date, maintenant) : null;
-  const constats = [constatActivite(minutesDepuis), constatVigilance(dernierTest?.niveau)].filter((c) => c !== null);
+  const constats = [constatActivite(minutesDepuis), constatVigilance(dernierTest, maintenant)].filter((c) => c !== null);
   const statut = STATUTS[Math.max(0, ...constats.map((c) => STATUTS.indexOf(c.gravite)))];
   return { statut, dernierSigne, minutesDepuis, alertes: constats.map((c) => c.message) };
 }

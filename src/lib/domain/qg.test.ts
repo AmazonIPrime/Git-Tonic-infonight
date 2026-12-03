@@ -3,6 +3,7 @@ import {
   DELAI_MAX_MS,
   DELAI_MIN_MS,
   ECART_RELEVES_MOUVEMENT_MS,
+  INTENSITE_MAX,
   classerVigilance,
   delaiAleatoire,
   evaluerEtat,
@@ -93,7 +94,12 @@ describe("mouvement", () => {
 
   it("valide l'intensité envoyée", () => {
     expect(validerIntensite(2.5)).toBe(2.5);
-    for (const mauvaise of ["2", 1, 500, Number.NaN]) expect(validerIntensite(mauvaise)).toBeNull();
+    for (const mauvaise of ["2", 1, Number.NaN]) expect(validerIntensite(mauvaise)).toBeNull();
+  });
+
+  it("plafonne une chute violente au lieu de la rejeter", () => {
+    expect(validerIntensite(500)).toBe(INTENSITE_MAX);
+    expect(validerIntensite(Number.POSITIVE_INFINITY)).toBe(INTENSITE_MAX);
   });
 });
 
@@ -123,6 +129,15 @@ describe("état de l'explorateur pour le QG", () => {
     const etat = evaluerEtat([test(45, "degradee")], [], maintenant);
     expect(etat.statut).toBe("alerte");
     expect(etat.alertes).toEqual(["Aucun signe de vie depuis 45 min.", "Dernier test : vigilance dégradée."]);
+  });
+
+  it("n'alerte plus sur un test dégradé trop ancien, demande de le refaire", () => {
+    const recent = { type: "checkin" as const, date: ilYa(1) };
+    expect(evaluerEtat([test(120, "degradee")], [recent], maintenant).statut).toBe("alerte");
+    expect(evaluerEtat([test(150, "degradee")], [recent], maintenant)).toMatchObject({
+      statut: "surveiller",
+      alertes: ["Dernier test ancien (dégradé il y a 150 min) : refais le test."],
+    });
   });
 
   it("alerte pile au seuil d'inactivité et ignore une horloge en avance", () => {
