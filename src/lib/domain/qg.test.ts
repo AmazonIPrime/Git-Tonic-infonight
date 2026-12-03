@@ -3,14 +3,19 @@ import {
   DELAI_MAX_MS,
   DELAI_MIN_MS,
   DELAI_REESSAI_MOUVEMENT_MS,
+  DELAI_REPONSE_MIN,
+  INACTIVITE_MAX_MINUTES,
+  RELANCE_INACTIVITE_MIN,
   ECART_MIN_GESTES_MS,
   ECART_RELEVES_MOUVEMENT_MS,
   INTENSITE_MAX,
   RAPPEL_ALERTE_MS,
+  absenceADeclarer,
   classerVigilance,
   delaiAleatoire,
   envoiMouvementPossible,
   evaluerEtat,
+  evaluerRelance,
   formaterHorodatage,
   intensiteMouvement,
   mediane,
@@ -19,6 +24,8 @@ import {
   passeEnAlerte,
   planifierSonnerie,
   prochainEnvoiMouvement,
+  relanceSansReponseEnCours,
+  signeLocalPrisEnCompte,
   validerIntensite,
   validerTest,
   type TestEnregistre,
@@ -231,5 +238,80 @@ describe("état de l'explorateur pour le QG", () => {
   it("alerte pile au seuil d'inactivité et ignore une horloge en avance", () => {
     expect(evaluerEtat([], [{ type: "checkin", date: ilYa(30) }], maintenant).statut).toBe("alerte");
     expect(evaluerEtat([], [{ type: "checkin", date: ilYa(-3) }], maintenant).minutesDepuis).toBe(0);
+  });
+});
+
+describe("relance sans réponse vue du QG", () => {
+  const relance = (minutes: number) => ({ type: "relance_sans_reponse" as const, date: ilYa(minutes) });
+  const checkin = (minutes: number) => ({ type: "checkin" as const, date: ilYa(minutes) });
+
+  it("passe en ALERTE tout de suite, bien avant le seuil d'inactivité", () => {
+    const etat = evaluerEtat([test(25, "bonne")], [relance(0), checkin(25)], maintenant);
+    expect(etat).toEqual({
+      statut: "alerte",
+      dernierSigne: { type: "checkin", date: ilYa(25) },
+      minutesDepuis: 25,
+      alertes: ["L'explorateur ne répond pas à la relance « Tout va bien ? » (signalé il y a 0 min)."],
+    });
+    expect(etat.minutesDepuis).toBeLessThan(INACTIVITE_MAX_MINUTES);
+  });
+
+  it("ne compte jamais la relance comme un signe de vie", () => {
+    expect(evaluerEtat([], [relance(3)], maintenant)).toMatchObject({
+      statut: "alerte",
+      dernierSigne: null,
+      alertes: ["L'explorateur ne répond pas à la relance « Tout va bien ? » (signalé il y a 3 min).", "Aucun signe de vie enregistré pour l'instant."],
+    });
+  });
+
+  it("repasse à OK dès qu'un check-in, un mouvement ou un test suit la relance", () => {
+    expect(evaluerEtat([], [checkin(1), relance(2)], maintenant)).toMatchObject({ statut: "ok", alertes: [] });
+    expect(evaluerEtat([test(1, "bonne")], [relance(2)], maintenant).statut).toBe("ok");
+    expect(evaluerEtat([], [{ type: "mouvement", date: ilYa(1) }, relance(2)], maintenant).statut).toBe("ok");
+  });
+
+  it("retient la dernière relance restée sans réponse", () => {
+    expect(relanceSansReponseEnCours([], [])).toBeNull();
+    expect(relanceSansReponseEnCours([], [relance(40), checkin(30), relance(5)])).toEqual(relance(5));
+    expect(relanceSansReponseEnCours([test(4, "bonne")], [relance(5)])).toBeNull();
+    expect(relanceSansReponseEnCours([], [relance(5), checkin(5)])).toBeNull();
+  });
+});
+
+describe("relance « Tout va bien ? » sur le téléphone", () => {
+  const minute = 60_000;
+  const signe = Date.parse("2026-12-03T21:00:00Z");
+  const relanceMs = signe + RELANCE_INACTIVITE_MIN * minute;
+  const limiteReponseMs = relanceMs + DELAI_REPONSE_MIN * minute;
+
+  it("relance avant le seuil d'alerte du QG", () => {
+    expect(RELANCE_INACTIVITE_MIN + DELAI_REPONSE_MIN).toBeLessThan(INACTIVITE_MAX_MINUTES);
+  });
+
+  it("reste calme avant le délai d'inactivité, même si l'horloge recule", () => {
+    expect(evaluerRelance(signe, relanceMs - 1)).toEqual({ phase: "calme", relanceMs, limiteReponseMs, depuisMs: 0 });
+    expect(evaluerRelance(signe, signe - 5 * minute).phase).toBe("calme");
+  });
+
+  it("relance pile au délai et dit depuis quand", () => {
+    expect(evaluerRelance(signe, relanceMs).phase).toBe("relance");
+    expect(evaluerRelance(signe, relanceMs + 90_000)).toEqual({ phase: "relance", relanceMs, limiteReponseMs, depuisMs: 90_000 });
+  });
+
+  it("déclare l'absence de réponse une seule fois, au délai de réponse", () => {
+    expect(absenceADeclarer(evaluerRelance(signe, limiteReponseMs - 1), false)).toBe(false);
+    const sansReponse = evaluerRelance(signe, limiteReponseMs);
+    expect(sansReponse.phase).toBe("sans_reponse");
+    expect(absenceADeclarer(sansReponse, false)).toBe(true);
+    expect(absenceADeclarer(sansReponse, true)).toBe(false);
+  });
+
+  it("recalcule depuis les horodatages après une longue mise en veille", () => {
+    expect(evaluerRelance(signe, signe + 3 * 60 * minute)).toMatchObject({ phase: "sans_reponse", depuisMs: (3 * 60 - RELANCE_INACTIVITE_MIN) * minute });
+  });
+
+  it("ne laisse plus un mouvement ou un toucher répondre une fois la relance affichée", () => {
+    expect(signeLocalPrisEnCompte(signe, relanceMs - 1)).toBe(true);
+    expect(signeLocalPrisEnCompte(signe, relanceMs)).toBe(false);
   });
 });

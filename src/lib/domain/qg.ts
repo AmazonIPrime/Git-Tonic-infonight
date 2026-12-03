@@ -37,6 +37,17 @@ export const INACTIVITE_MAX_MINUTES = 30;
 /** Au-delà de cet âge, un test dégradé ne décrit plus l'état actuel : on demande de le refaire au lieu d'alerter. */
 export const ANCIENNETE_MAX_TEST_MINUTES = 120;
 
+/**
+ * Téléphone de l'explorateur en « Surveillance active » : sans signe de vie local (mouvement, toucher, check-in, test)
+ * depuis ce délai, il demande « Tout va bien ? ». Plus court que INACTIVITE_MAX_MINUTES : l'explorateur peut répondre
+ * avant que le QG ne s'inquiète.
+ */
+export const RELANCE_INACTIVITE_MIN = 20;
+/** Sans réponse à la relance pendant ce délai, le téléphone prévient le QG, qui passe en ALERTE sans attendre. */
+export const DELAI_REPONSE_MIN = 5;
+/** Pendant la relance, vibration et bip reviennent à cet intervalle ; c'est aussi le pas de vérification. */
+export const RAPPEL_RELANCE_MS = 10_000;
+
 /** Le QG relit la base à cet intervalle, pour que l'alerte d'inactivité apparaisse sans action de personne. */
 export const INTERVALLE_RAFRAICHISSEMENT_QG_MS = 30_000;
 
@@ -66,6 +77,11 @@ export type TestEnregistre = ResultatTest & { date: string };
 
 export type TypeSigne = "checkin" | "mouvement" | "test";
 export type SigneDeVie = { type: TypeSigne; date: string };
+/** Relance « Tout va bien ? » restée sans réponse : rangée avec les signes de vie, mais c'en est le contraire. */
+export const RELANCE_SANS_REPONSE = "relance_sans_reponse";
+export type TypeEvenement = TypeSigne | typeof RELANCE_SANS_REPONSE;
+/** Ce que le QG sait de l'explorateur : ses signes de vie et ses relances restées sans réponse. */
+export type EvenementExplorateur = { type: TypeEvenement; date: string };
 
 export const STATUTS = ["ok", "surveiller", "alerte"] as const;
 export type Statut = (typeof STATUTS)[number];
@@ -172,6 +188,31 @@ function minutesEcoulees(date: string, maintenant: Date): number {
   return Math.max(0, Math.floor((maintenant.getTime() - Date.parse(date)) / 60_000));
 }
 
+function estSigneDeVie(evenement: EvenementExplorateur): evenement is SigneDeVie {
+  return evenement.type !== RELANCE_SANS_REPONSE;
+}
+
+function dernierSigneDeVie(tests: readonly TestEnregistre[], evenements: readonly EvenementExplorateur[]): SigneDeVie | null {
+  return plusRecent<SigneDeVie>([...evenements.filter(estSigneDeVie), ...tests.map((t) => ({ type: "test" as const, date: t.date }))]);
+}
+
+/** Dernière relance sans réponse, tant qu'aucun signe de vie (check-in, mouvement, test) ne l'a suivie ; null sinon. */
+export function relanceSansReponseEnCours(
+  tests: readonly TestEnregistre[],
+  evenements: readonly EvenementExplorateur[],
+): EvenementExplorateur | null {
+  const relance = plusRecent(evenements.filter((e) => !estSigneDeVie(e)));
+  if (relance === null) return null;
+  const signe = dernierSigneDeVie(tests, evenements);
+  return signe === null || Date.parse(relance.date) > Date.parse(signe.date) ? relance : null;
+}
+
+function constatRelance(relance: EvenementExplorateur | null, maintenant: Date): Constat | null {
+  if (relance === null) return null;
+  const minutes = minutesEcoulees(relance.date, maintenant);
+  return { gravite: "alerte", message: `L'explorateur ne répond pas à la relance « Tout va bien ? » (signalé il y a ${minutes} min).` };
+}
+
 function constatActivite(minutes: number | null): Constat | null {
   if (minutes === null) return { gravite: "surveiller", message: "Aucun signe de vie enregistré pour l'instant." };
   if (minutes >= INACTIVITE_MAX_MINUTES) return { gravite: "alerte", message: `Aucun signe de vie depuis ${minutes} min.` };
@@ -209,18 +250,63 @@ export function planifierSonnerie(precedent: Statut | null, actuel: Statut, vue:
   return { immediate: passeEnAlerte(precedent, actuel), rappelMs: RAPPEL_ALERTE_MS };
 }
 
-/** État de l'explorateur vu du QG, à l'instant « maintenant ». */
+/**
+ * État de l'explorateur vu du QG, à l'instant « maintenant ». Une relance « Tout va bien ? » restée sans réponse
+ * met en ALERTE tout de suite, sans attendre INACTIVITE_MAX_MINUTES, jusqu'au prochain signe de vie.
+ */
 export function evaluerEtat(
   tests: readonly TestEnregistre[],
-  signes: readonly SigneDeVie[],
+  evenements: readonly EvenementExplorateur[],
   maintenant: Date,
 ): EtatExplorateur {
   const dernierTest = plusRecent(tests);
-  const dernierSigne = plusRecent<SigneDeVie>([...signes, ...tests.map((t) => ({ type: "test" as const, date: t.date }))]);
+  const dernierSigne = dernierSigneDeVie(tests, evenements);
   const minutesDepuis = dernierSigne ? minutesEcoulees(dernierSigne.date, maintenant) : null;
-  const constats = [constatActivite(minutesDepuis), constatVigilance(dernierTest, maintenant)].filter((c) => c !== null);
+  const constats = [
+    constatRelance(relanceSansReponseEnCours(tests, evenements), maintenant),
+    constatActivite(minutesDepuis),
+    constatVigilance(dernierTest, maintenant),
+  ].filter((c) => c !== null);
   const statut = STATUTS[Math.max(0, ...constats.map((c) => STATUTS.indexOf(c.gravite)))];
   return { statut, dernierSigne, minutesDepuis, alertes: constats.map((c) => c.message) };
+}
+
+/** calme : rien à demander ; relance : « Tout va bien ? » affiché ; sans_reponse : délai de réponse écoulé. */
+export type PhaseRelance = "calme" | "relance" | "sans_reponse";
+export type EtatRelance = {
+  phase: PhaseRelance;
+  /** Heure (ms) où la relance commence, ou a commencé. */
+  relanceMs: number;
+  /** Heure (ms) où, sans réponse, le QG est prévenu. */
+  limiteReponseMs: number;
+  /** Depuis combien de temps (ms) la relance est affichée ; 0 en phase calme. */
+  depuisMs: number;
+};
+
+/**
+ * Relance de l'explorateur, calculée sur son téléphone à partir des seuls horodatages : un minuteur ralenti
+ * (écran verrouillé, appli en arrière-plan) ne fausse rien, il suffit de recalculer au retour.
+ */
+export function evaluerRelance(dernierSigneMs: number, maintenantMs: number): EtatRelance {
+  const relanceMs = dernierSigneMs + RELANCE_INACTIVITE_MIN * 60_000;
+  const limiteReponseMs = relanceMs + DELAI_REPONSE_MIN * 60_000;
+  let phase: PhaseRelance = "calme";
+  if (maintenantMs >= limiteReponseMs) phase = "sans_reponse";
+  else if (maintenantMs >= relanceMs) phase = "relance";
+  return { phase, relanceMs, limiteReponseMs, depuisMs: Math.max(0, maintenantMs - relanceMs) };
+}
+
+/**
+ * Un mouvement ou un toucher remet le compteur à zéro tant que la relance n'est pas affichée. Ensuite, seul
+ * « Oui, je vais bien » y répond : un téléphone secoué dans un sac ne prouve pas que l'explorateur est conscient.
+ */
+export function signeLocalPrisEnCompte(dernierSigneMs: number, maintenantMs: number): boolean {
+  return evaluerRelance(dernierSigneMs, maintenantMs).phase === "calme";
+}
+
+/** Vrai quand le téléphone doit prévenir le QG : délai de réponse écoulé, et pas encore signalé pour cette relance. */
+export function absenceADeclarer(etat: EtatRelance, dejaDeclaree: boolean): boolean {
+  return etat.phase === "sans_reponse" && !dejaDeclaree;
 }
 
 export type OptionsHorodatage = {
