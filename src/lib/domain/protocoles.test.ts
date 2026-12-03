@@ -6,11 +6,13 @@ import {
   formaterDate,
   libelleEcheance,
   libellePeriodicite,
+  messageErreurSaisie,
   lireEtapes,
   lireIdentifiant,
   trierParEcheance,
   validerExecution,
   validerProtocole,
+  type ErreurSaisie,
   type SuiviProtocole,
 } from "./protocoles";
 
@@ -25,35 +27,39 @@ describe("saisie des protocoles", () => {
 
   it("valide un protocole périodique ou ponctuel", () => {
     expect(validerProtocole({ nom: " Panneaux ", categorie: "énergie", periodicite: "7", etapes: "Nettoyer" })).toEqual({
-      nom: "Panneaux",
-      categorie: "énergie",
-      periodiciteJours: 7,
-      etapes: [{ libelle: "Nettoyer", critere: null }],
+      protocole: { nom: "Panneaux", categorie: "énergie", periodiciteJours: 7, etapes: [{ libelle: "Nettoyer", critere: null }] },
     });
     expect(validerProtocole({ nom: "Bilan", categorie: "santé", periodicite: "", etapes: "Pouls" })).toMatchObject({
-      periodiciteJours: null,
+      protocole: { periodiciteJours: null },
     });
   });
 
-  it("refuse une saisie incomplète ou incohérente", () => {
+  it("refuse une saisie incomplète ou incohérente en nommant la raison", () => {
     const ok = { nom: "Bilan", categorie: "santé", periodicite: "1", etapes: "Pouls" };
-    for (const mauvais of [
-      { nom: "" },
-      { nom: "a".repeat(81) },
-      { categorie: "cuisine" },
-      { periodicite: "0" },
-      { periodicite: "1.5" },
-      { periodicite: "366" },
-      { periodicite: "abc" },
-      { etapes: "" },
-      { etapes: undefined },
-      { etapes: "| critère sans étape" },
-      { etapes: "a".repeat(121) },
-      { etapes: `Pouls | ${"a".repeat(121)}` },
-      { etapes: "x\n".repeat(31) },
-    ]) {
-      expect(validerProtocole({ ...ok, ...mauvais })).toBeNull();
-    }
+    const refus: [Record<string, unknown>, ErreurSaisie][] = [
+      [{ nom: "" }, "nom"],
+      [{ nom: "a".repeat(81) }, "nom"],
+      [{ categorie: "cuisine" }, "categorie"],
+      [{ periodicite: "0" }, "periodicite"],
+      [{ periodicite: "1.5" }, "periodicite"],
+      [{ periodicite: "366" }, "periodicite"],
+      [{ periodicite: "abc" }, "periodicite"],
+      [{ etapes: "" }, "etapes"],
+      [{ etapes: undefined }, "etapes"],
+      [{ etapes: "x\n".repeat(31) }, "trop_etapes"],
+      [{ etapes: "| critère sans étape" }, "ligne"],
+      [{ etapes: "a".repeat(121) }, "ligne"],
+      [{ etapes: `Pouls | ${"a".repeat(121)}` }, "ligne"],
+    ];
+    for (const [mauvais, erreur] of refus) expect(validerProtocole({ ...ok, ...mauvais })).toEqual({ erreur });
+  });
+
+  it("donne le message d'une erreur de saisie avec sa limite", () => {
+    expect(messageErreurSaisie("trop_etapes")).toBe("30 étapes au plus.");
+    expect(messageErreurSaisie("ligne")).toContain("120 caractères au plus");
+    expect(messageErreurSaisie("nom")).toContain("80 caractères");
+    expect(messageErreurSaisie("periodicite")).toContain("de 1 à 365");
+    for (const inconnu of ["execution", "toString", undefined, ["nom"]]) expect(messageErreurSaisie(inconnu)).toBeNull();
   });
 
   it("lit un identifiant positif", () => {

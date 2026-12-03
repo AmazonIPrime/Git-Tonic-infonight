@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 import { listerExecutions, listerProtocoles, lireProtocole } from "@/lib/data/protocoles";
-import { lireIdentifiant } from "@/lib/domain/protocoles";
+import { lireIdentifiant, messageErreurSaisie } from "@/lib/domain/protocoles";
 import { DetailProtocole } from "./detail";
 import { FormulaireProtocole, ListeProtocoles } from "./liste";
 
@@ -17,7 +17,7 @@ export async function ContenuProtocoles({ searchParams }: Readonly<{ searchParam
         <>
           {id !== null && <p role="alert">Ce protocole n&apos;existe plus.</p>}
           <ListeProtocoles protocoles={listerProtocoles()} maintenant={new Date()} />
-          <FormulaireProtocole erreur={erreur === "saisie"} />
+          <FormulaireProtocole erreur={messageErreurSaisie(erreur)} />
         </>
       )}
     </div>

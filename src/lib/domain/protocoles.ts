@@ -61,15 +61,40 @@ function lirePeriodicite(v: unknown): number | null | undefined {
   return Number.isInteger(jours) && jours > 0 && jours <= PERIODICITE_MAX_JOURS ? jours : undefined;
 }
 
-/** Valide une saisie de formulaire ; null si elle est incomplète ou incohérente. */
-export function validerProtocole(saisie: Record<string, unknown>): Protocole | null {
+/** Raison d'un refus de saisie, avec la limite à respecter, affichée telle quelle à l'explorateur. */
+export const ERREURS_SAISIE = {
+  nom: `Nom obligatoire, ${NOM_MAX} caractères au plus.`,
+  categorie: "Choisis une catégorie de la liste.",
+  periodicite: `Périodicité : un nombre entier de jours, de 1 à ${PERIODICITE_MAX_JOURS}, ou vide si le protocole est ponctuel.`,
+  etapes: "Au moins une étape, une par ligne.",
+  trop_etapes: `${ETAPES_MAX} étapes au plus.`,
+  ligne: `Chaque étape et chaque critère : ${ETAPE_MAX} caractères au plus, et l'étape avant le « ${SEPARATEUR_CRITERE} ».`,
+} as const;
+export type ErreurSaisie = keyof typeof ERREURS_SAISIE;
+
+/** Message d'une erreur de saisie lue dans l'URL ; null si le code est inconnu. */
+export function messageErreurSaisie(code: unknown): string | null {
+  return typeof code === "string" && Object.hasOwn(ERREURS_SAISIE, code) ? ERREURS_SAISIE[code as ErreurSaisie] : null;
+}
+
+function erreurEtapes(etapes: readonly Etape[]): ErreurSaisie | null {
+  if (etapes.length === 0) return "etapes";
+  if (etapes.length > ETAPES_MAX) return "trop_etapes";
+  return etapes.every(etapeValide) ? null : "ligne";
+}
+
+/** Valide une saisie de formulaire : le protocole, ou la première raison de refus. */
+export function validerProtocole(saisie: Record<string, unknown>): { protocole: Protocole } | { erreur: ErreurSaisie } {
   const nom = texte(saisie.nom);
   const categorie = CATEGORIES.find((c) => c === saisie.categorie);
   const periodiciteJours = lirePeriodicite(saisie.periodicite);
   const etapes = lireEtapes(texte(saisie.etapes));
-  if (!nom || nom.length > NOM_MAX || !categorie || periodiciteJours === undefined) return null;
-  if (etapes.length === 0 || etapes.length > ETAPES_MAX || !etapes.every(etapeValide)) return null;
-  return { nom, categorie, periodiciteJours, etapes };
+  if (!nom || nom.length > NOM_MAX) return { erreur: "nom" };
+  if (!categorie) return { erreur: "categorie" };
+  if (periodiciteJours === undefined) return { erreur: "periodicite" };
+  const erreur = erreurEtapes(etapes);
+  if (erreur) return { erreur };
+  return { protocole: { nom, categorie, periodiciteJours, etapes } };
 }
 
 /**

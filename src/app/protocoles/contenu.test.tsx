@@ -17,9 +17,9 @@ async function afficher(params: Record<string, string>) {
 
 describe("contenu de la page protocoles", () => {
   it("démarre vide avec une invite et le formulaire", async () => {
-    await afficher({ erreur: "saisie" });
+    await afficher({ erreur: "trop_etapes" });
     expect(screen.getByText(/Aucun protocole pour l'instant/)).toBeInTheDocument();
-    expect(screen.getByRole("alert")).toHaveTextContent("Saisie incomplète");
+    expect(screen.getByRole("alert")).toHaveTextContent("30 étapes au plus.");
   });
 
   it("signale un protocole introuvable", async () => {

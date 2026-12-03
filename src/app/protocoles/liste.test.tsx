@@ -60,10 +60,10 @@ describe("liste des protocoles", () => {
   });
 
   it("propose le formulaire de création et signale une saisie refusée", () => {
-    const { rerender } = render(<FormulaireProtocole erreur={false} />);
+    const { rerender } = render(<FormulaireProtocole erreur={null} />);
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    rerender(<FormulaireProtocole erreur />);
-    expect(screen.getByRole("alert")).toHaveTextContent("Saisie incomplète");
+    rerender(<FormulaireProtocole erreur="30 étapes au plus." />);
+    expect(screen.getByRole("alert")).toHaveTextContent("Protocole non créé. 30 étapes au plus.");
     expect(screen.getByRole("button", { name: "Créer le protocole" })).toBeInTheDocument();
   });
 });

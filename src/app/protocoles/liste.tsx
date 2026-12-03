@@ -61,11 +61,12 @@ export function ListeProtocoles({ protocoles, maintenant }: Readonly<{ protocole
   );
 }
 
-export function FormulaireProtocole({ erreur }: Readonly<{ erreur: boolean }>) {
+/** erreur : message de refus de la saisie précédente, ou null. */
+export function FormulaireProtocole({ erreur }: Readonly<{ erreur: string | null }>) {
   return (
     <form action={creer} className="flex flex-col gap-3">
       <h2 className="text-xl font-bold">Nouveau protocole</h2>
-      {erreur && <p role="alert">Saisie incomplète ou incohérente : vérifie le nom, la périodicité et les étapes.</p>}
+      {erreur && <p role="alert">Protocole non créé. {erreur}</p>}
       <label>
         Nom
         <input className={CHAMP} name="nom" required maxLength={NOM_MAX} />
