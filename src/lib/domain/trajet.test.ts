@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { distanceMetres, estPointGps, resumerTrajet, troncons, vitesseToblerKmH, type PointTrajet } from "./trajet";
+import {
+  distanceMetres,
+  estPointGps,
+  lireNom,
+  lirePointsSaisis,
+  MAX_LONGUEUR_NOM,
+  MAX_POINTS_TRAJET,
+  resumerTrajet,
+  troncons,
+  vitesseToblerKmH,
+  type PointTrajet,
+} from "./trajet";
 
 const p = (lat: number, lon: number, altitude: number | null = null): PointTrajet => ({ lat, lon, altitude });
 
@@ -73,4 +84,24 @@ describe("resumerTrajet", () => {
     expect(r.passages).toEqual([]);
     expect(r.dureeH).toBe(0);
   });
+});
+
+describe("lirePointsSaisis", () => {
+  const deux = JSON.stringify([{ lat: 1, lon: 2 }, { lat: 3, lon: 4, intrus: "x" }]);
+  it("garde uniquement lat et lon de points valides", () => {
+    expect(lirePointsSaisis(deux)).toEqual([{ lat: 1, lon: 2 }, { lat: 3, lon: 4 }]);
+  });
+  it.each([
+    ["pas une chaîne", 3],
+    ["JSON cassé", "[{"],
+    ["pas un tableau", "{}"],
+    ["un seul point", JSON.stringify([{ lat: 1, lon: 2 }])],
+    ["trop de points", JSON.stringify(Array.from({ length: MAX_POINTS_TRAJET + 1 }, () => ({ lat: 0, lon: 0 })))],
+    ["point hors bornes", JSON.stringify([{ lat: 1, lon: 2 }, { lat: 100, lon: 0 }])],
+  ])("refuse : %s", (_cas, v) => expect(lirePointsSaisis(v)).toBeNull());
+});
+
+describe("lireNom", () => {
+  it("nettoie les espaces", () => expect(lireNom("  Dune 45 ")).toBe("Dune 45"));
+  it.each([null, "", "   ", "x".repeat(MAX_LONGUEUR_NOM + 1)])("refuse %o", (v) => expect(lireNom(v)).toBeNull());
 });

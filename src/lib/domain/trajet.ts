@@ -98,3 +98,28 @@ export function resumerTrajet(points: readonly PointTrajet[], depart: Date, fact
     altitudesIncompletes: points.some((p) => p.altitude === null),
   };
 }
+
+/** Bornes de saisie d'un trajet. */
+export const MAX_POINTS_TRAJET = 200;
+export const MAX_LONGUEUR_NOM = 80;
+
+/** Valide les points envoyés par le formulaire (JSON) : null si invalide. */
+export function lirePointsSaisis(json: unknown): PointGps[] | null {
+  if (typeof json !== "string") return null;
+  let valeur: unknown;
+  try {
+    valeur = JSON.parse(json);
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(valeur) || valeur.length < 2 || valeur.length > MAX_POINTS_TRAJET) return null;
+  if (!valeur.every(estPointGps)) return null;
+  return valeur.map((p) => ({ lat: p.lat, lon: p.lon }));
+}
+
+/** Nom saisi nettoyé, null s'il est vide ou trop long. */
+export function lireNom(valeur: unknown): string | null {
+  if (typeof valeur !== "string") return null;
+  const nom = valeur.trim();
+  return nom.length > 0 && nom.length <= MAX_LONGUEUR_NOM ? nom : null;
+}
