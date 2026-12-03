@@ -73,13 +73,14 @@ curl -sS <URL_DU_SITE>/api/mcp \
 - **Entrées** : message JSON-RPC unique de 16 Kio au plus ; arguments contrôlés (types, listes, aucun champ inconnu), puis
   règles métier de `src/lib/domain`.
 - **Confirmation** : `ajouter_equipement` n'écrit rien au premier appel. Il renvoie un aperçu et un `codeConfirmation` lié à ces
-  valeurs exactes ; l'écriture exige `confirmer: true` et ce code. Une notification (sans `id`) n'exécute jamais rien.
+  valeurs exactes et à l'heure de l'aperçu ; l'écriture exige `confirmer: true` et ce code, dans les 5 minutes (le code expire
+  au plus tard 10 minutes après l'aperçu). Une notification (sans `id`) n'exécute jamais rien.
 - **Injection de prompt** : les textes saisis par des utilisateurs ne sont renvoyés que dans des champs de données JSON, avec un
   avertissement, après retrait des caractères de contrôle et invisibles.
 - **Débit** : 60 appels d'outils par minute au plus.
 
 Limites connues : le serveur ne peut pas prouver qu'un humain a lu l'aperçu (garder la demande d'autorisation du client activée
-pour `ajouter_equipement`) ; un code reste valable pour répéter le même ajout ; un seul jeton partagé ; la limite de débit est en
+pour `ajouter_equipement`) ; tant qu'il n'a pas expiré, un code permet de répéter le même ajout ; un seul jeton partagé ; la limite de débit est en
 mémoire, commune à tous les clients. Le jeton circule dans un en-tête : hors de la machine locale, utiliser une adresse HTTPS.
 
 Les versions du protocole sans `initialize` (`2026-07-28` et suivantes) ne sont pas prises en charge : le serveur répond 400, et un
