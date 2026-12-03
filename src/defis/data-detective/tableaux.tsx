@@ -65,7 +65,7 @@ export function Comparaison({ avant, apres }: Readonly<{ avant: Resultat; apres:
         <thead>
           <tr>
             <th scope="col" className={CASE}>Résultat</th>
-            <th scope="col" className={CASE}>Avant (saisie actuelle)</th>
+            <th scope="col" className={CASE}>Avant correction</th>
             <th scope="col" className={CASE}>Après correction</th>
           </tr>
         </thead>
