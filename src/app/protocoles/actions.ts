@@ -38,14 +38,15 @@ export async function creer(_etat: EtatSaisie, formData: FormData): Promise<Etat
 
 /**
  * Réussite : on reste sur le protocole, le formulaire reprend les valeurs enregistrées (erreur null).
- * Protocole introuvable : retour à la liste.
+ * Protocole introuvable ou archivé : rien n'est modifié, retour sur sa page qui dit pourquoi.
  */
 export async function modifier(_etat: EtatSaisie, formData: FormData): Promise<EtatSaisie> {
   const id = lireIdentifiant(formData.get("protocole"));
   const saisie = Object.fromEntries(formData);
   const resultat = validerProtocole(saisie);
   if ("erreur" in resultat) return refus(resultat.erreur, saisie);
-  if (id === null || !modifierProtocole(id, resultat.protocole)) redirect("/protocoles");
+  if (id === null) redirect("/protocoles");
+  if (!modifierProtocole(id, resultat.protocole)) redirect(`/protocoles?protocole=${id}`);
   refresh();
   return { erreur: null, valeurs: valeursDe(resultat.protocole) };
 }
@@ -55,14 +56,13 @@ export async function executer(formData: FormData) {
   const protocole = id === null ? null : lireProtocole(id);
   if (!protocole) redirect("/protocoles");
   if (protocole.archive) redirect(`/protocoles?protocole=${protocole.id}`);
-  const resultats = validerExecution(Object.fromEntries(formData), protocole.etapes.length);
-  if (!resultats) redirect(`/protocoles?protocole=${protocole.id}&erreur=execution`);
-  enregistrerExecution({
-    protocoleId: protocole.id,
-    date: new Date().toISOString(),
-    conforme: conformiteGlobale(resultats),
-    resultats: resultats.map((r, rang) => ({ ...r, etapeId: protocole.etapes[rang].id })),
-  });
+  const execution = validerExecution(
+    Object.fromEntries(formData),
+    protocole.etapes.map((e) => e.id),
+  );
+  if ("erreur" in execution) redirect(`/protocoles?protocole=${protocole.id}&erreur=${execution.erreur}`);
+  const { resultats } = execution;
+  enregistrerExecution({ protocoleId: protocole.id, date: new Date().toISOString(), conforme: conformiteGlobale(resultats), resultats });
   refresh();
   redirect(`/protocoles?protocole=${protocole.id}`);
 }

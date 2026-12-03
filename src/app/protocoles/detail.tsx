@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ExecutionEnregistree, ProtocoleEnregistre } from "@/lib/data/protocoles";
-import { REMARQUE_MAX, formaterDate, libellePeriodicite } from "@/lib/domain/protocoles";
+import { REMARQUE_MAX, SEPARATEUR_IDS, formaterDate, libellePeriodicite } from "@/lib/domain/protocoles";
 import { archiver, executer, supprimer } from "./actions";
 import { BoutonEnvoi } from "./bouton-envoi";
 import { FormulaireProtocole } from "./formulaire";
@@ -34,12 +34,14 @@ function Historique({ executions }: Readonly<{ executions: ExecutionEnregistree[
   );
 }
 
-function FormulaireExecution({ protocole, erreur }: Readonly<{ protocole: ProtocoleEnregistre; erreur: boolean }>) {
+/** Champs nommés par identifiant d'étape : une modification du protocole entre-temps est détectée, jamais mal rattachée. */
+function FormulaireExecution({ protocole, erreur }: Readonly<{ protocole: ProtocoleEnregistre; erreur: string | null }>) {
   return (
     <form action={executer} className="flex flex-col gap-4">
       <h2 className="text-xl font-bold">Exécuter le protocole</h2>
-      {erreur && <p role="alert">Coche « conforme » ou « non conforme » pour chaque étape.</p>}
+      {erreur && <p role="alert">{erreur}</p>}
       <input type="hidden" name="protocole" value={protocole.id} />
+      <input type="hidden" name="etapes" value={protocole.etapes.map((e) => e.id).join(SEPARATEUR_IDS)} />
       {protocole.etapes.map((e, rang) => (
         <fieldset key={e.id} className="flex flex-col gap-2 rounded border p-3">
           <legend className="font-bold">
@@ -48,15 +50,15 @@ function FormulaireExecution({ protocole, erreur }: Readonly<{ protocole: Protoc
           {e.critere && <p>Critère : {e.critere}</p>}
           <div className="flex gap-2">
             <label className={CHOIX}>
-              <input type="radio" name={`etat-${rang}`} value="conforme" required /> Conforme
+              <input type="radio" name={`etat-${e.id}`} value="conforme" required /> Conforme
             </label>
             <label className={CHOIX}>
-              <input type="radio" name={`etat-${rang}`} value="non_conforme" /> Non conforme
+              <input type="radio" name={`etat-${e.id}`} value="non_conforme" /> Non conforme
             </label>
           </div>
           <label>
             Remarque (facultative)
-            <input className={CHAMP} name={`remarque-${rang}`} maxLength={REMARQUE_MAX} />
+            <input className={CHAMP} name={`remarque-${e.id}`} maxLength={REMARQUE_MAX} />
           </label>
         </fieldset>
       ))}
@@ -83,7 +85,8 @@ function FormulaireArchivage({ protocole }: Readonly<{ protocole: ProtocoleEnreg
   );
 }
 
-type Proprietes = { protocole: ProtocoleEnregistre; executions: ExecutionEnregistree[]; erreur: boolean };
+/** erreur : raison du refus de la dernière exécution, ou null. */
+type Proprietes = { protocole: ProtocoleEnregistre; executions: ExecutionEnregistree[]; erreur: string | null };
 
 export function DetailProtocole({ protocole, executions, erreur }: Readonly<Proprietes>) {
   return (

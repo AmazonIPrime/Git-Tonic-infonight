@@ -7,6 +7,7 @@ import {
   type EtapeExistante,
   type PlanEtapes,
   type Protocole,
+  type ResultatExecution,
   type SuiviProtocole,
 } from "@/lib/domain/protocoles";
 
@@ -27,7 +28,7 @@ export type NouvelleExecution = {
   protocoleId: number;
   date: string;
   conforme: boolean;
-  resultats: { etapeId: number; conforme: boolean; remarque: string }[];
+  resultats: ResultatExecution[];
 };
 
 export type ExecutionEnregistree = {
@@ -141,7 +142,7 @@ export function ajouterProtocole(p: Protocole, creeLe: string): number {
 /**
  * Remplace nom, catégorie, périodicité et étapes sans casser l'historique (voir planifierEtapes).
  * Les rangs repartent après le plus grand rang du protocole : aucun conflit avec ceux des étapes archivées.
- * false si le protocole n'existe pas.
+ * false si le protocole n'existe pas ou s'il est archivé (à réactiver d'abord).
  */
 function etapesExistantes(db: DatabaseSync, protocoleId: number): EtapeExistante[] {
   return db
@@ -173,7 +174,7 @@ function appliquerPlan(db: DatabaseSync, protocoleId: number, plan: PlanEtapes):
 export function modifierProtocole(id: number, p: Protocole): boolean {
   return enTransaction((db) => {
     const { changes } = db
-      .prepare("UPDATE protocoles SET nom = ?, categorie = ?, periodicite_jours = ? WHERE id = ?")
+      .prepare("UPDATE protocoles SET nom = ?, categorie = ?, periodicite_jours = ? WHERE id = ? AND archive = 0")
       .run(p.nom, p.categorie, p.periodiciteJours, id);
     if (changes === 0) return false;
     appliquerPlan(db, id, planifierEtapes(etapesExistantes(db, id), p.etapes));

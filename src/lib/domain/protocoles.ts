@@ -22,6 +22,7 @@ export type Protocole = {
 };
 
 export type ResultatEtape = { conforme: boolean; remarque: string };
+export type ResultatExecution = ResultatEtape & { etapeId: number };
 
 function texte(v: unknown): string {
   return typeof v === "string" ? v.trim() : "";
@@ -146,20 +147,47 @@ export function planifierEtapes(existantes: readonly EtapeExistante[], voulues: 
   };
 }
 
+/** Raison d'un refus d'exécution, affichée telle quelle à l'explorateur. */
+export const ERREURS_EXECUTION = {
+  execution: "Coche « conforme » ou « non conforme » pour chaque étape.",
+  protocole_modifie: "Le protocole a été modifié entre-temps, rouvre-le pour l'exécuter.",
+} as const;
+export type ErreurExecution = keyof typeof ERREURS_EXECUTION;
+
+/** Message d'une erreur d'exécution lue dans l'URL ; null si le code est inconnu. */
+export function messageErreurExecution(code: unknown): string | null {
+  return typeof code === "string" && Object.hasOwn(ERREURS_EXECUTION, code) ? ERREURS_EXECUTION[code as ErreurExecution] : null;
+}
+
+/** Sépare les identifiants des étapes affichées dans le champ caché `etapes` du formulaire d'exécution. */
+export const SEPARATEUR_IDS = ",";
+
+/** Liste « 12,13,15 » des étapes affichées ; vide si le champ l'est. Un identifiant illisible donne null. */
+function lireIdsEtapes(v: unknown): (number | null)[] {
+  const t = texte(v);
+  return t === "" ? [] : t.split(SEPARATEUR_IDS).map(lireIdentifiant);
+}
+
 /**
- * Lit le résultat de chaque étape d'une exécution (champs `etat-<rang>` et `remarque-<rang>`, rang à partir de 0).
- * null si une étape n'a pas été cochée conforme ou non conforme.
+ * Lit le résultat de chaque étape d'une exécution : champs `etat-<id>` et `remarque-<id>` par identifiant d'étape.
+ * Le champ `etapes` liste les étapes affichées : s'il ne correspond pas exactement (mêmes étapes, même ordre) aux
+ * étapes en service, le protocole a changé depuis l'affichage et l'exécution est refusée plutôt que mal rattachée.
  */
-export function validerExecution(saisie: Record<string, unknown>, nombreEtapes: number): ResultatEtape[] | null {
-  if (nombreEtapes === 0) return null;
-  const resultats: ResultatEtape[] = [];
-  for (let rang = 0; rang < nombreEtapes; rang++) {
-    const etat = saisie[`etat-${rang}`];
-    const remarque = texte(saisie[`remarque-${rang}`]);
-    if ((etat !== "conforme" && etat !== "non_conforme") || remarque.length > REMARQUE_MAX) return null;
-    resultats.push({ conforme: etat === "conforme", remarque });
+export function validerExecution(
+  saisie: Record<string, unknown>,
+  etapeIds: readonly number[],
+): { resultats: ResultatExecution[] } | { erreur: ErreurExecution } {
+  const affichees = lireIdsEtapes(saisie.etapes);
+  if (affichees.length !== etapeIds.length || affichees.some((id, i) => id !== etapeIds[i])) return { erreur: "protocole_modifie" };
+  if (etapeIds.length === 0) return { erreur: "execution" };
+  const resultats: ResultatExecution[] = [];
+  for (const etapeId of etapeIds) {
+    const etat = saisie[`etat-${etapeId}`];
+    const remarque = texte(saisie[`remarque-${etapeId}`]);
+    if ((etat !== "conforme" && etat !== "non_conforme") || remarque.length > REMARQUE_MAX) return { erreur: "execution" };
+    resultats.push({ etapeId, conforme: etat === "conforme", remarque });
   }
-  return resultats;
+  return { resultats };
 }
 
 /** Une exécution est conforme si toutes ses étapes le sont. */

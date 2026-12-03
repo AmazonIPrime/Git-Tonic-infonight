@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 import { listerExecutions, listerProtocoles, lireProtocole } from "@/lib/data/protocoles";
-import { lireIdentifiant } from "@/lib/domain/protocoles";
+import { lireIdentifiant, messageErreurExecution } from "@/lib/domain/protocoles";
 import { DetailProtocole } from "./detail";
 import { FormulaireProtocole } from "./formulaire";
 import { ListeProtocoles, ProtocolesArchives } from "./liste";
@@ -27,7 +27,7 @@ export async function ContenuProtocoles({ searchParams }: Readonly<{ searchParam
   return (
     <div className="mt-4 flex max-w-md flex-col gap-8">
       {protocole ? (
-        <DetailProtocole protocole={protocole} executions={listerExecutions(protocole.id)} erreur={erreur === "execution"} />
+        <DetailProtocole protocole={protocole} executions={listerExecutions(protocole.id)} erreur={messageErreurExecution(erreur)} />
       ) : (
         <VueListe introuvable={id !== null} />
       )}

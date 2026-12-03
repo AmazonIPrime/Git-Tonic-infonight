@@ -119,6 +119,8 @@ describe("données des protocoles", () => {
     expect(listerProtocoles()[0]).toMatchObject({ archive: true, derniereExecution: "2026-12-03T08:00:00.000Z" });
     expect(lireProtocole(id)?.archive).toBe(true);
     expect(listerExecutions(id)).toHaveLength(1);
+    expect(modifierProtocole(id, { ...panneaux, nom: "Autre" })).toBe(false);
+    expect(lireProtocole(id)?.nom).toBe("Panneaux solaires");
     archiverProtocole(id, false);
     expect(lireProtocole(id)?.archive).toBe(false);
   });

@@ -12,6 +12,7 @@ import {
   lireEtapes,
   lireIdentifiant,
   lireValeursSaisie,
+  messageErreurExecution,
   planifierEtapes,
   trierParEcheance,
   validerExecution,
@@ -135,19 +136,36 @@ describe("modification des étapes d'un protocole", () => {
 });
 
 describe("exécution d'un protocole", () => {
-  it("lit le résultat de chaque étape", () => {
-    const saisie = { "etat-0": "conforme", "etat-1": "non_conforme", "remarque-1": " 11,2 V " };
-    expect(validerExecution(saisie, 2)).toEqual([
-      { conforme: true, remarque: "" },
-      { conforme: false, remarque: "11,2 V" },
-    ]);
+  it("lit le résultat de chaque étape par son identifiant", () => {
+    const saisie = { etapes: "12,7", "etat-7": "non_conforme", "remarque-7": " 11,2 V ", "etat-12": "conforme" };
+    expect(validerExecution(saisie, [12, 7])).toEqual({
+      resultats: [
+        { etapeId: 12, conforme: true, remarque: "" },
+        { etapeId: 7, conforme: false, remarque: "11,2 V" },
+      ],
+    });
   });
 
   it("refuse une étape non cochée, une remarque trop longue ou un protocole sans étape", () => {
-    expect(validerExecution({ "etat-0": "conforme" }, 2)).toBeNull();
-    expect(validerExecution({ "etat-0": "peut-être" }, 1)).toBeNull();
-    expect(validerExecution({ "etat-0": "conforme", "remarque-0": "a".repeat(201) }, 1)).toBeNull();
-    expect(validerExecution({}, 0)).toBeNull();
+    const refus = { erreur: "execution" };
+    expect(validerExecution({ etapes: "1,2", "etat-1": "conforme" }, [1, 2])).toEqual(refus);
+    expect(validerExecution({ etapes: "1", "etat-1": "peut-être" }, [1])).toEqual(refus);
+    expect(validerExecution({ etapes: "1", "etat-1": "conforme", "remarque-1": "a".repeat(201) }, [1])).toEqual(refus);
+    expect(validerExecution({ etapes: "" }, [])).toEqual(refus);
+  });
+
+  it("refuse une exécution affichée avant une modification du protocole", () => {
+    const coche = { "etat-1": "conforme", "etat-2": "conforme", "etat-3": "conforme" };
+    const modifie = { erreur: "protocole_modifie" };
+    for (const etapes of ["1,2", "1,2,3,4", "2,1,3", "1,x,3", "", undefined]) {
+      expect(validerExecution({ ...coche, etapes }, [1, 2, 3])).toEqual(modifie);
+    }
+  });
+
+  it("donne le message d'une erreur d'exécution lue dans l'URL", () => {
+    expect(messageErreurExecution("protocole_modifie")).toBe("Le protocole a été modifié entre-temps, rouvre-le pour l'exécuter.");
+    expect(messageErreurExecution("execution")).toContain("pour chaque étape");
+    for (const inconnu of ["nom", "toString", undefined, ["execution"]]) expect(messageErreurExecution(inconnu)).toBeNull();
   });
 
   it("n'est conforme que si toutes les étapes le sont", () => {
