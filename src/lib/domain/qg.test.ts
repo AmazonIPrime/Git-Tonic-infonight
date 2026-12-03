@@ -2,15 +2,18 @@ import { describe, expect, it } from "vitest";
 import {
   DELAI_MAX_MS,
   DELAI_MIN_MS,
+  DELAI_REESSAI_MOUVEMENT_MS,
   ECART_RELEVES_MOUVEMENT_MS,
   INTENSITE_MAX,
   classerVigilance,
   delaiAleatoire,
+  envoiMouvementPossible,
   evaluerEtat,
   heureLocale,
   intensiteMouvement,
   mediane,
   mouvementAEnregistrer,
+  prochainEnvoiMouvement,
   validerIntensite,
   validerTest,
   type TestEnregistre,
@@ -90,6 +93,21 @@ describe("mouvement", () => {
     expect(intensiteMouvement({ x: 1, y: 1, z: null })).toBeNull();
     expect(intensiteMouvement({ x: null, y: 1, z: 1 })).toBeNull();
     expect(intensiteMouvement(null)).toBeNull();
+  });
+
+  it("retire la gravité quand seule l'accélération totale est fournie", () => {
+    expect(intensiteMouvement(null, { x: 0, y: 0, z: 9.81 })).toBe(0);
+    expect(intensiteMouvement({ x: null, y: null, z: null }, { x: 0, y: 0, z: 13.81 })).toBe(4);
+    expect(intensiteMouvement({ x: 3, y: 4, z: 0 }, { x: 0, y: 0, z: 20 })).toBe(5);
+    expect(intensiteMouvement(undefined, { x: 0, y: null, z: 9 })).toBeNull();
+  });
+
+  it("attend un intervalle après un envoi réussi, et moins après un échec", () => {
+    expect(prochainEnvoiMouvement(1000, true)).toBe(1000 + ECART_RELEVES_MOUVEMENT_MS);
+    expect(prochainEnvoiMouvement(1000, false)).toBe(1000 + DELAI_REESSAI_MOUVEMENT_MS);
+    expect(envoiMouvementPossible(2, 5000, 4999)).toBe(false);
+    expect(envoiMouvementPossible(2, 5000, 5000)).toBe(true);
+    expect(envoiMouvementPossible(1, 0, 5000)).toBe(false);
   });
 
   it("n'enregistre qu'un mouvement net, pas plus d'une fois par intervalle", () => {

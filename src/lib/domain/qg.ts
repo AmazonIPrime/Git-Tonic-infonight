@@ -38,6 +38,12 @@ export const SEUIL_MOUVEMENT = 1.5;
 export const INTENSITE_MAX = 200;
 /** Au plus un relevé de mouvement en base par intervalle : pas de flux continu. */
 export const ECART_RELEVES_MOUVEMENT_MS = 5 * 60 * 1000;
+/** Après un envoi raté (pas de réseau), le téléphone attend ce délai avant de réessayer. */
+export const DELAI_REESSAI_MOUVEMENT_MS = 30_000;
+/** Sans aucune mesure exploitable passé ce délai, le capteur est déclaré indisponible. */
+export const DELAI_PREMIERE_MESURE_MS = 5000;
+/** Gravité terrestre (m/s²), retirée quand le téléphone ne donne que l'accélération totale. */
+export const GRAVITE = 9.81;
 
 export type ResultatTest = { tempsMedianMs: number; fauxDeparts: number; niveau: NiveauVigilance };
 export type TestEnregistre = ResultatTest & { date: string };
@@ -92,18 +98,39 @@ export function validerTest(temps: unknown, fauxDeparts: unknown): ResultatTest 
   return { tempsMedianMs, fauxDeparts, niveau: classerVigilance(tempsMedianMs, fauxDeparts) };
 }
 
-type Acceleration = { x: number | null; y: number | null; z: number | null } | null;
+type Acceleration = { x: number | null; y: number | null; z: number | null } | null | undefined;
 
-/** Intensité d'un relevé DeviceMotion (m/s², hors gravité) ; null si le capteur ne donne pas de mesure. */
-export function intensiteMouvement(acceleration: Acceleration): number | null {
-  if (acceleration?.x == null || acceleration.y == null || acceleration.z == null) return null;
-  return Math.round(Math.hypot(acceleration.x, acceleration.y, acceleration.z) * 100) / 100;
+function norme(v: Acceleration): number | null {
+  if (v?.x == null || v.y == null || v.z == null) return null;
+  return Math.hypot(v.x, v.y, v.z);
+}
+
+/**
+ * Intensité d'un relevé DeviceMotion (m/s², hors gravité) ; null si le capteur ne donne pas de mesure.
+ * Sans accélération pure, on se rabat sur l'accélération totale moins la gravité (approximation simple).
+ */
+export function intensiteMouvement(acceleration: Acceleration, avecGravite: Acceleration = null): number | null {
+  const pure = norme(acceleration);
+  const totale = norme(avecGravite);
+  if (pure === null && totale === null) return null;
+  const valeur = pure ?? Math.abs((totale as number) - GRAVITE);
+  return Math.round(valeur * 100) / 100;
+}
+
+/** Un mouvement net, et l'heure prévue pour le prochain envoi est atteinte. */
+export function envoiMouvementPossible(intensite: number, prochainEnvoiMs: number, maintenantMs: number): boolean {
+  return intensite >= SEUIL_MOUVEMENT && maintenantMs >= prochainEnvoiMs;
+}
+
+/** Prochain envoi : un intervalle complet après un envoi réussi, DELAI_REESSAI_MOUVEMENT_MS après un échec. */
+export function prochainEnvoiMouvement(maintenantMs: number, transmis: boolean): number {
+  return maintenantMs + (transmis ? ECART_RELEVES_MOUVEMENT_MS : DELAI_REESSAI_MOUVEMENT_MS);
 }
 
 /** Un mouvement net, et le dernier relevé enregistré date d'au moins ECART_RELEVES_MOUVEMENT_MS. */
 export function mouvementAEnregistrer(intensite: number, dernierEnvoiMs: number | null, maintenantMs: number): boolean {
-  if (intensite < SEUIL_MOUVEMENT) return false;
-  return dernierEnvoiMs === null || maintenantMs - dernierEnvoiMs >= ECART_RELEVES_MOUVEMENT_MS;
+  const prochain = dernierEnvoiMs === null ? Number.NEGATIVE_INFINITY : prochainEnvoiMouvement(dernierEnvoiMs, true);
+  return envoiMouvementPossible(intensite, prochain, maintenantMs);
 }
 
 /** Intensité acceptée par le serveur : un vrai mouvement, plafonné à INTENSITE_MAX ; null sinon. */

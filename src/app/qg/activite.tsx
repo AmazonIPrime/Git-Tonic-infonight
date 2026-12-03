@@ -1,7 +1,15 @@
 "use client";
 
 import { startTransition, useEffect, useRef, useState } from "react";
-import { SEUIL_MOUVEMENT, heureLocale, intensiteMouvement, mouvementAEnregistrer } from "@/lib/domain/qg";
+import {
+  DELAI_PREMIERE_MESURE_MS,
+  DELAI_REESSAI_MOUVEMENT_MS,
+  SEUIL_MOUVEMENT,
+  envoiMouvementPossible,
+  heureLocale,
+  intensiteMouvement,
+  prochainEnvoiMouvement,
+} from "@/lib/domain/qg";
 import { signalerMouvement } from "./actions";
 
 type EtatCapteur = "eteint" | "indisponible" | "refuse" | "actif";
@@ -11,7 +19,7 @@ type DeviceMotionAvecPermission = { requestPermission?: () => Promise<string> };
 
 const MESSAGES: Record<Exclude<EtatCapteur, "actif">, string> = {
   eteint: "",
-  indisponible: "Ce téléphone ou ce navigateur ne fournit pas de capteur de mouvement : utilise « Je vais bien ».",
+  indisponible: "Ce téléphone ou ce navigateur ne fournit pas de mesure de mouvement : utilise « Je vais bien ».",
   refuse: "Accès au capteur de mouvement refusé : utilise « Je vais bien ».",
 };
 
@@ -26,6 +34,14 @@ async function autoriserCapteur(): Promise<EtatCapteur> {
   }
 }
 
+async function transmettre(intensite: number): Promise<boolean> {
+  try {
+    return await signalerMouvement(intensite);
+  } catch {
+    return false;
+  }
+}
+
 function libelleActivite(recu: boolean, mouvement: boolean): string {
   if (!recu) return "Capteur activé, en attente de ses premières mesures…";
   return mouvement ? "Mouvement détecté" : "Aucun mouvement en ce moment";
@@ -37,30 +53,34 @@ export function Activite() {
   const [recu, setRecu] = useState(false);
   const [mouvement, setMouvement] = useState(false);
   const [envoi, setEnvoi] = useState("");
-  const dernierEnvoiMs = useRef<number | null>(null);
+  const prochainEnvoiMs = useRef(0);
 
   useEffect(() => {
     if (capteur !== "actif") return;
+    const sansMesure = setTimeout(() => setCapteur("indisponible"), DELAI_PREMIERE_MESURE_MS);
     function surMouvement(evenement: DeviceMotionEvent) {
-      const intensite = intensiteMouvement(evenement.acceleration);
+      const intensite = intensiteMouvement(evenement.acceleration, evenement.accelerationIncludingGravity);
       if (intensite === null) return;
+      clearTimeout(sansMesure);
       setRecu(true);
       setMouvement(intensite >= SEUIL_MOUVEMENT);
       const maintenant = Date.now();
-      if (!mouvementAEnregistrer(intensite, dernierEnvoiMs.current, maintenant)) return;
-      dernierEnvoiMs.current = maintenant;
+      if (!envoiMouvementPossible(intensite, prochainEnvoiMs.current, maintenant)) return;
+      prochainEnvoiMs.current = prochainEnvoiMouvement(maintenant, true);
       startTransition(async () => {
-        try {
-          await signalerMouvement(intensite);
+        if (await transmettre(intensite)) {
           setEnvoi(`Dernier mouvement transmis au QG à ${heureLocale(new Date())}.`);
-        } catch {
-          setEnvoi("Mouvement non transmis au QG (réseau ?) : nouvel essai au prochain mouvement.");
-          dernierEnvoiMs.current = null;
+          return;
         }
+        prochainEnvoiMs.current = prochainEnvoiMouvement(Date.now(), false);
+        setEnvoi(`Mouvement non transmis au QG (réseau ?) : nouvel essai dans ${DELAI_REESSAI_MOUVEMENT_MS / 1000} s.`);
       });
     }
     window.addEventListener("devicemotion", surMouvement);
-    return () => window.removeEventListener("devicemotion", surMouvement);
+    return () => {
+      clearTimeout(sansMesure);
+      window.removeEventListener("devicemotion", surMouvement);
+    };
   }, [capteur]);
 
   async function activer() {
