@@ -32,11 +32,15 @@ const MESSAGES_VERROU: Record<EtatVerrou, string> = {
   indisponible: "Ce navigateur ne sait pas garder l'écran allumé : écran verrouillé, la relance attend ton retour sur l'appli.",
 };
 
-const MESSAGES_SON: Record<EtatSon, string> = {
-  bloque: "Touche l'écran une fois pour autoriser le bip de la relance.",
+const MESSAGES_SON: Record<Exclude<EtatSon, "bloque">, string> = {
   pret: "",
   impossible: "Ce navigateur ne sait pas jouer de son : seule la vibration te relancera.",
 };
+
+/** Après un rechargement, le navigateur attend un geste avant de laisser sonner et vibrer : on le demande en grand. */
+const REARMER = "Touche l'écran pour réarmer le son et la vibration de la surveillance";
+/** Le composant n'existe que sur /qg : la surveillance s'arrête dès qu'on quitte la page. */
+const PAGE_OUVERTE = "La surveillance ne fonctionne que tant que cette page reste ouverte.";
 
 const heure = (ms: number) => formaterHorodatage(new Date(ms), { jour: false });
 
@@ -205,6 +209,7 @@ export function Surveillance() {
         <p>
           Sans mouvement ni toucher pendant {RELANCE_INACTIVITE_MIN} min, le téléphone te demandera « Tout va bien ? ».
         </p>
+        <p className="font-bold">{PAGE_OUVERTE}</p>
       </section>
     );
   }
@@ -212,6 +217,11 @@ export function Surveillance() {
   return (
     <section aria-label="Surveillance active" className="flex flex-col gap-3">
       <h2 className="text-xl font-bold">Surveillance active</h2>
+      {son === "bloque" && (
+        <p role="alert" className="rounded border-4 border-red-600 p-4 text-2xl font-bold">
+          {REARMER}
+        </p>
+      )}
       <p role="status" className="text-xl font-bold">
         {reponseEnCours ? "Envoi de ta réponse au QG…" : "Surveillance en marche."}
       </p>
@@ -219,7 +229,8 @@ export function Surveillance() {
         Sans mouvement ni toucher pendant {RELANCE_INACTIVITE_MIN} min, le téléphone te demande « Tout va bien ? ». Sans
         réponse en {DELAI_REPONSE_MIN} min, le QG est alerté.
       </p>
-      {[MESSAGES_VERROU[verrou], MESSAGES_SON[son], message]
+      <p className="font-bold">{PAGE_OUVERTE}</p>
+      {[MESSAGES_VERROU[verrou], son === "bloque" ? "" : MESSAGES_SON[son], message]
         .filter((texte) => texte !== "")
         .map((texte) => (
           <p key={texte}>{texte}</p>

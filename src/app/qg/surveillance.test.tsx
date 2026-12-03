@@ -84,6 +84,12 @@ describe("surveillance active sur le téléphone de l'explorateur", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Surveillance en marche.");
     expect(screen.getByText(/seule la vibration te relancera/)).toBeInTheDocument();
     expect(screen.getByText(/ne sait pas garder l'écran allumé/)).toBeInTheDocument();
+    expect(screen.getByText("La surveillance ne fonctionne que tant que cette page reste ouverte.")).toBeInTheDocument();
+  });
+
+  it("prévient, avant activation, qu'elle ne marche que page ouverte", () => {
+    render(<Surveillance />);
+    expect(screen.getByText("La surveillance ne fonctionne que tant que cette page reste ouverte.")).toBeInTheDocument();
   });
 
   it("demande « Tout va bien ? » en plein écran après l'inactivité, et vibre et bipe toutes les 10 s", async () => {
@@ -235,7 +241,7 @@ describe("surveillance active sur le téléphone de l'explorateur", () => {
     expect(screen.getByRole("button", { name: "Activer la surveillance active" })).toBeInTheDocument();
   });
 
-  it("demande un toucher pour autoriser le bip après un rechargement", async () => {
+  it("demande en grand un toucher pour réarmer son et vibration après un rechargement", async () => {
     vi.stubGlobal(
       "AudioContext",
       class {
@@ -246,7 +252,8 @@ describe("surveillance active sur le téléphone de l'explorateur", () => {
     );
     localStorage.setItem(CLE_SURVEILLANCE, "oui");
     render(<Surveillance />);
-    expect(screen.getByText("Touche l'écran une fois pour autoriser le bip de la relance.")).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("Touche l'écran pour réarmer le son et la vibration de la surveillance");
+    expect(screen.queryByText(/seule la vibration/)).not.toBeInTheDocument();
   });
 });
 
