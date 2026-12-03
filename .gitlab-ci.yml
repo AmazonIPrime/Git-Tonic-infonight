@@ -103,3 +103,24 @@ deployer:
   environment:
     name: production
     url: $APP_URL
+
+# Synchro GitHub (dépôt public du défi TPS) : pousse main à chaque pipeline de main,
+# en parallèle du déploiement. Jamais de force-push : si GitHub a divergé, le job échoue.
+miroir-github:
+  stage: deployer
+  image: alpine:3
+  resource_group: miroir-github
+  interruptible: false
+  variables:
+    GIT_DEPTH: "0"
+    GIT_STRATEGY: clone
+    GITHUB_REPO: git@github.com:AmazonIPrime/Git-Tonic-infonight.git
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $GITHUB_DEPLOY_KEY_B64
+  script:
+    - apk add --no-cache git openssh-client >/dev/null
+    - mkdir -p ~/.ssh && chmod 700 ~/.ssh
+    - echo "$GITHUB_DEPLOY_KEY_B64" | base64 -d > ~/.ssh/id_ed25519 && chmod 600 ~/.ssh/id_ed25519
+    # Clé d'hôte publiée par GitHub (api.github.com/meta), épinglée.
+    - echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" > ~/.ssh/known_hosts
+    - git push "$GITHUB_REPO" "$CI_COMMIT_SHA:refs/heads/main"
