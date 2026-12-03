@@ -2,7 +2,7 @@
 
 **Avant toute action Git (branche, commit, push, MR, merge) ou toute modification de CI/déploiement, lis et applique [REGLES.md](REGLES.md). Il fait foi.**
 
-Résumé : jamais de push ni de merge forcé sur `main`, branche `<pôle>/<type>-<sujet>`, petits commits réguliers avec tests, MR + pipeline verte + 1 approbation, déploiement uniquement par la pipeline, `.github/workflows/` figé, reste dans le périmètre de ton pôle.
+Résumé : un seul compte GitLab (root) pour tous, donc identité Git obligatoire et approbation par commentaire `OK <prénom>` ; jamais de push ni de merge forcé sur `main`, rien sur GitHub (miroir automatique), branche `<pôle>/<type>-<sujet>`, petits commits réguliers avec tests, MR + pipeline verte + 1 approbation, déploiement uniquement par la pipeline, `.github/workflows/` figé, reste dans le périmètre de ton pôle.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

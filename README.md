@@ -7,7 +7,7 @@ Assistance numérique d'un explorateur en conditions extrêmes : cockpit (positi
 ## Démarrer
 
 ```
-git clone git@100.82.158.24:ndi-2026/app.git
+git clone http://100.82.158.24/ndi-2026/app.git    # identifiants : compte root partagé de l'équipe
 cd app
 git config --local user.name "Ton Nom"
 git config --local user.email "ton-email-github@exemple.fr"
@@ -27,6 +27,7 @@ npm run dev          # http://localhost:3000
 
 - GitLab : http://100.82.158.24/ndi-2026/app
 - Appli déployée (branche `main`) : http://100.82.158.24:3000
+- Dépôt GitHub public (miroir automatique, ne rien y pousser) : https://github.com/AmazonIPrime/Git-Tonic-infonight
 
 ## Stack
 

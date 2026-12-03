@@ -22,7 +22,13 @@
 | Défi « GreenSkill » | à remplir | `.claude/skills/greenskill-analyser/`, `ci/defis/greenskill.yml` | `green` |
 | Défi « IA qu'à demander » (serveur MCP) | à remplir | `src/defis/ia/`, `src/app/api/mcp/` | `ia` |
 
-Remplir « Qui » avec les pseudos GitLab dès que les comptes existent.
+Remplir « Qui » avec les prénoms.
+
+**Un seul compte GitLab pour tous : `root`.** GitLab ne sait donc pas qui fait quoi. Conséquences :
+- l'**identité Git** de chacun (§4) est la seule trace de l'auteur : elle est obligatoire ;
+- chaque MR indique son auteur en première ligne de description : `Auteur : <prénom> (<pôle>)` ;
+- l'**approbation** se fait par un commentaire `OK <prénom>` d'une AUTRE personne sur la MR (le bouton « Approuver » ne prouve rien avec un compte partagé) ;
+- on ne ferme pas, ne merge pas, ne rebase pas la MR d'un autre sans lui demander.
 
 **Chacun possède son périmètre.** Les défis ne sont PAS posés à côté de l'appli : le jury de 3 défis sur 5 sanctionne une démo isolée. Ils s'intègrent par des **points d'accroche** (voir §2). Toucher un fichier hors de son périmètre (une page, la logique métier, la CI racine) = **petite MR séparée**, approuvée par quelqu'un qui possède ce périmètre. On ne glisse jamais ce changement dans la MR de son défi.
 
@@ -91,7 +97,7 @@ Besoin d'un nouveau point d'accroche ? Issue ou petite MR au pôle Cœur. **Les 
 4. **Conditions de merge, toutes obligatoires** (GitLab bloque les deux premières) :
    - pipeline **verte** ;
    - toutes les discussions résolues ;
-   - **1 approbation** d'une autre personne (du pôle propriétaire si la MR touche un périmètre qui n'est pas le sien) ;
+   - **1 commentaire `OK <prénom>`** d'une autre personne que l'auteur (du pôle propriétaire si la MR touche un périmètre qui n'est pas le sien) ;
    - branche rebasée sur `main`, sans conflit. Conflit avec le code d'un autre : on le résout AVEC lui, jamais à l'aveugle.
 5. Merge par le **bouton GitLab** uniquement. Réglages du projet : merge commit avec historique semi-linéaire, **squash interdit** (chaque commit compte pour le défi TPS), branche source supprimée.
 6. Un LLM ne merge **jamais** une MR qui touche `src/app/`, `src/lib/`, `deploy/`, `.gitlab-ci.yml`, `.github/` ou `REGLES.md` sans le feu vert explicite d'un humain du pôle propriétaire.
@@ -112,7 +118,10 @@ Besoin d'un nouveau point d'accroche ? Issue ou petite MR au pôle Cœur. **Les 
 
 ## 7. Défi TPS : contraintes qui s'appliquent à TOUT le monde
 
-- Le code part de GitLab vers un **dépôt GitHub public** (miroir de `main`), scanné par SonarCloud à chaque push sur `main`.
+- GitLab est la **seule source de vérité**. Le dépôt GitHub public **https://github.com/AmazonIPrime/Git-Tonic-infonight** est synchronisé automatiquement : le job `miroir-github` pousse `main` à chaque pipeline de `main`, en parallèle du déploiement. SonarCloud scanne chaque push sur GitHub.
+- **On ne pousse jamais, on ne commite jamais, on ne merge jamais sur GitHub** (ni web, ni PR, ni push) : le miroir refuse de forcer, la synchro casserait. Seule exception : aucune, même pas le fichier Toyota, qui passe par une MR GitLab avec le label `toyota-ok`.
+- Les auteurs des commits sont reconnus sur GitHub par leur e-mail Git (§4) : chacun doit être **collaborateur** du dépôt GitHub (le propriétaire AmazonIPrime l'ajoute dans Settings > Collaborators).
+- Job `miroir-github` rouge = GitHub n'est plus à jour : prévenir tout de suite le pôle Cœur.
 - **Aucune exclusion** SonarCloud (interdit par le règlement) : tout `src/` compte, pages comprises. D'où des tests pour les composants aussi (Testing Library est installé).
 - Pièges SonarCloud à éviter dès l'écriture :
   - `Math.random()` (défi casino !) : utiliser `crypto.getRandomValues` ;
@@ -122,7 +131,7 @@ Besoin d'un nouveau point d'accroche ? Issue ou petite MR au pôle Cœur. **Les 
 
 ## 8. Déploiement
 
-- **Uniquement par la pipeline de `main`** (job `deployer`) : `docker compose -f deploy/docker-compose.yml up -d --build`, projet `ndi-app`, port 3000. Appli : `http://100.82.158.24:3000`.
+- **Uniquement par la pipeline de `main`** (job `deployer`, en parallèle du job `miroir-github`) : `docker compose -f deploy/docker-compose.yml up -d --build`, projet `ndi-app`, port 3000. Appli : `http://100.82.158.24:3000`.
 - **On est tous root sur le serveur : personne (humain ou LLM) ne le modifie à la main.** Pas de `docker` manuel, pas de fichier édité en SSH, pas de `git pull` dans un dossier de prod, pas de changement de config GitLab ou du runner sans prévenir l'équipe. Exception : panne, et on l'annonce dans le canal de l'équipe.
 - **Rollback** : bouton « Revert » de la MR fautive dans GitLab, ce qui crée une MR de revert qui repasse par la pipeline. Pas de bidouille sur le serveur.
 - Après chaque déploiement, l'auteur vérifie que l'appli répond et que sa fonctionnalité s'affiche.
@@ -143,3 +152,4 @@ Si tu es un agent IA qui travaille dans ce dépôt :
 | Date | Qui | Changement |
 |---|---|---|
 | 2026-12-03 | Julien | Création : branches, MR sans squash, CI, contraintes TPS, déploiement par pipeline |
+| 2026-12-03 | Julien | Compte GitLab root partagé (approbation par commentaire `OK <prénom>`), synchro GitHub par le job `miroir-github` |
