@@ -16,6 +16,16 @@ const eslintConfig = defineConfig([
     },
   },
   {
+    // REGLES.md §7 : SonarCloud signale Math.random(), la règle sonarjs/pseudo-random le laisse passer.
+    files: ["src/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-properties": [
+        "error",
+        { object: "Math", property: "random", message: "Utiliser crypto.getRandomValues (REGLES.md §7)." },
+      ],
+    },
+  },
+  {
     rules: {
       "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_" }],
     },
