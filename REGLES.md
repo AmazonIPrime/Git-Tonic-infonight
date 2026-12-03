@@ -52,7 +52,7 @@ deploy/docker-compose.yml   déploiement (lancé par la CI uniquement)
 | Défi | Composant | Où il est rendu |
 |---|---|---|
 | Data Detective | `SlotDataDetective` (`src/defis/data-detective`) | à côté du résumé « x/y équipements prêts » de `/sortie` |
-| UX casino | `SlotCasino` (`src/defis/ux`) | cockpit `/` et `/sortie` |
+| UX casino | `SlotCasino` (`src/defis/ux`) | accueil `/` et `/sortie` |
 | IA / MCP | `src/defis/ia` + `src/app/api/mcp/route.ts` | les tools appellent `src/lib/domain` |
 
 Besoin d'un nouveau point d'accroche ? Issue ou petite MR au pôle Cœur. **Les défis appellent `src/lib/domain`, ils ne recopient jamais la logique.** Aucun défi n'importe le code interne d'un autre défi.

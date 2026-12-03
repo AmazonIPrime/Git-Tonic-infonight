@@ -6,7 +6,7 @@
  */
 export interface SlotCasinoProps {
   /** Page ou moment de l'appli où le slot est rendu. */
-  contexte: "cockpit" | "sortie";
+  contexte: "accueil" | "sortie";
 }
 
 export function SlotCasino(_props: SlotCasinoProps) {
