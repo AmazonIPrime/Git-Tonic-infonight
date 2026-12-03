@@ -47,11 +47,12 @@ export const COUCHES: { id: Couche; nom: string }[] = [
 ];
 
 /** Couleurs des niveaux de chaleur (normal à danger extrême), avec un texte lisible dessus. */
-export const COULEURS_CHALEUR = ["#ffffff", "#fde047", "#fb923c", "#dc2626", "#7f1d1d"];
+export const COULEURS_CHALEUR = ["#FFFDF8", "#EFC75E", "#E3924A", "#B4442C", "#6B2415"];
 /** Couleurs conventionnelles de l'indice UV (OMS). */
 const COULEURS_UV = ["#4eb400", "#f7e400", "#f85900", "#d8001d", "#6b49c8"];
-const COULEURS_VENT = ["#ffffff", "#fb923c", "#dc2626"];
-const SOMBRES = new Set(["#dc2626", "#7f1d1d", "#d8001d", "#6b49c8", "#4eb400", "#f85900"]);
+const COULEURS_VENT = ["#FFFDF8", "#E3924A", "#B4442C"];
+/** Fonds qui portent un texte blanc ; le texte est encre sur les autres (vert et orange UV compris, où le blanc tombait à 2,67 et 3,27). */
+const SOMBRES = new Set(["#B4442C", "#6B2415", "#d8001d", "#6b49c8"]);
 
 export type Etiquette = { texte: string; fond: string; texteClair: boolean; rotation?: number };
 
@@ -67,11 +68,11 @@ function etiquetteBrute(p: PointMeteo, couche: Exclude<Couche, "aucune">): Omit<
       // La direction donnée est celle d'où vient le vent : la flèche pointe là où il souffle.
       return { texte: `${entier(p.vent)} km/h`, fond: COULEURS_VENT[niveauVent(p.vent)], rotation: (p.direction + 180) % 360 };
     case "humidite":
-      return { texte: `${entier(p.humidite)} %`, fond: "#ffffff" };
+      return { texte: `${entier(p.humidite)} %`, fond: "#FFFDF8" };
     case "uv":
       return { texte: `UV ${entier(p.uv)}`, fond: COULEURS_UV[categorieUv(p.uv)] };
     case "precipitation":
-      return { texte: `${p.precipitation.toLocaleString("fr-FR")} mm`, fond: p.precipitation > 0 ? "#bfdbfe" : "#ffffff" };
+      return { texte: `${p.precipitation.toLocaleString("fr-FR")} mm`, fond: p.precipitation > 0 ? "#D6E4EC" : "#FFFDF8" };
   }
 }
 

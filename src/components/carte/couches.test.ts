@@ -21,13 +21,17 @@ describe("etiquette", () => {
   });
 
   it("oriente la flèche du vent là où il souffle", () => {
-    expect(etiquette(p, "vent")).toMatchObject({ rotation: 270, fond: "#dc2626" });
-    expect(etiquette(pointMeteo(0, 0, { direction: 270, vent: 10 }), "vent")).toMatchObject({ rotation: 90, fond: "#ffffff", texteClair: false });
+    expect(etiquette(p, "vent")).toMatchObject({ rotation: 270, fond: "#B4442C" });
+    expect(etiquette(pointMeteo(0, 0, { direction: 270, vent: 10 }), "vent")).toMatchObject({ rotation: 90, fond: "#FFFDF8", texteClair: false });
+  });
+
+  it("écrit en encre sur le vert de l'UV faible", () => {
+    expect(etiquette(pointMeteo(0, 0, { uv: 1 }), "uv")).toMatchObject({ fond: "#4eb400", texteClair: false });
   });
 
   it("distingue la pluie de l'absence de pluie", () => {
-    expect(etiquette(pointMeteo(0, 0, { precipitation: 0 }), "precipitation")?.fond).toBe("#ffffff");
-    expect(etiquette(p, "precipitation")?.fond).toBe("#bfdbfe");
+    expect(etiquette(pointMeteo(0, 0, { precipitation: 0 }), "precipitation")?.fond).toBe("#FFFDF8");
+    expect(etiquette(p, "precipitation")?.fond).toBe("#D6E4EC");
   });
 });
 
