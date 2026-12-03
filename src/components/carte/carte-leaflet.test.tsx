@@ -61,7 +61,8 @@ describe("CarteLeaflet avec la météo", () => {
     await waitFor(() => expect(screen.getByText("44°")).toBeInTheDocument());
     fireEvent.click(screen.getByRole("button", { name: "Couches de la carte" }));
     fireEvent.click(screen.getByRole("button", { name: "Vent" }));
-    expect(screen.getAllByText("15 km/h")).toHaveLength(2);
+    // Deux étiquettes de vent sur la carte, plus la boîte « Vent max » du panneau.
+    expect(screen.getAllByText("15 km/h")).toHaveLength(3);
     fireEvent.click(screen.getByRole("checkbox", { name: "Zones de chaleur" }));
     expect(container.querySelectorAll("path.leaflet-interactive")).toHaveLength(0);
     fireEvent.click(screen.getByRole("button", { name: "Satellite" }));

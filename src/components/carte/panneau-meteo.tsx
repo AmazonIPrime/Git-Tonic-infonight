@@ -42,6 +42,20 @@ function Legende() {
   );
 }
 
+/** Maxima de la zone visible en boîtes de mesure (façon cartes de statistique de Bertillon), chiffres tabulaires. */
+function Maxima({ valeurs }: Readonly<{ valeurs: readonly (readonly [string, string])[] }>) {
+  return (
+    <dl aria-label="Maxima de la zone visible" className="grid grid-cols-2 gap-2">
+      {valeurs.map(([libelle, valeur]) => (
+        <div key={libelle} className="flex flex-col gap-0.5 rounded-xl border border-ligne bg-creux/50 px-3 py-2.5">
+          <dt className="text-xs font-medium text-encre-3">{libelle} max</dt>
+          <dd className="text-xl font-semibold tracking-[-0.02em] text-encre tabular-nums">{valeur}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 /** Météo de la zone visible et détail de la maille touchée. */
 export function PanneauMeteo({ meteo, choisi }: Readonly<{ meteo: MeteoVue; choisi: PointMeteo | null }>) {
   const message = MESSAGES[meteo.etat];
@@ -50,7 +64,7 @@ export function PanneauMeteo({ meteo, choisi }: Readonly<{ meteo: MeteoVue; choi
   const recu = plusAncienRecu(points);
   return (
     <section aria-label="Météo en direct" className="space-y-2">
-      <h2 className="text-base font-semibold">Météo en direct</h2>
+      <h2 className="px-1 text-base font-semibold tracking-[-0.01em]">Météo en direct</h2>
       {message && (
         <p role="status" className="text-sm text-encre-2">
           {message}
@@ -64,18 +78,22 @@ export function PanneauMeteo({ meteo, choisi }: Readonly<{ meteo: MeteoVue; choi
               {NIVEAUX_CHALEUR[r.niveauChaleurMax]}). Évite d&apos;y marcher aux heures chaudes.
             </Alerte>
           ) : (
-            <p className="flex items-start gap-2 font-medium text-matcha-900">
-              <Icone nom="ok" className="mt-0.5 text-matcha-700" />
+            <p className="flex items-start gap-2 font-medium text-statut-ok">
+              <Icone nom="ok" className="mt-0.5" />
               Aucune zone en danger de chaleur dans la vue.
             </p>
           )}
-          <p className="text-encre-2">
-            Maxima : {Math.round(r.temperatureMax)} °C, vent {Math.round(r.ventMax)} km/h, rafales {Math.round(r.rafalesMax)} km/h, UV{" "}
-            {Math.round(r.uvMax)}, pluie {r.precipitationMax.toLocaleString("fr-FR")} mm.
-          </p>
+          <Maxima
+            valeurs={[
+              ["Température", `${Math.round(r.temperatureMax)} °C`],
+              ["Rafales", `${Math.round(r.rafalesMax)} km/h`],
+              ["Vent", `${Math.round(r.ventMax)} km/h`],
+              ["UV", `${Math.round(r.uvMax)}`],
+            ]}
+          />
           {recu && (
             <p className="text-sm text-encre-3">
-              Open-Meteo, reçu à {formaterHeure(recu)}
+              Pluie jusqu&apos;à {r.precipitationMax.toLocaleString("fr-FR")} mm. Open-Meteo, reçu à {formaterHeure(recu)}
               {meteo.grille && meteo.grille.manquants > 0 ? ` · ${meteo.grille.manquants} maille(s) sans donnée` : ""}. Touche une maille pour le
               détail. Indice de chaleur calculé à l&apos;ombre : au soleil, compte jusqu&apos;à 8 °C de plus.
             </p>
@@ -84,7 +102,7 @@ export function PanneauMeteo({ meteo, choisi }: Readonly<{ meteo: MeteoVue; choi
         </>
       )}
       {choisi && (
-        <dl aria-label="Détail de la maille" className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 rounded-xl border border-ligne bg-fond p-3 text-sm">
+        <dl aria-label="Détail de la maille" className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 rounded-xl border border-ligne bg-surface p-3 text-sm">
           {detailPoint(choisi).map((l) => (
             <div key={l.libelle} className="contents">
               <dt className="text-encre-2">{l.libelle}</dt>

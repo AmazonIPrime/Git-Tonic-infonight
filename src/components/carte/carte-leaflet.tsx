@@ -20,7 +20,7 @@ const VUE_INITIALE: [number, number] = [-24.75, 15.3];
 const CONTENEUR_PAR_DEFAUT = "relative h-[60vh] w-full overflow-hidden rounded-2xl border border-ligne bg-creux shadow-sm";
 /** Sur mobile, le panneau couvre le bas de la carte : les mentions des sources passent en haut à gauche. */
 const MENTIONS_EN_HAUT =
-  "max-md:[&_.leaflet-bottom.leaflet-right]:top-0 max-md:[&_.leaflet-bottom.leaflet-right]:bottom-auto max-md:[&_.leaflet-bottom.leaflet-right]:right-auto max-md:[&_.leaflet-bottom.leaflet-right]:left-0";
+  "max-md:[&_.leaflet-control-attribution]:max-w-[calc(100vw-5.5rem)] max-md:[&_.leaflet-control-attribution]:leading-tight max-md:[&_.leaflet-bottom.leaflet-right]:top-[var(--haut-mentions,0px)] max-md:[&_.leaflet-bottom.leaflet-right]:bottom-auto max-md:[&_.leaflet-bottom.leaflet-right]:right-auto max-md:[&_.leaflet-bottom.leaflet-right]:left-0";
 
 /** Anneau clair et ombre : le marqueur se détache du plan comme du satellite. */
 const SOCLE_LIEU = "grid size-[26px] place-items-center border-2 border-[#FFFDF8] text-white shadow-[0_1px_4px_rgb(22_21_15/0.45)]";

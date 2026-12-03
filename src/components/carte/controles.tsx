@@ -4,11 +4,11 @@ import { useState } from "react";
 import { Icone } from "@/components/ui/icones";
 import { COUCHES, FONDS, type Couche, type Fond } from "./couches";
 
-/** Boutons flottants ronds de 48 px, ombrés façon application de cartes ; pressés en aplat matcha. */
+/** Boîtes flottantes de 48 px façon Bertillon (14 px, filet fin, ombre douce) ; pressées en teinte d'accent bordée. */
 const ROND =
-  "flex size-12 items-center justify-center rounded-full border border-ligne bg-surface text-encre shadow-lg transition-colors hover:bg-creux disabled:opacity-45 aria-pressed:border-matcha-800 aria-pressed:bg-matcha-800 aria-pressed:text-sur-accent";
+  "flex size-12 items-center justify-center rounded-xl border border-ligne bg-surface/96 text-encre shadow-md backdrop-blur-xl transition-colors hover:border-accent-700/35 disabled:opacity-45 aria-pressed:border-accent-700/45 aria-pressed:bg-accent-50 aria-pressed:text-accent-900";
 const CHOIX =
-  "inline-flex min-h-11 items-center rounded-lg border border-ligne-forte bg-surface px-3 text-base font-medium text-encre transition-colors hover:bg-creux aria-pressed:border-matcha-800 aria-pressed:bg-matcha-800 aria-pressed:text-sur-accent";
+  "inline-flex min-h-11 items-center rounded-full border border-ligne bg-surface px-3.5 text-base font-medium text-encre-2 transition-colors hover:text-encre aria-pressed:border-accent-700/45 aria-pressed:bg-accent-50 aria-pressed:font-semibold aria-pressed:text-accent-900";
 /** Boutons du groupe de zoom : la base des boutons (fond, rayon) est neutralisée ; contour de focus en dedans, sinon le groupe le rogne. */
 const ZOOM = "grid size-12 place-items-center rounded-none bg-transparent transition-colors hover:bg-creux focus-visible:outline-offset-[-3px]";
 
@@ -65,7 +65,7 @@ function MenuCouches(p: Readonly<ProprietesControles>) {
 export function ControlesCarte(p: Readonly<ProprietesControles>) {
   const [menu, setMenu] = useState(false);
   return (
-    <div className="pointer-events-none absolute right-3 top-10 z-[1000] flex flex-col items-end gap-2 md:top-3">
+    <div className="pointer-events-none absolute right-3 top-[var(--haut-controles,2.5rem)] z-[1000] flex flex-col items-end gap-2 md:top-[var(--haut-controles,0.75rem)]">
       <div className="pointer-events-auto relative">
         {/* Le menu s'ouvre à gauche du bouton sans repousser les autres contrôles. */}
         {menu && (
@@ -84,7 +84,7 @@ export function ControlesCarte(p: Readonly<ProprietesControles>) {
       {p.surLocaliser && (
         <button
           type="button"
-          className={`${ROND} pointer-events-auto text-matcha-700`}
+          className={`${ROND} pointer-events-auto text-accent-700`}
           aria-label="Me localiser"
           aria-busy={p.localisationEnCours || undefined}
           disabled={p.localisationEnCours}
@@ -94,7 +94,7 @@ export function ControlesCarte(p: Readonly<ProprietesControles>) {
         </button>
       )}
       {/* Sur mobile on zoome avec deux doigts : les boutons laissent la place au panneau. */}
-      <div className="pointer-events-auto hidden flex-col overflow-hidden rounded-2xl border border-ligne bg-surface text-encre shadow-lg md:flex">
+      <div className="pointer-events-auto hidden flex-col overflow-hidden rounded-xl border border-ligne bg-surface/96 text-encre shadow-md backdrop-blur-xl md:flex">
         <button type="button" className={ZOOM} aria-label="Zoomer" onClick={() => p.surZoom(1)}>
           <Icone nom="plus" />
         </button>
