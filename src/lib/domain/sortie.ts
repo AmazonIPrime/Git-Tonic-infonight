@@ -99,6 +99,7 @@ export function validerEquipement(saisie: Record<string, unknown>): Equipement |
   const batterie = nombre(saisie.batterie);
   const autonomie = nombre(saisie.autonomie);
   if (!nom || nom.length > 80 || !categorie) return null;
-  if (quantite === null || !(quantite > 0) || !batterieValide(batterie, autonomie)) return null;
+  if (quantite === null || !Number.isFinite(quantite) || quantite <= 0) return null;
+  if (!batterieValide(batterie, autonomie)) return null;
   return { nom, categorie, quantite, operationnel: saisie.operationnel === "on", batterie, autonomie };
 }
