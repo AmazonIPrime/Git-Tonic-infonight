@@ -47,6 +47,7 @@ describe("protocole MCP", () => {
       "lister_protocoles",
       "consulter_alertes_robots",
       "acquitter_alerte_robot",
+      "evaluer_risque_chaleur",
     ]);
     expect(tools[0]).not.toHaveProperty("executer");
   });

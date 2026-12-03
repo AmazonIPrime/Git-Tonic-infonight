@@ -10,6 +10,7 @@ import { schema } from "./arguments";
 import { AVERTISSEMENT, ErreurOutil, INVISIBLES, LECTURE, nettoyer, type Outil } from "./commun";
 import { OUTILS_PROTOCOLES } from "./outils-protocoles";
 import { OUTILS_ROBOTS } from "./outils-robots";
+import { OUTILS_SANTE } from "./outils-sante";
 import { codeConfirmation, confirmationValide } from "./securite";
 
 export { AVERTISSEMENT, ErreurOutil, type Contexte, type Outil } from "./commun";
@@ -135,4 +136,4 @@ const ajouterOutil: Outil = {
   },
 };
 
-export const OUTILS: readonly Outil[] = [listerOutil, evaluerOutil, meteoOutil, ajouterOutil, ...OUTILS_PROTOCOLES, ...OUTILS_ROBOTS];
+export const OUTILS: readonly Outil[] = [listerOutil, evaluerOutil, meteoOutil, ajouterOutil, ...OUTILS_PROTOCOLES, ...OUTILS_ROBOTS, ...OUTILS_SANTE];
