@@ -44,4 +44,19 @@ describe("contenu du cockpit", () => {
     await afficher({ lat: "1", lon: "2" });
     expect(screen.getByRole("alert")).toHaveTextContent("injoignable");
   });
+
+  it("n'annonce pas 12 h de calme avec une donnée ancienne", async () => {
+    vi.mocked(obtenirMeteo).mockResolvedValue({ ...meteo, enDirect: false });
+    await afficher({ lat: "1", lon: "2" });
+    expect(screen.getByText("Aucune alerte sur les 1 h de prévision encore valables.")).toBeInTheDocument();
+    expect(screen.queryByText("Aucune alerte météo sur 12 h.")).not.toBeInTheDocument();
+  });
+
+  it("signale une prévision périmée", async () => {
+    vi.mocked(obtenirMeteo).mockResolvedValue({ ...meteo, enDirect: false, releve: { ...meteo.releve, actuelPerime: true, previsions: [] } });
+    await afficher({ lat: "1", lon: "2" });
+    expect(screen.getByText(/aucun danger ne peut être exclu/)).toBeInTheDocument();
+    expect(screen.getByText(/Mesure ancienne/)).toBeInTheDocument();
+    expect(screen.getByText("Plus aucune prévision valable.")).toBeInTheDocument();
+  });
 });
