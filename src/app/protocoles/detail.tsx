@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ExecutionEnregistree, ProtocoleEnregistre } from "@/lib/data/protocoles";
 import { REMARQUE_MAX, formaterDate, libellePeriodicite } from "@/lib/domain/protocoles";
 import { executer, supprimer } from "./actions";
+import { BoutonEnvoi } from "./bouton-envoi";
 import { BOUTON, CHAMP } from "./styles";
 
 const CHOIX = "flex flex-1 items-center gap-2 rounded border-2 p-3 font-bold";
@@ -71,7 +72,7 @@ export function DetailProtocole({ protocole, executions, erreur }: Readonly<Prop
             </label>
           </fieldset>
         ))}
-        <button className={BOUTON}>Enregistrer l&apos;exécution</button>
+        <BoutonEnvoi enCours="Enregistrement…">Enregistrer l&apos;exécution</BoutonEnvoi>
       </form>
 
       <Historique executions={executions} />

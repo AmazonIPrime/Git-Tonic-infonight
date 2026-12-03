@@ -13,6 +13,7 @@ import {
   type Statut,
 } from "@/lib/domain/protocoles";
 import { creer } from "./actions";
+import { BoutonEnvoi } from "./bouton-envoi";
 import { BOUTON, CHAMP } from "./styles";
 
 const CADRE: Record<Statut, string> = {
@@ -87,7 +88,7 @@ export function FormulaireProtocole({ erreur }: Readonly<{ erreur: string | null
         Étapes : une par ligne, {ETAPES_MAX} au plus. Critère de conformité facultatif après « {SEPARATEUR_CRITERE} ».
         <textarea className={CHAMP} name="etapes" rows={6} required placeholder={`Mesurer la tension ${SEPARATEUR_CRITERE} tension ≥ 12 V`} />
       </label>
-      <button className={BOUTON}>Créer le protocole</button>
+      <BoutonEnvoi enCours="Création…">Créer le protocole</BoutonEnvoi>
     </form>
   );
 }
