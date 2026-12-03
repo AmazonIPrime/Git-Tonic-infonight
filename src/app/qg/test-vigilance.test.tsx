@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DELAI_MIN_MS } from "@/lib/domain/qg";
+import { DELAI_MAX_MS, DELAI_MIN_MS, FAUX_DEPARTS_MAX } from "@/lib/domain/qg";
 import { envoyerTestVigilance } from "./actions";
 import { TestVigilance } from "./test-vigilance";
 
@@ -73,6 +73,31 @@ describe("test de vigilance", () => {
     vi.mocked(envoyerTestVigilance).mockRejectedValue(new Error("hors ligne"));
     await passerLeTest([300, 300, 300]);
     expect(screen.getByRole("status")).toHaveTextContent("Envoi au QG impossible");
+  });
+
+  it("plafonne le compteur de faux départs pour que le serveur accepte le test", async () => {
+    render(<TestVigilance />);
+    fireEvent.click(screen.getByRole("button", { name: "Commencer le test" }));
+    for (let i = 0; i < FAUX_DEPARTS_MAX + 10; i++) fireEvent.pointerDown(boutonDuTest());
+    for (const r of [300, 300, 300]) essai(r);
+    await act(async () => {});
+    expect(envoyerTestVigilance).toHaveBeenCalledWith([300, 300, 300], FAUX_DEPARTS_MAX);
+  });
+
+  it("annule l'essai en cours quand l'appli passe en arrière-plan", () => {
+    let visibilite: DocumentVisibilityState = "visible";
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => visibilite });
+    render(<TestVigilance />);
+    fireEvent.click(screen.getByRole("button", { name: "Commencer le test" }));
+    fireEvent(document, new Event("visibilitychange"));
+    expect(boutonDuTest()).toHaveTextContent("Attends…");
+    visibilite = "hidden";
+    fireEvent(document, new Event("visibilitychange"));
+    expect(screen.getByRole("status")).toHaveTextContent("Test annulé");
+    act(() => vi.advanceTimersByTime(DELAI_MAX_MS));
+    expect(screen.queryByRole("button", { name: "TOUCHE !" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Commencer le test" })).toBeInTheDocument();
+    Reflect.deleteProperty(document, "visibilityState");
   });
 
   it("n'affiche rien d'inventé tant que le test n'a pas été passé", () => {

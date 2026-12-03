@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
-import { LIBELLES_NIVEAU, NB_ESSAIS, delaiAleatoire, validerTest } from "@/lib/domain/qg";
+import { FAUX_DEPARTS_MAX, LIBELLES_NIVEAU, NB_ESSAIS, delaiAleatoire, validerTest } from "@/lib/domain/qg";
 import { envoyerTestVigilance } from "./actions";
 
 type Phase = "repos" | "attente" | "signal" | "fini";
@@ -32,7 +32,22 @@ export function TestVigilance() {
   const minuteur = useRef<ReturnType<typeof setTimeout>>(undefined);
   const debutSignal = useRef(0);
 
+  const essaiEnCours = phase === "attente" || phase === "signal";
+
   useEffect(() => () => clearTimeout(minuteur.current), []);
+
+  // Appli en arrière-plan pendant un essai : la mesure serait faussée, on annule le test.
+  useEffect(() => {
+    if (!essaiEnCours) return;
+    function surVisibilite() {
+      if (document.visibilityState !== "hidden") return;
+      clearTimeout(minuteur.current);
+      setPhase("repos");
+      setMessage("Test annulé : l'appli est passée en arrière-plan. Recommence quand tu es prêt.");
+    }
+    document.addEventListener("visibilitychange", surVisibilite);
+    return () => document.removeEventListener("visibilitychange", surVisibilite);
+  }, [essaiEnCours]);
 
   function attendreSignal() {
     setPhase("attente");
@@ -65,7 +80,7 @@ export function TestVigilance() {
   function toucher() {
     if (phase === "attente") {
       clearTimeout(minuteur.current);
-      setFauxDeparts(fauxDeparts + 1);
+      setFauxDeparts(Math.min(fauxDeparts + 1, FAUX_DEPARTS_MAX));
       setMessage("Trop tôt : faux départ. Attends que le bouton devienne vert.");
       attendreSignal();
       return;
@@ -81,7 +96,7 @@ export function TestVigilance() {
   return (
     <section aria-label="Test de vigilance" className="flex flex-col gap-3">
       <h2 className="text-xl font-bold">Test de vigilance</h2>
-      {phase === "attente" || signal ? (
+      {essaiEnCours ? (
         <>
           <p>
             Essai {temps.length + 1} / {NB_ESSAIS}. Touche le bouton dès qu&apos;il devient vert.
