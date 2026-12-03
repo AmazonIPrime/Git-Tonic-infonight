@@ -47,13 +47,15 @@ ci/defis/<defi>.yml         jobs CI propres à un défi (inclus automatiquement)
 deploy/docker-compose.yml   déploiement (lancé par la CI uniquement)
 ```
 
+**Contraintes de l'usine Toyota** (elle parcourt tout le dépôt, `.claude/` compris) : un seul `package.json`, à la racine. Aucun sous-paquet npm (ni dans `.claude/skills/`, ni dans `src/defis/ia/`, ni pour le serveur MCP, qui vit dans le projet Next.js racine). Aucun fichier `test_*.py` ou `*_test.py` (Toyota lancerait pytest dessus et la run deviendrait rouge) : nommer les scripts Python autrement, par ex. `mesure_*.py`.
+
 **Points d'accroche déjà posés** (le défi remplace le contenu, le pôle Cœur a placé l'appel) :
 
 | Défi | Composant | Où il est rendu |
 |---|---|---|
 | Data Detective | `SlotDataDetective` (`src/defis/data-detective`) | à côté du résumé « x/y équipements prêts » de `/sortie` |
 | UX casino | `SlotCasino` (`src/defis/ux`) | accueil `/` et `/sortie` |
-| IA / MCP | `src/defis/ia` + `src/app/api/mcp/route.ts` | les tools appellent `src/lib/domain` |
+| IA / MCP | `src/defis/ia` (liste `outilsMcpPrevus`) ; `src/app/api/mcp/route.ts` **à créer par le défi IA** | les tools appellent `src/lib/domain` |
 
 Besoin d'un nouveau point d'accroche ? Issue ou petite MR au pôle Cœur. **Les défis appellent `src/lib/domain`, ils ne recopient jamais la logique.** Aucun défi n'importe le code interne d'un autre défi.
 
@@ -72,14 +74,15 @@ Besoin d'un nouveau point d'accroche ? Issue ou petite MR au pôle Cœur. **Les 
 - Pour se remettre à jour : **rebase**, jamais de merge de `main` dans sa branche.
   ```
   git fetch origin && git rebase origin/main
-  git push --force-with-lease      # uniquement sur SA branche
+  git push --force-with-lease --force-if-includes origin <ta-branche>   # uniquement sur SA branche
   ```
+- Push refusé avec « stale info » ou « remote ref updated » : quelqu'un a poussé sur ta branche. **Ne force pas.** `git pull --rebase origin <ta-branche>`, vérifie avec `git log` que ses commits sont là, puis recommence. Branche partagée à plusieurs : préférer le bouton « Rebase » de la MR dans GitLab.
 - Branche supprimée automatiquement après merge. Pas de branches mortes : une branche abandonnée, on la supprime.
 
 ## 4. Commits
 
 - **Petits et réguliers** : un commit par étape qui compile et passe les tests. Le défi TPS note la **régularité des commits sur toute la nuit** (minimum 20) et la **progression** : pas de gros commit à 6 h du matin.
-- Message : `<préfixe>: <ce qui change, au présent>` , ex. `data: affiche les sources du résumé paquetage`.
+- Message : `<préfixe du pôle>: <ce qui change, au présent>` , ex. `data: affiche les sources du résumé paquetage`. Pour un changement transverse de CI ou de doc, `ci:` ou `docs:` sont acceptés.
 - `git add` **par nom de fichier**. Jamais `git add .` ni `git add -A`.
 - **Identité Git** : on est tous root sur le serveur. Avant de committer où que ce soit, chacun règle SON identité dans le dépôt, avec l'e-mail lié à son compte GitHub (sinon le défi TPS ne nous compte pas) :
   ```
@@ -87,6 +90,7 @@ Besoin d'un nouveau point d'accroche ? Issue ou petite MR au pôle Cœur. **Les 
   git config --local user.email "ton-email-github@exemple.fr"
   ```
 - **Aucun secret dans Git** (clés API, tokens, mots de passe) : variables CI/CD GitLab masquées, ou `.env.local` non versionné. Modèle dans `.env.example`.
+- **Secret poussé par erreur** (même sur une branche, même retiré au commit suivant) : on le **révoque et on le régénère tout de suite chez le fournisseur**, puis on prévient le pôle Cœur. Pas de squash et `main` part telle quelle sur le GitHub public : un commit de suppression laisse le secret dans l'historique.
 - Rien de généré : `node_modules/`, `.next/`, `coverage/`.
 
 ## 5. Merge Request
@@ -106,33 +110,43 @@ Besoin d'un nouveau point d'accroche ? Issue ou petite MR au pôle Cœur. **Les 
 
 Étapes : `verifier` (lint + types, tests + couverture, audit dépendances) → `construire` (build, sur MR) → `deployer` (sur `main` uniquement).
 
-- **Couverture** : la pipeline échoue sous 60 % de lignes couvertes. Viser 80 % sur le nouveau code (seuil du Quality Gate SonarCloud « Sonar way »).
-- **Audit** : la pipeline échoue s'il y a une vulnérabilité haute ou critique dans les dépendances (5 pts TPS).
-- **Lint SonarJS** : ESLint embarque les règles SonarJS. Une erreur de lint, c'est un défaut que SonarCloud aurait vu : on corrige, on ne désactive pas la règle.
+- **Couverture** : la pipeline échoue sous 80 % de lignes ou de branches couvertes (condition du Quality Gate SonarCloud « Sonar way »). Le gate vérifie aussi la duplication (3 % max, tests compris) : factoriser plutôt que copier-coller.
+- **Audit** : la pipeline échoue s'il y a une vulnérabilité haute ou critique dans les dépendances de production (périmètre de l'audit Toyota, 5 pts). Le job `audit-complet` signale celles des dépendances de dev sans bloquer.
+- **Lint SonarJS typé** : ESLint embarque les règles SonarJS avec l'analyse de types. Une erreur de lint, c'est un défaut que SonarCloud aurait vu : on corrige, on ne désactive pas la règle.
+- **Runners** : le runner général (3 jobs en parallèle) n'a **pas** accès à Docker. Seul le runner `deploy`, protégé (il ne prend que `main`), a le socket Docker et ne sert qu'au job `deployer`. Aucun autre job ne doit utiliser `docker`.
 - **Jobs propres à un défi** (tests d'accessibilité, mesures de sobriété, vérif de données, évals IA...) :
   - dans `ci/defis/<defi>.yml` (le fichier existe déjà, inclus automatiquement par la CI racine) ;
-  - nommés `<defi>:<nom>`, limités par `rules: changes:` au périmètre du défi ;
+  - nommés `<defi>:<nom>` (le job `garde-ci-defis` refuse toute autre clé de premier niveau : pas de `default`, `variables`, `include`, ni de job racine redéfini), limités par `rules: changes:` au périmètre du défi ;
   - `allow_failure: true` tant qu'ils sont expérimentaux : un job de défi ne bloque jamais le déploiement des autres ;
   - moins de 10 min, pas de téléchargement de plusieurs Go : le runner (3 jobs en parallèle) est partagé par les 10.
 - Pipeline rouge sur `main` = **priorité absolue** de celui qui l'a cassée : correctif ou revert immédiat. Pour le défi TPS, un Quality Gate rouge plus de 30 min coûte des points.
+- **Rouge sans coupable** (nouvelle alerte `npm audit`, panne d'infra au déploiement) : un revert ne sert à rien. Le pôle Cœur prend la main : MR prioritaire `coeur/fix-audit-<dépendance>` (montée de version ou `overrides` dans `package.json`) par le circuit normal ; pour l'infra, annonce dans le canal puis exception panne du §8. Un LLM diagnostique et peut préparer la MR, il ne la merge pas sans feu vert humain.
 
 ## 7. Défi TPS : contraintes qui s'appliquent à TOUT le monde
 
 - GitLab est la **seule source de vérité**. Le dépôt GitHub public **https://github.com/AmazonIPrime/Git-Tonic-infonight** est synchronisé automatiquement : le job `miroir-github` pousse `main` à chaque pipeline de `main`, en parallèle du déploiement. SonarCloud scanne chaque push sur GitHub.
-- **On ne pousse jamais, on ne commite jamais, on ne merge jamais sur GitHub** (ni web, ni PR, ni push) : le miroir refuse de forcer, la synchro casserait. Seule exception : aucune, même pas le fichier Toyota, qui passe par une MR GitLab avec le label `toyota-ok`.
+- **On ne pousse jamais, on ne commite jamais, on ne merge jamais sur GitHub** (ni web, ni PR, ni push) : le miroir refuse de forcer, la synchro casserait. Aucune exception, même pas le fichier Toyota, qui passe par une MR GitLab avec le label `toyota-ok`. Le responsable TPS ne pose ce label que quand TOUT est prêt, car une seule run Toyota rouge fait perdre le bonus de 5 pts pour la nuit :
+  1. dépôt GitHub public et job `miroir-github` vert ;
+  2. inscription validée : `teams/<slug>.yml` existe sur Haingue/nuitdelinfo2026 ;
+  3. projet importé sur SonarCloud, « Automatic Analysis » désactivée (Administration > Analysis Method) ;
+  4. secret `SONAR_TOKEN` posé dans le dépôt GitHub ;
+  5. fichier d'appel copié tel quel depuis l'issue d'inscription.
+- Une fois SonarCloud branché, définir la variable CI GitLab `SONAR_PROJECT_KEY` (et `SONAR_TOKEN`, masquée et protégée, si l'API l'exige) : le job `tps:quality-gate` affiche alors le Quality Gate de chaque commit de `main` dans GitLab.
 - Les auteurs des commits sont reconnus sur GitHub par leur e-mail Git (§4) : chacun doit être **collaborateur** du dépôt GitHub (le propriétaire AmazonIPrime l'ajoute dans Settings > Collaborators).
 - Job `miroir-github` rouge = GitHub n'est plus à jour : prévenir tout de suite le pôle Cœur.
-- **Aucune exclusion** SonarCloud (interdit par le règlement) : tout `src/` compte, pages comprises. D'où des tests pour les composants aussi (Testing Library est installé).
+- **Aucune exclusion** SonarCloud (interdit par le règlement). Le scan Toyota analyse **tout le dépôt**, pas seulement `src/` : pages, configs racine, tout script ajouté ailleurs. Vitest ne mesure la couverture que dans `src/` : du code exécutable hors de `src/` compte comme non couvert. Donc le code va dans `src/` avec ses tests (Testing Library est installé pour les composants). Ne pas ranger de code dans des dossiers `dto/`, `entity/` ou `model/` : Toyota les ignore d'office.
 - Pièges SonarCloud à éviter dès l'écriture :
   - `Math.random()` (défi casino !) : utiliser `crypto.getRandomValues` ;
-  - adresses IP ou URL `http://` en dur dans `src/` : passer par une variable d'environnement ;
+  - adresses IP ou URL `http://` en dur dans `src/` : passer par une variable d'environnement lue côté serveur (route API, Server Action, composant serveur), fournie en prod par la variable CI `APP_ENV_FILE`. Pas de `NEXT_PUBLIC_*` (le build Docker ne reçoit aucune variable). Côté navigateur, appeler une URL relative (`/api/...`) ;
   - code dupliqué, fonctions trop complexes, `console.log` oubliés, `any`.
 - **Fin de nuit** : gel des merges risqués la dernière heure. Le dernier scan doit être vert (−10 pts sinon) et pas moins bon que le précédent (−5 pts).
 
 ## 8. Déploiement
 
 - **Uniquement par la pipeline de `main`** (job `deployer`, en parallèle du job `miroir-github`) : `docker compose -f deploy/docker-compose.yml up -d --build`, projet `ndi-app`, port 3000. Appli : `http://100.82.158.24:3000`.
-- **On est tous root sur le serveur : personne (humain ou LLM) ne le modifie à la main.** Pas de `docker` manuel, pas de fichier édité en SSH, pas de `git pull` dans un dossier de prod, pas de changement de config GitLab ou du runner sans prévenir l'équipe. Exception : panne, et on l'annonce dans le canal de l'équipe.
+- **On est tous root sur le serveur : personne (humain ou LLM) ne le modifie à la main.** Pas de `docker` manuel, pas de fichier édité en SSH, pas de `git pull` dans un dossier de prod, pas de changement de config GitLab ou du runner sans prévenir l'équipe. Exception : panne, réservée à un humain qui l'annonce dans le canal de l'équipe. Un LLM ne s'en prévaut jamais : il s'arrête et prévient l'humain qui le pilote.
+- **Variables de prod** (`APP_ENV_FILE`, copiée en `deploy/.env.prod`) : elles n'existent qu'à l'exécution, jamais au build. Lire `process.env` côté serveur après `await connection()` (`import { connection } from "next/server"`) ou dans un handler POST, sinon la route est prérendue au build avec une valeur vide.
+- Si le contrôle de santé échoue après un déploiement, le job `deployer` remet automatiquement l'image précédente et reste rouge.
 - **Rollback** : bouton « Revert » de la MR fautive dans GitLab, ce qui crée une MR de revert qui repasse par la pipeline. Pas de bidouille sur le serveur.
 - Après chaque déploiement, l'auteur vérifie que l'appli répond et que sa fonctionnalité s'affiche.
 
@@ -155,3 +169,4 @@ Si tu es un agent IA qui travaille dans ce dépôt :
 | 2026-12-03 | Julien | Création : branches, MR sans squash, CI, contraintes TPS, déploiement par pipeline |
 | 2026-12-03 | Julien | Compte GitLab root partagé (approbation par commentaire `OK <prénom>`), synchro GitHub par le job `miroir-github` |
 | 2026-12-03 | Julien | Projet décrit dans `docs/SUJET.md` ; jamais de données simulées ; basique d'abord puis itérations |
+| 2026-12-03 | Julien | Revue du squelette : runner `deploy` protégé seul à piloter Docker, couverture 80 %, audit prod, lint typé, garde des CI de défis, repli auto du déploiement, procédures (force-push, secret poussé, rouge sans coupable, label `toyota-ok`) |
