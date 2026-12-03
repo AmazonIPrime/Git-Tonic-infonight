@@ -36,7 +36,8 @@ export function calculerBesoins(heures: number, difficulte: Difficulte) {
   };
 }
 
-function total(equipements: readonly Equipement[], categorie: Categorie): number {
+/** Somme des quantités opérationnelles d'une catégorie. */
+export function total(equipements: readonly Equipement[], categorie: Categorie): number {
   const somme = equipements
     .filter((e) => e.categorie === categorie && e.operationnel)
     .reduce((cumul, e) => cumul + e.quantite, 0);
