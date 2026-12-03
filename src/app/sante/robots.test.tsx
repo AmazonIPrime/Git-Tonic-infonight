@@ -1,8 +1,11 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { alertesRobotsActives, dernierEtatQrX16, historiqueRobots } from "@/lib/data/sante-robots";
 import type { AlerteRobot, SignalementRobotDate } from "@/lib/domain/sante-robots";
-import { BlocRobots, type DonneesRobots } from "./robots";
+import { BlocRobots, ContenuRobots, type DonneesRobots } from "./robots";
 
+vi.mock("next/server", () => ({ connection: vi.fn() }));
+vi.mock("@/lib/data/sante-robots", () => ({ alertesRobotsActives: vi.fn(), dernierEtatQrX16: vi.fn(), historiqueRobots: vi.fn() }));
 vi.mock("./actions", () => ({ signaler: vi.fn(), traiter: vi.fn() }));
 
 const vide: DonneesRobots = { alertes: [], etatQrX16: null, historique: [] };
@@ -82,5 +85,20 @@ describe("bloc des robots", () => {
     afficher({}, true);
     expect(screen.getByRole("alert")).toHaveTextContent("Signalement refusé");
     for (const details of document.querySelectorAll("details")) expect(details).toHaveAttribute("open");
+  });
+
+  it("lit les robots dans la base seule, à l'heure du rendu, avec la position et l'erreur de la page", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-03T12:00:00Z"));
+    vi.mocked(alertesRobotsActives).mockReturnValue([batterie]);
+    vi.mocked(dernierEtatQrX16).mockReturnValue(enMarche);
+    vi.mocked(historiqueRobots).mockReturnValue([]);
+    render(await ContenuRobots({ searchParams: Promise.resolve({ lat: "-24.7", lon: "15.4", erreur: "robot" }) }));
+    vi.useRealTimers();
+    expect(alertesRobotsActives).toHaveBeenCalledWith(new Date("2026-12-03T12:00:00Z"));
+    expect(screen.getByText("QrX16 : batterie faible")).toBeInTheDocument();
+    expect(screen.getByText(/QrX16 : opérationnel, batterie 80 %/)).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("Signalement refusé");
+    expect(document.querySelector('input[name="lon"]')).toHaveValue("15.4");
   });
 });

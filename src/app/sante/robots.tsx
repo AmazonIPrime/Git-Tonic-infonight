@@ -1,4 +1,6 @@
-import type { Position } from "@/lib/domain/cockpit";
+import { connection } from "next/server";
+import { alertesRobotsActives, dernierEtatQrX16, historiqueRobots } from "@/lib/data/sante-robots";
+import { lirePosition, type Position } from "@/lib/domain/cockpit";
 import { dateLisible } from "@/lib/domain/sante";
 import {
   BORNES_ROBOTS,
@@ -146,5 +148,23 @@ export function BlocRobots({ alertes, etatQrX16, historique, erreur, position }:
         ))}
       </ul>
     </section>
+  );
+}
+
+/**
+ * Bloc Robots autonome : il ne lit que SQLite, jamais la météo. Dans son propre Suspense,
+ * une alerte serpent s'affiche donc tout de suite, même quand Open-Meteo est injoignable.
+ */
+export async function ContenuRobots({ searchParams }: Readonly<{ searchParams: PageProps<"/sante">["searchParams"] }>) {
+  await connection();
+  const { lat, lon, erreur } = await searchParams;
+  return (
+    <BlocRobots
+      alertes={alertesRobotsActives(new Date())}
+      etatQrX16={dernierEtatQrX16()}
+      historique={historiqueRobots()}
+      erreur={erreur === "robot"}
+      position={lirePosition(lat, lon)}
+    />
   );
 }
