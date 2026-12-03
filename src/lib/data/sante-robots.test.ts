@@ -55,6 +55,14 @@ describe("données des robots", () => {
     expect(dernierEtatQrX16()).toMatchObject({ ...enMarche, signale: heure(10), cloture: null, motif: null });
   });
 
+  it("refuse d'acquitter l'état opérationnel de QrX16, qui n'est pas une alerte", () => {
+    enregistrerSignalement(enMarche, heure(10));
+    const etat = dernierEtatQrX16();
+    expect(etat && acquitterAlerte(etat.id, heure(11))).toBe(false);
+    expect(dernierEtatQrX16()).toMatchObject({ cloture: null, motif: null });
+    expect(historiqueRobots()).toEqual([]);
+  });
+
   it("limite l'historique aux plus récentes", () => {
     for (let h = 1; h <= 12; h++) enregistrerSignalement({ ...panne, batterie: h }, heure(h));
     const historique = historiqueRobots();

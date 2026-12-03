@@ -52,10 +52,15 @@ export function enregistrerSignalement(s: SignalementRobot, signale: string): vo
   }
 }
 
-/** Acquitte une alerte encore ouverte ; false si elle n'existe pas ou est déjà clôturée (double envoi). */
+/**
+ * Acquitte une alerte encore ouverte ; false si elle n'existe pas, est déjà clôturée (double envoi)
+ * ou n'est pas une alerte : l'état « opérationnel » de QrX16 reste le dernier état connu.
+ */
 export function acquitterAlerte(id: number, traite: string): boolean {
   const resultat = getDb()
-    .prepare("UPDATE signalements_robots SET cloture = ?, motif = 'traite' WHERE id = ? AND cloture IS NULL")
+    .prepare(
+      "UPDATE signalements_robots SET cloture = ?, motif = 'traite' WHERE id = ? AND cloture IS NULL AND NOT (robot = 'QrX16' AND etat = 'operationnel')",
+    )
     .run(traite, id);
   return Number(resultat.changes) > 0;
 }

@@ -120,9 +120,20 @@ export function lireIdentifiant(valeur: unknown): number | null {
   return typeof valeur === "string" && /^[1-9]\d{0,15}$/.test(valeur) ? Number(valeur) : null;
 }
 
-/** Gravité d'un signalement ; null s'il ne s'agit pas d'une alerte (QrX16 opérationnel). */
+/** Gravité minimale d'une alerte serpent, quelle que soit la gravité saisie. */
+export const GRAVITE_MINIMALE_SERPENT: Gravite = "moyenne";
+
+function graviteCH2019(s: SignalementCH2019): Gravite {
+  const rang = Math.max(GRAVITES.indexOf(s.gravite), s.type === "serpent" ? GRAVITES.indexOf(GRAVITE_MINIMALE_SERPENT) : 0);
+  return GRAVITES[rang];
+}
+
+/**
+ * Gravité d'un signalement ; null s'il ne s'agit pas d'une alerte (QrX16 opérationnel).
+ * Un serpent vaut au moins GRAVITE_MINIMALE_SERPENT, même saisi en gravité « faible ».
+ */
 export function graviteDe(s: SignalementRobot): Gravite | null {
-  return s.robot === "CH2019" ? s.gravite : GRAVITE_ETAT[s.etat];
+  return s.robot === "CH2019" ? graviteCH2019(s) : GRAVITE_ETAT[s.etat];
 }
 
 /** Serpent ou panne : à afficher en rouge. */
@@ -130,11 +141,14 @@ export function estRouge(s: SignalementRobot): boolean {
   return s.robot === "CH2019" ? s.type === "serpent" : s.etat === "panne";
 }
 
-/** Phrase lisible : « CH2019 : serpent, nord-est, gravité haute » ou « QrX16 : panne, batterie 12 % ». */
+/**
+ * Phrase lisible : « CH2019 : serpent, nord-est, gravité haute » ou « QrX16 : panne, batterie 12 % ».
+ * La gravité affichée est celle qui sert au tri (minimum appliqué au serpent).
+ */
 export function decrire(s: SignalementRobot): string {
   const details =
     s.robot === "CH2019"
-      ? [LIBELLES_TYPES[s.type], s.zone, `gravité ${s.gravite}`]
+      ? [LIBELLES_TYPES[s.type], s.zone, `gravité ${graviteCH2019(s)}`]
       : [LIBELLES_ETATS[s.etat], s.batterie === null ? "" : `batterie ${s.batterie} %`];
   return `${s.robot} : ${[...details, s.remarque].filter((d) => d !== "").join(", ")}`;
 }
@@ -151,12 +165,12 @@ function estAncienne(s: SignalementRobot & { signale: string }, maintenant: Date
   return s.robot === "CH2019" && s.type === "serpent" && heures > SERPENT_A_VERIFIER_HEURES;
 }
 
-/** La plus grave d'abord ; à gravité égale, serpent et panne d'abord, puis la plus récente. */
+/** Serpent et panne (rouges) d'abord, puis la plus grave, puis la plus récente. */
 export function trierParGravite<T extends Pick<AlerteRobot, "gravite" | "rouge" | "signale" | "id">>(alertes: readonly T[]): T[] {
   return alertes.toSorted(
     (a, b) =>
-      GRAVITES.indexOf(b.gravite) - GRAVITES.indexOf(a.gravite) ||
       Number(b.rouge) - Number(a.rouge) ||
+      GRAVITES.indexOf(b.gravite) - GRAVITES.indexOf(a.gravite) ||
       b.signale.localeCompare(a.signale) ||
       b.id - a.id,
   );

@@ -3,6 +3,7 @@ import {
   alertesActives,
   decrire,
   decrireCloture,
+  graviteDe,
   lireIdentifiant,
   SERPENT_A_VERIFIER_HEURES,
   trierParGravite,
@@ -104,20 +105,29 @@ describe("robots : alertes actives", () => {
     ]);
   });
 
-  it("met en rouge le serpent et la panne, la plus grave d'abord", () => {
+  it("met en rouge le serpent et la panne et les classe d'abord, puis par gravité, puis par date", () => {
     const signalements = [
-      date(ch("intrusion_animal", "moyenne"), "2026-12-03T11:50:00.000Z"),
+      date(ch("intrusion_animal", "haute"), "2026-12-03T11:50:00.000Z"),
       date(qr("panne"), "2026-12-03T09:00:00.000Z"),
       date(ch("serpent", "faible"), "2026-12-03T11:55:00.000Z"),
       date(qr("batterie_faible"), "2026-12-03T11:00:00.000Z"),
+      date(ch("autre", "moyenne"), "2026-12-03T11:30:00.000Z"),
     ];
     const alertes = alertesActives(signalements, maintenant);
-    expect(alertes.map((a) => [a.titre, a.rouge])).toEqual([
-      ["QrX16 : panne", true],
-      ["CH2019 : intrusion animal, sud, gravité moyenne", false],
-      ["QrX16 : batterie faible", false],
-      ["CH2019 : serpent, sud, gravité faible", true],
+    expect(alertes.map((a) => [a.titre, a.rouge, a.gravite])).toEqual([
+      ["QrX16 : panne", true, "haute"],
+      ["CH2019 : serpent, sud, gravité moyenne", true, "moyenne"],
+      ["CH2019 : intrusion animal, sud, gravité haute", false, "haute"],
+      ["CH2019 : autre, sud, gravité moyenne", false, "moyenne"],
+      ["QrX16 : batterie faible", false, "moyenne"],
     ]);
+  });
+
+  it("donne au serpent au moins la gravité moyenne, sans baisser une gravité haute", () => {
+    expect(graviteDe(ch("serpent", "faible"))).toBe("moyenne");
+    expect(graviteDe(ch("serpent", "haute"))).toBe("haute");
+    expect(graviteDe(ch("intrusion_animal", "faible"))).toBe("faible");
+    expect(graviteDe(qr("operationnel"))).toBeNull();
   });
 
   it(`marque « ancienne, à vérifier » un serpent non traité depuis plus de ${SERPENT_A_VERIFIER_HEURES} h, sans le supprimer`, () => {
