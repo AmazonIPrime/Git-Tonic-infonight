@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from "react";
+import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore, type RefObject } from "react";
 import {
   DUREE_BIP_S,
   FREQUENCE_BIP_HZ,
   MOTIF_VIBRATION_ALERTE,
+  RAPPEL_ALERTE_MS,
   VOLUME_BIP,
-  passeEnAlerte,
+  planifierSonnerie,
   type Statut,
 } from "@/lib/domain/qg";
 
@@ -105,26 +106,41 @@ function messageSon(actif: boolean, son: EtatSon): string {
   if (son === "bloque") {
     return "Alertes sonores activées, mais le navigateur attend un geste : touche l'écran une fois, sinon le téléphone ne pourra ni sonner ni vibrer.";
   }
-  return "Alertes sonores activées : un bip retentit quand le QG passe en ALERTE.";
+  return `Alertes sonores activées : un bip retentit quand le QG passe en ALERTE, puis toutes les ${RAPPEL_ALERTE_MS / 1000} s jusqu'à « Alerte vue ».`;
 }
 
-/** Prévient le QG d'un bip et d'une vibration quand l'explorateur passe en ALERTE. */
+/** Prévient le QG d'un bip et d'une vibration quand l'explorateur passe en ALERTE, et le rappelle jusqu'à « Alerte vue ». */
 export function AlerteSonore({ statut }: Readonly<{ statut: Statut }>) {
   const actif = useSyncExternalStore(sAbonner, lireChoix, () => false);
   const [son, setSon] = useState<EtatSon>("bloque");
   const contexte = useRef<AudioContext | null>(null);
   const bip = useRef<OscillatorNode | null>(null);
   const statutPrecedent = useRef<Statut | null>(null);
+  const [vue, setVue] = useState(false);
+  const [statutAffiche, setStatutAffiche] = useState(statut);
 
-  useEffect(() => {
-    const precedent = statutPrecedent.current;
-    statutPrecedent.current = statut;
-    if (!passeEnAlerte(precedent, statut)) return;
+  // « Alerte vue » ne vaut que pour l'alerte en cours : tout changement de statut l'efface.
+  if (statut !== statutAffiche) {
+    setStatutAffiche(statut);
+    setVue(false);
+  }
+
+  const sonner = useEffectEvent(() => {
     vibrer([...MOTIF_VIBRATION_ALERTE]);
     // Hors d'un geste, on ne crée ni ne relance l'AudioContext : seul un contexte déjà autorisé peut sonner.
     const audio = contexte.current;
     if (actif && audio?.state === "running") bip.current = jouerBip(audio);
-  }, [statut, actif]);
+  });
+
+  useEffect(() => {
+    const precedent = statutPrecedent.current;
+    statutPrecedent.current = statut;
+    const plan = planifierSonnerie(precedent, statut, vue);
+    if (plan.immediate) sonner();
+    if (plan.rappelMs === null) return;
+    const rappel = setInterval(() => sonner(), plan.rappelMs);
+    return () => clearInterval(rappel);
+  }, [statut, vue]);
 
   // Son bloqué (rechargement, écran verrouillé) : on retente à chaque geste qui autorise l'audio sur téléphone
   // (click, keydown ; pas pointerdown), et on n'arrête d'écouter qu'une fois le son débloqué.
@@ -151,10 +167,19 @@ export function AlerteSonore({ statut }: Readonly<{ statut: Statut }>) {
     if (nouveau === "pret" && contexte.current) bip.current = jouerBip(contexte.current);
   }
 
-  function couper() {
+  function arreterSonnerie() {
     bip.current?.stop();
     bip.current = null;
     vibrer(0);
+  }
+
+  function marquerVue() {
+    setVue(true);
+    arreterSonnerie();
+  }
+
+  function couper() {
+    arreterSonnerie();
     fermerAudio(contexte);
     setSon("bloque");
     ecrireChoix(false);
@@ -162,6 +187,11 @@ export function AlerteSonore({ statut }: Readonly<{ statut: Statut }>) {
 
   return (
     <div className="flex flex-col gap-2">
+      {statut === "alerte" && !vue && (
+        <button type="button" onClick={marquerVue} className="w-full rounded border-4 border-red-600 px-4 py-8 text-3xl font-bold">
+          Alerte vue
+        </button>
+      )}
       <p role="status">{messageSon(actif, son)}</p>
       {actif ? (
         <button type="button" onClick={couper} className="w-full rounded border-4 px-4 py-4 text-xl font-bold">

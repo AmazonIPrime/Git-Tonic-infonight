@@ -6,6 +6,7 @@ import {
   ECART_MIN_GESTES_MS,
   ECART_RELEVES_MOUVEMENT_MS,
   INTENSITE_MAX,
+  RAPPEL_ALERTE_MS,
   classerVigilance,
   delaiAleatoire,
   envoiMouvementPossible,
@@ -16,6 +17,7 @@ import {
   memeGeste,
   mouvementAEnregistrer,
   passeEnAlerte,
+  planifierSonnerie,
   prochainEnvoiMouvement,
   validerIntensite,
   validerTest,
@@ -97,6 +99,25 @@ describe("passage en alerte", () => {
     expect(passeEnAlerte("alerte", "ok")).toBe(false);
     expect(passeEnAlerte("ok", "surveiller")).toBe(false);
     expect(passeEnAlerte(null, "ok")).toBe(false);
+  });
+});
+
+describe("sonnerie du QG", () => {
+  const silence = { immediate: false, rappelMs: null };
+
+  it("sonne tout de suite à l'entrée en ALERTE, puis à chaque rappel", () => {
+    expect(planifierSonnerie("ok", "alerte", false)).toEqual({ immediate: true, rappelMs: RAPPEL_ALERTE_MS });
+  });
+
+  it("continue les rappels d'une alerte qui dure, ou déjà en cours à l'ouverture, sans sonner tout de suite", () => {
+    expect(planifierSonnerie("alerte", "alerte", false)).toEqual({ immediate: false, rappelMs: RAPPEL_ALERTE_MS });
+    expect(planifierSonnerie(null, "alerte", false)).toEqual({ immediate: false, rappelMs: RAPPEL_ALERTE_MS });
+  });
+
+  it("se tait quand l'alerte est vue ou terminée", () => {
+    expect(planifierSonnerie("ok", "alerte", true)).toEqual(silence);
+    expect(planifierSonnerie("alerte", "ok", false)).toEqual(silence);
+    expect(planifierSonnerie(null, "surveiller", false)).toEqual(silence);
   });
 });
 

@@ -45,6 +45,8 @@ export const FREQUENCE_BIP_HZ = 880;
 export const DUREE_BIP_S = 0.4;
 export const VOLUME_BIP = 0.3;
 export const MOTIF_VIBRATION_ALERTE: readonly number[] = [300, 150, 300];
+/** Tant que l'ALERTE dure et que l'opérateur n'a pas touché « Alerte vue », bip et vibration reviennent à cet intervalle. */
+export const RAPPEL_ALERTE_MS = 10_000;
 
 /** Accélération (hors gravité, m/s²) à partir de laquelle on parle de mouvement. */
 export const SEUIL_MOUVEMENT = 1.5;
@@ -192,6 +194,19 @@ function constatVigilance(test: TestEnregistre | null, maintenant: Date): Consta
  */
 export function passeEnAlerte(precedent: Statut | null, actuel: Statut): boolean {
   return precedent !== null && precedent !== "alerte" && actuel === "alerte";
+}
+
+/** Sonnerie à prévoir : tout de suite (entrée en ALERTE), puis toutes les `rappelMs` (null : silence). */
+export type PlanSonnerie = { immediate: boolean; rappelMs: number | null };
+
+/**
+ * Quand faire sonner le QG. En ALERTE non vue : un rappel toutes les RAPPEL_ALERTE_MS, et une sonnerie immédiate
+ * à l'entrée en ALERTE. Une alerte déjà en cours à l'ouverture de la page n'est pas vue pour autant : elle sonne
+ * au premier rappel. « Alerte vue » ne vaut que pour cette alerte : tout changement de statut l'efface.
+ */
+export function planifierSonnerie(precedent: Statut | null, actuel: Statut, vue: boolean): PlanSonnerie {
+  if (actuel !== "alerte" || vue) return { immediate: false, rappelMs: null };
+  return { immediate: passeEnAlerte(precedent, actuel), rappelMs: RAPPEL_ALERTE_MS };
 }
 
 /** État de l'explorateur vu du QG, à l'instant « maintenant ». */
