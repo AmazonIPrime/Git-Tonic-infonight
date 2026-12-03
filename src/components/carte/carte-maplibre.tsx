@@ -38,6 +38,12 @@ const RESERVE_FEUILLE = "[--decalage-bas:4.5rem] md:[--decalage-bas:0px]";
 /** Marges du cadrage d'un itinéraire, en plus de la réserve du bas : place des contrôles à droite. */
 const MARGES_CADRAGE = { top: 72, bottom: 48, left: 48, right: 80 };
 const VIDE: readonly never[] = [];
+/** Libellés des boutons du moteur, en français (lus par les lecteurs d'écran). */
+const LIBELLES_MOTEUR = {
+  "AttributionControl.ToggleAttribution": "Afficher les sources de la carte",
+  "Popup.Close": "Fermer",
+  "Map.Title": "Carte",
+};
 /** Zoom de marche (échelle de la rue) quand on active le suivi depuis une vue large. */
 const ZOOM_SUIVI = 14;
 
@@ -148,11 +154,22 @@ function creerCarte(conteneur: HTMLElement, interneRef: RefObject<Interne>): Car
     touchPitch: false,
     // Fondu des étiquettes qui apparaissent ou disparaissent ; aucun si l'utilisateur refuse les animations.
     fadeDuration: mouvementReduit() ? 0 : 300,
+    locale: LIBELLES_MOTEUR,
   });
   carte.touchZoomRotate.disableRotation();
   carte.keyboard.disableRotation();
   // Mentions obligatoires (OpenStreetMap, OpenFreeMap, Esri) dans un bouton « i », sans le préfixe du moteur.
   carte.addControl(new AttributionControl({ compact: true }), "bottom-left");
+  // Le moteur déplie les mentions à leur première mise à jour : on les replie (bouton « i »), elles cachaient les boutons.
+  const replier = () => {
+    const mentions = conteneur.querySelector(".maplibregl-compact-show");
+    if (!mentions) return;
+    mentions.classList.remove("maplibregl-compact-show");
+    carte.off("styledata", replier);
+    carte.off("sourcedata", replier);
+  };
+  carte.on("styledata", replier);
+  carte.on("sourcedata", replier);
   // Gestionnaires posés une fois : ils lisent l'état courant dans `interneRef`.
   carte.on("style.load", () => installerCouches(carte, interneRef.current.donnees, palette(interneRef.current.style.sombre), interneRef.current.zones));
   carte.on("click", (e) => cliquer(e, interneRef.current.rappels));

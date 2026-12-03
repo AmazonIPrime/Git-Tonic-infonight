@@ -17,19 +17,34 @@ describe("requeteMeteo", () => {
 describe("zone demandée", () => {
   const large = { nord: 0, sud: -10, est: 20, ouest: 10 };
 
-  it("élargit la vue d'un quart de chaque côté, sans sortir du monde", () => {
-    expect(zoneDemandee(large)).toEqual({ nord: 2.5, sud: -12.5, est: 22.5, ouest: 7.5 });
+  it("élargit la vue d'un quart de chaque côté quand les mailles restent aussi fines, sans sortir du monde", () => {
+    // Vue de 0,4° × 0,2° : mailles de 0,1° avec ou sans marge.
+    const z = zoneDemandee({ nord: 0.2, sud: 0, est: 0.4, ouest: 0 });
+    expect(z.nord).toBeCloseTo(0.25);
+    expect(z.sud).toBeCloseTo(-0.05);
+    expect(z.est).toBeCloseTo(0.5);
+    expect(z.ouest).toBeCloseTo(-0.1);
+    // Vue trop large pour la météo (pas de grille) : la marge ne change rien aux mailles, on reste dans le monde.
     expect(zoneDemandee({ nord: 84, sud: -84, est: 179, ouest: -179 })).toEqual({ nord: 85, sud: -85, est: 180, ouest: -180 });
   });
 
+  it("réduit la marge plutôt que d'espacer les mailles", () => {
+    // Vue de 10° × 10° : 5 × 5 mailles de 2° ; un quart de chaque côté passerait à des mailles de 5°.
+    const z = zoneDemandee(large);
+    expect(z.nord - z.sud).toBeLessThan(15);
+    expect(z.nord).toBeGreaterThanOrEqual(large.nord);
+  });
+
+  const elargie = { nord: 2.5, sud: -12.5, est: 22.5, ouest: 7.5 };
+
   it("ne redemande rien tant que la vue reste dans la zone et que le zoom bouge peu", () => {
-    const zone = { bornes: zoneDemandee(large), zoom: 8 };
+    const zone = { bornes: elargie, zoom: 8 };
     expect(doitRedemander(null, large, 8)).toBe(true);
     expect(doitRedemander(zone, { nord: 2, sud: -8, est: 22, ouest: 12 }, 8.9)).toBe(false);
   });
 
   it("redemande en sortant de la zone ou en changeant de zoom de plus d'un niveau", () => {
-    const zone = { bornes: zoneDemandee(large), zoom: 8 };
+    const zone = { bornes: elargie, zoom: 8 };
     expect(doitRedemander(zone, { nord: 0, sud: -10, est: 24, ouest: 14 }, 8)).toBe(true);
     expect(doitRedemander(zone, large, 9.5)).toBe(true);
     expect(doitRedemander(zone, large, 6.5)).toBe(true);

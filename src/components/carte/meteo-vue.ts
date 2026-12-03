@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { GrilleMeteo } from "@/lib/data/meteo-carte";
-import type { Bornes } from "@/lib/domain/meteo-carte";
+import { calculerGrille, type Bornes } from "@/lib/domain/meteo-carte";
 
 export type EtatMeteo = "attente" | "chargement" | "ok" | "trop-large" | "hors-ligne" | "erreur";
 
@@ -22,8 +22,12 @@ export function requeteMeteo(b: Bornes): string {
   return `/api/meteo/carte?${params.toString()}`;
 }
 
-/** Marge de la zone demandée : 50 % plus large et plus haute que la vue (un quart de chaque côté). */
-export const MARGE_ZONE = 0.25;
+/**
+ * Marges essayées autour de la vue, de la plus large à aucune : 50 % plus large et plus haute que la vue
+ * (un quart de chaque côté), puis moins. On garde la plus large qui ne grossit pas les mailles : le serveur plafonne
+ * le nombre de points par demande (quota Open-Meteo), une zone trop grande espacerait les étiquettes.
+ */
+export const MARGES_ZONE = [0.25, 0.125, 0] as const;
 /** Écart de zoom au-delà duquel on redemande (la finesse des mailles change). */
 export const ECART_ZOOM = 1;
 /** Latitudes extrêmes de la carte (monde borné) : rien n'est demandé au-delà. */
@@ -31,16 +35,22 @@ const LAT_MAX = 85;
 
 export type ZoneMeteo = { bornes: Bornes; zoom: number };
 
-/** Zone demandée autour de la vue : plus large qu'elle, ramenée dans les limites du monde. */
-export function zoneDemandee(vue: Bornes): Bornes {
-  const dx = (vue.est - vue.ouest) * MARGE_ZONE;
-  const dy = (vue.nord - vue.sud) * MARGE_ZONE;
+function elargir(vue: Bornes, marge: number): Bornes {
+  const dx = (vue.est - vue.ouest) * marge;
+  const dy = (vue.nord - vue.sud) * marge;
   return {
     nord: Math.min(LAT_MAX, vue.nord + dy),
     sud: Math.max(-LAT_MAX, vue.sud - dy),
     est: Math.min(180, vue.est + dx),
     ouest: Math.max(-180, vue.ouest - dx),
   };
+}
+
+/** Zone demandée autour de la vue : plus large qu'elle quand les mailles restent aussi fines, dans les limites du monde. */
+export function zoneDemandee(vue: Bornes): Bornes {
+  const pasVue = calculerGrille(elargir(vue, 0))?.pas;
+  const marge = MARGES_ZONE.find((m) => calculerGrille(elargir(vue, m))?.pas === pasVue) ?? 0;
+  return elargir(vue, marge);
 }
 
 /**

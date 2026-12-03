@@ -338,7 +338,7 @@
   }
   input[type="checkbox"],
   input[type="radio"] {
-    accent-color: var(--accent-700);
+    accent-color: var(--encre);
     inline-size: 1.25rem;
     block-size: 1.25rem;
   }
@@ -348,9 +348,10 @@
     align-items: center;
     cursor: pointer;
   }
+  /* Choix coché (puce des chantiers) : neutre, comme un bouton pressé. */
   label:has(> input[type="radio"]:checked) {
-    background-color: var(--accent-50);
-    border-color: var(--accent-700);
+    background-color: var(--creux);
+    border-color: var(--ligne-forte);
   }
 
   /* Boutons : pas d'épaisseur de bordure en base (les chantiers posent border, border-2 ou border-4).
@@ -369,11 +370,11 @@
   button:hover:not(:disabled, [aria-pressed="true"]) {
     background-color: var(--creux);
   }
-  /* Bouton pressé des chantiers : teinte d'accent bordée, comme les chips actives de Bertillon. */
+  /* Bouton pressé des chantiers : neutre (fond creux, filet marqué, demi-gras). Le bleu est réservé au tracé, au GPS, au focus et aux liens. */
   button[aria-pressed="true"] {
-    background-color: var(--accent-50);
-    border-color: var(--accent-700);
-    color: var(--accent-900);
+    background-color: var(--creux);
+    border-color: var(--ligne-forte);
+    color: var(--encre);
     font-weight: 600;
   }
   button:disabled {
@@ -459,55 +460,7 @@
   }
 }
 
-/* Leaflet arrive en CSS NON stratifiée, dans un morceau chargé APRÈS globals.css : elle bat @layer et
-   l'emporterait à spécificité égale. D'où ces règles hors couche, préfixées par html. */
-html .leaflet-container {
-  font-family: inherit;
-  font-size: 0.875rem;
-  background-color: var(--creux);
-}
-html .leaflet-container a {
-  color: var(--accent-700);
-}
-html .leaflet-tooltip {
-  padding: 0.25rem 0.5rem;
-  border: 1px solid var(--ligne);
-  border-radius: var(--radius-sm);
-  background-color: var(--surface);
-  color: var(--encre);
-  font: 500 0.875rem/1.3 var(--font-sans);
-  box-shadow: var(--shadow-sm);
-}
-html .leaflet-tooltip-top::before {
-  border-top-color: var(--surface);
-}
-html .leaflet-tooltip-bottom::before {
-  border-bottom-color: var(--surface);
-}
-html .leaflet-tooltip-left::before {
-  border-left-color: var(--surface);
-}
-html .leaflet-tooltip-right::before {
-  border-right-color: var(--surface);
-}
-html .leaflet-container .leaflet-control-attribution {
-  margin: 0.25rem;
-  padding: 0.125rem 0.375rem;
-  border-radius: var(--radius-sm);
-  background-color: color-mix(in oklab, var(--surface) 90%, transparent);
-  color: var(--encre-2);
-  font-size: 0.75rem;
-}
-html .leaflet-container .leaflet-control-attribution a {
-  color: inherit;
-  text-decoration-line: underline;
-}
-/* Le fond OSM est un peu désaturé pour laisser parler les zones. Les zones de chaleur (overlay pane) et les étiquettes (marker pane) ne sont pas filtrées. */
-[data-fond="plan"] .leaflet-tile-pane {
-  filter: saturate(0.85) sepia(0.06);
-}
-
-/* MapLibre : même situation que Leaflet (CSS non stratifiée, chargée après), d'où les mêmes règles hors couche préfixées par html.
+/* MapLibre arrive en CSS NON stratifiée, chargée après globals.css : elle bat @layer à spécificité égale, d'où ces règles hors couche préfixées par html.
    Mentions, groupes de contrôles et bulles suivent le thème ; en sombre, les icônes noires dessinées par MapLibre sont inversées. */
 html .maplibregl-map {
   font-family: inherit;
