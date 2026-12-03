@@ -38,3 +38,9 @@ export function carte(cle: string, signalements: string[] = []): Carte {
 export function observation(c: Carte, probleme: boolean, date = new Date().toISOString()): Observation {
   return { cle: c.cle, genre: c.genre, titre: c.titre, probleme, date };
 }
+
+export function formulaire(champs: Record<string, string>): FormData {
+  const f = new FormData();
+  for (const [cle, valeur] of Object.entries(champs)) f.set(cle, valeur);
+  return f;
+}
