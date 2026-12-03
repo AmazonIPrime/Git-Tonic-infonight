@@ -4,6 +4,8 @@ import { lireReleve, type Position, type Releve } from "@/lib/domain/cockpit";
 export type Meteo = { position: Position; recu: string; releve: Releve; enDirect: boolean };
 
 const URL_PAR_DEFAUT = "https://api.open-meteo.com/v1/forecast";
+/** En deçà, le relevé enregistré pour la même position est réutilisé sans rappeler la source. */
+const FRAICHEUR_MS = 10 * 60 * 1000;
 
 async function interroger({ lat, lon }: Position): Promise<Releve | null> {
   const url = new URL(process.env.METEO_URL ?? URL_PAR_DEFAUT);
@@ -35,10 +37,17 @@ function dernierEnregistre(): Meteo | null {
   };
 }
 
-/** Météo en direct, sinon la dernière donnée réelle reçue avec son heure et sa position. */
+function estRecent(meteo: Meteo, { lat, lon }: Position): boolean {
+  const memeLieu = meteo.position.lat === lat && meteo.position.lon === lon;
+  return memeLieu && Date.now() - Date.parse(meteo.recu) < FRAICHEUR_MS;
+}
+
+/** Météo récente ou en direct, sinon la dernière donnée réelle reçue avec son heure et sa position. */
 export async function obtenirMeteo(position: Position): Promise<Meteo | null> {
+  const enregistre = dernierEnregistre();
+  if (enregistre && estRecent(enregistre, position)) return { ...enregistre, enDirect: true };
   const releve = await interroger(position);
-  if (!releve) return dernierEnregistre();
+  if (!releve) return enregistre;
   const recu = new Date().toISOString();
   getDb()
     .prepare("INSERT OR REPLACE INTO dernier_releve (id, lat, lon, recu, releve) VALUES (1, ?, ?, ?, ?)")
