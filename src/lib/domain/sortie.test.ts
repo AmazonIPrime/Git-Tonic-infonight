@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { autonomieRestante, calculerBesoins, evaluerPaquetage, lireSortie, validerEquipement, type Equipement } from "./sortie";
+import { autonomieRestante, calculerBesoins, evaluerPaquetage, lireSortie, total, validerEquipement, type Equipement } from "./sortie";
 
 const base: Equipement = { nom: "x", categorie: "technique", quantite: 1, operationnel: true, batterie: null, autonomie: null };
 
@@ -34,6 +34,11 @@ describe("sortie", () => {
     expect(evaluerPaquetage([eau(1.1), eau(2.2)], 8, "facile").problemes).toContain(
       "Eau insuffisante : 3.3 L pour 5 L nécessaires.",
     );
+  });
+
+  it("totalise seulement le matériel opérationnel de la catégorie", () => {
+    const eau: Equipement = { ...base, categorie: "eau", quantite: 2 };
+    expect(total([eau, { ...eau, operationnel: false }, base], "eau")).toBe(2);
   });
 
   it("ignore l'autonomie d'un équipement sans batterie", () => {
