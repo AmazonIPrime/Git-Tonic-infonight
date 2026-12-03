@@ -7,7 +7,7 @@ describe("page d'accueil", () => {
     render(<PageAccueil />);
     expect(screen.getByRole("heading", { level: 1, name: "Assistance numérique de l'explorateur" })).toBeInTheDocument();
     expect(screen.getAllByRole("heading", { level: 2 })).toHaveLength(3);
-    for (const href of ["/cockpit", "/sante", "/protocoles", "/sortie", "/qg"]) {
+    for (const href of ["/cockpit", "/sante", "/protocoles", "/sortie", "/trajet", "/qg"]) {
       expect(screen.getAllByRole("link").some((l) => l.getAttribute("href") === href)).toBe(true);
     }
   });
