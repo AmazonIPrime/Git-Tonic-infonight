@@ -3,10 +3,8 @@ import { pointMeteo } from "@/test/meteo-carte";
 import { COULEURS_CHALEUR, COUCHES, detailPoint, etiquette, FONDS } from "./couches";
 
 describe("fonds de carte", () => {
-  it("cite la source de chaque fond", () => {
-    expect(FONDS.plan.attribution).toContain("OpenStreetMap");
-    expect(FONDS.satellite.attribution).toContain("Esri");
-    expect(FONDS.relief.attribution).toContain("OpenTopoMap");
+  it("propose le plan et le satellite", () => {
+    expect(Object.values(FONDS).map((f) => f.nom)).toEqual(["Plan", "Satellite"]);
   });
 });
 

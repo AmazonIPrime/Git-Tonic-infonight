@@ -1,4 +1,4 @@
-/** Fonds de carte et habillage des couches météo (textes, couleurs). Sans Leaflet : testable seul. */
+/** Fonds de carte et habillage des couches météo (textes, couleurs). Sans moteur de carte : testable seul. */
 import {
   categorieUv,
   CATEGORIES_UV,
@@ -10,28 +10,12 @@ import {
   type PointMeteo,
 } from "@/lib/domain/meteo-carte";
 
-export type Fond = "plan" | "satellite" | "relief";
+export type Fond = "plan" | "satellite";
 
-export const FONDS: Record<Fond, { nom: string; url: string; attribution: string; maxNativeZoom: number }> = {
-  plan: {
-    nom: "Plan",
-    url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">contributeurs OpenStreetMap</a>',
-    maxNativeZoom: 19,
-  },
-  satellite: {
-    nom: "Satellite",
-    url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
-    attribution: "Imagerie &copy; Esri, Maxar, Earthstar Geographics et la communauté des utilisateurs SIG",
-    maxNativeZoom: 18,
-  },
-  relief: {
-    nom: "Relief",
-    url: "https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png",
-    attribution:
-      'Données &copy; <a href="https://www.openstreetmap.org/copyright">contributeurs OpenStreetMap</a>, SRTM ; style &copy; <a href="https://opentopomap.org">OpenTopoMap</a> (CC-BY-SA)',
-    maxNativeZoom: 17,
-  },
+/** Fonds proposés dans le menu des couches. Le plan suit le thème (clair ou sombre), le satellite reste le même. */
+export const FONDS: Record<Fond, { nom: string }> = {
+  plan: { nom: "Plan" },
+  satellite: { nom: "Satellite" },
 };
 
 export type Couche = "temperature" | "ressenti" | "vent" | "humidite" | "uv" | "precipitation" | "aucune";

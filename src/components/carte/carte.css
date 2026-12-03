@@ -1,0 +1,63 @@
+/*
+ * Habillage du moteur de carte. maplibre-gl.css arrive hors couche (@layer) : il bat les utilitaires Tailwind
+ * à spécificité égale. D'où ces règles hors couche, préfixées par html. Couleurs lues dans le thème (clair ou sombre).
+ */
+html .maplibregl-map {
+  font-family: inherit;
+  background-color: var(--creux);
+}
+
+/* Mentions des sources : bouton « i » de 44 px au-dessus de la feuille, déplié à la demande. */
+html .maplibregl-ctrl-bottom-left {
+  bottom: var(--decalage-bas, 0px);
+}
+html .maplibregl-ctrl-bottom-left .maplibregl-ctrl {
+  margin: 0 0 0.75rem 0.75rem;
+}
+html .maplibregl-ctrl-attrib.maplibregl-compact {
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0 0 0 2.75rem;
+  border: 1px solid var(--ligne);
+  border-radius: 1.375rem;
+  background-color: var(--surface);
+  color: var(--encre-2);
+  font-size: 0.75rem;
+  line-height: 1.35;
+  box-shadow: var(--shadow-md);
+}
+html .maplibregl-ctrl-attrib.maplibregl-compact-show {
+  max-width: calc(100vw - 5.5rem);
+  padding: 0.25rem 0.875rem 0.25rem 2.75rem;
+}
+html .maplibregl-ctrl-attrib-button {
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 1.375rem;
+  background-color: transparent;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+html .maplibregl-ctrl-attrib.maplibregl-compact-show .maplibregl-ctrl-attrib-button {
+  background-color: transparent;
+}
+html .maplibregl-ctrl-attrib a {
+  color: inherit;
+  text-decoration-line: underline;
+}
+html.sombre .maplibregl-ctrl-attrib-button {
+  filter: invert(1);
+}
+html .maplibregl-ctrl-attrib-button:focus-visible {
+  outline: 2px solid var(--accent-700);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
+/* Grand écran : le panneau latéral (24 rem) couvre le bas gauche, les mentions passent à sa droite. */
+@media (width >= 48rem) {
+  html .carte-panneau-lateral .maplibregl-ctrl-bottom-left {
+    left: 25.5rem;
+  }
+}

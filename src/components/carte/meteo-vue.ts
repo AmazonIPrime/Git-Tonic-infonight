@@ -22,6 +22,22 @@ export function requeteMeteo(b: Bornes): string {
   return `/api/meteo/carte?${params.toString()}`;
 }
 
+/** Part minimale de la vue (déplacement d'un bord ou changement de taille) qui justifie une nouvelle demande. */
+export const SEUIL_CHANGEMENT = 0.15;
+
+/**
+ * Vrai si la vue a assez changé pour redemander la météo : première vue, ou un bord déplacé de plus de
+ * 15 % de la largeur ou de la hauteur (déplacement ou zoom). Un petit glisser, ou le suivi GPS, ne redemande rien.
+ */
+export function vueAssezChangee(avant: Bornes | null, apres: Bornes): boolean {
+  if (!avant) return true;
+  const largeur = Math.max(avant.est - avant.ouest, 1e-9);
+  const hauteur = Math.max(avant.nord - avant.sud, 1e-9);
+  const ecartX = Math.max(Math.abs(apres.est - avant.est), Math.abs(apres.ouest - avant.ouest)) / largeur;
+  const ecartY = Math.max(Math.abs(apres.nord - avant.nord), Math.abs(apres.sud - avant.sud)) / hauteur;
+  return Math.max(ecartX, ecartY) > SEUIL_CHANGEMENT;
+}
+
 /** Météo réelle de la zone visible, redemandée quand la vue change (si `actif`). */
 export function useMeteoVue(bornes: Bornes | null, actif: boolean): MeteoVue {
   const [meteo, setMeteo] = useState<MeteoVue>({ etat: "attente", grille: null });

@@ -1,7 +1,7 @@
 import { renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { pointMeteo } from "@/test/meteo-carte";
-import { requeteMeteo, useMeteoVue } from "./meteo-vue";
+import { requeteMeteo, useMeteoVue, vueAssezChangee } from "./meteo-vue";
 
 const vue = { nord: -24.7, sud: -24.72, est: 15.32, ouest: 15.3 };
 const grille = (enDirect = true) => ({ pas: 0.1, points: [pointMeteo(-24.75, 15.35)], manquants: 0, enDirect });
@@ -11,6 +11,21 @@ afterEach(() => vi.unstubAllGlobals());
 describe("requeteMeteo", () => {
   it("demande la vue au serveur de l'appli, en URL relative", () => {
     expect(requeteMeteo(vue)).toBe("/api/meteo/carte?nord=-24.7000&sud=-24.7200&est=15.3200&ouest=15.3000");
+  });
+});
+
+describe("vueAssezChangee", () => {
+  const large = { nord: 0, sud: -10, est: 20, ouest: 10 };
+
+  it("demande la première vue puis ignore les petits glissers", () => {
+    expect(vueAssezChangee(null, large)).toBe(true);
+    expect(vueAssezChangee(large, { ...large, est: 21, ouest: 11 })).toBe(false);
+    expect(vueAssezChangee(large, { ...large, nord: 1, sud: -9 })).toBe(false);
+  });
+
+  it("redemande après un vrai déplacement ou un zoom", () => {
+    expect(vueAssezChangee(large, { ...large, est: 23, ouest: 13 })).toBe(true);
+    expect(vueAssezChangee(large, { nord: -4, sud: -6, est: 16, ouest: 14 })).toBe(true);
   });
 });
 

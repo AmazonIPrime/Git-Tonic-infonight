@@ -3,37 +3,41 @@
 import { useState, type ReactNode } from "react";
 import { cx } from "@/components/ui/classes";
 import { Icone } from "@/components/ui/icones";
+import { grandEcran } from "./affichage";
+
+/** Hauteur de la feuille fermée (une ligne) : réserve par défaut du bas de la carte sur téléphone. */
+export const HAUTEUR_FEUILLE_FERMEE = "4.5rem";
 
 /**
- * Panneau d'infos posé sur la carte : feuille en bas de l'écran sur mobile, panneau latéral sur grand écran.
- * Repliable pour libérer la carte ; replié, il ne garde que son résumé.
+ * Panneau d'infos posé sur la carte : feuille en bas de l'écran sur téléphone, fermée en une ligne au départ
+ * pour laisser la carte au pouce ; panneau latéral ouvert sur grand écran.
  */
 export function Panneau({ titre, resume, children }: Readonly<{ titre: string; resume: ReactNode; children: ReactNode }>) {
-  const [ouvert, setOuvert] = useState(true);
-  const hauteur = ouvert ? "max-h-[48%] md:bottom-3" : "md:bottom-auto";
+  const [ouvert, setOuvert] = useState(grandEcran);
   return (
     <section
       aria-label={titre}
-      className={`absolute inset-x-2 bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-[1000] flex flex-col rounded-3xl border border-ligne bg-surface/96 text-encre shadow-xl backdrop-blur-xl md:inset-x-auto md:left-3 md:top-[var(--haut-panneau,0.75rem)] md:max-h-none md:w-96 md:rounded-2xl ${hauteur}`}
+      className={cx(
+        "absolute inset-x-2 bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-30 flex flex-col rounded-3xl border border-ligne bg-surface text-encre shadow-xl",
+        "md:inset-x-auto md:left-3 md:top-[var(--haut-panneau,0.75rem)] md:w-96 md:rounded-2xl",
+        ouvert ? "max-h-[min(65dvh,calc(100%-5rem))] md:bottom-3 md:max-h-none" : "md:bottom-auto",
+      )}
     >
-      {/* En-tête pleine largeur : la base des boutons (fond, rayon, survol) est neutralisée ; shrink-0, sinon min-h-14 le laisse écraser son résumé. */}
+      {/* En-tête d'une ligne, toute la largeur : la base des boutons (fond, rayon, survol) est neutralisée. */}
       <button
         type="button"
         aria-expanded={ouvert}
         onClick={() => setOuvert(!ouvert)}
-        className="flex min-h-14 w-full shrink-0 items-center gap-3 rounded-t-3xl rounded-b-none bg-transparent px-4 pb-3 pt-2 text-left font-normal hover:bg-transparent focus-visible:outline-offset-[-2px] md:rounded-t-2xl"
+        className="flex min-h-14 w-full shrink-0 items-center gap-3 rounded-t-3xl rounded-b-none bg-transparent px-4 py-2 text-left font-normal hover:bg-transparent focus-visible:outline-offset-[-2px] md:rounded-t-2xl"
       >
-        <span className="min-w-0 flex-1">
-          <span aria-hidden="true" className="mx-auto mb-2 block h-1 w-10 rounded-full bg-ligne-forte md:hidden" />
-          <span className="block text-base font-semibold tracking-[-0.01em]">{titre}</span>
-          <span className="block text-sm text-encre-3">{resume}</span>
+        <span className="flex min-w-0 flex-1 items-baseline gap-2">
+          <span className="shrink-0 text-base font-semibold tracking-[-0.01em]">{titre}</span>
+          <span className="truncate text-sm text-encre-3">{resume}</span>
         </span>
-        <span className="inline-flex h-9 shrink-0 items-center gap-1 rounded-full border border-ligne bg-surface px-3 text-sm font-semibold text-encre-2">
-          {ouvert ? "Réduire" : "Ouvrir"}
-          <Icone nom="chevron-bas" taille={16} className={cx("transition-transform duration-200", !ouvert && "rotate-180")} />
-        </span>
+        <span className="sr-only">{ouvert ? "Réduire" : "Ouvrir"}</span>
+        <Icone nom="chevron-bas" taille={20} className={cx("shrink-0 text-encre-2 transition-transform duration-200", !ouvert && "rotate-180")} />
       </button>
-      {ouvert && <div className="space-y-3 overflow-y-auto border-t border-ligne px-3 pb-3 pt-3">{children}</div>}
+      {ouvert && <div className="space-y-3 overflow-y-auto overscroll-contain border-t border-ligne px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">{children}</div>}
     </section>
   );
 }
