@@ -12,7 +12,7 @@ const ERREURS: Record<string, string> = {
   trajet: "Trajet non enregistré : il faut un nom et au moins deux points.",
   lieu: "Lieu non enregistré : nom, type et position sont obligatoires.",
 };
-const VIDE = "rounded-2xl border border-dashed border-ligne-forte p-6 text-center text-encre-2";
+const VIDE = "rounded-2xl border border-dashed border-ligne-forte bg-transparent p-6 text-center text-encre-2 shadow-none";
 
 export async function ContenuTrajet({ searchParams }: Readonly<{ searchParams: PageProps<"/trajet">["searchParams"] }>) {
   await connection();

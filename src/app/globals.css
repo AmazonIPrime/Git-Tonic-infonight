@@ -3,7 +3,7 @@
 /*
  * Thème « Avoine et matcha » (pôle UI).
  * - Clair par défaut. prefers-color-scheme n'est PAS écouté (fin de la page noire).
- * - Les teintes Tailwind red-600/700, orange-500, amber-500, green-600, neutral-400/500 et blue-700,
+ * - Les teintes Tailwind red-100/600/700/900, orange-500, amber-500, green-600/700, neutral-400/500 et blue-700,
  *   déjà employées par les pages des chantiers, sont REMAPPÉES : terracotta (danger), ambre (prudence),
  *   matcha (OK). Dans du code neuf, écrire danger, prudence, matcha-*, jamais red/amber/green.
  * - « rounded » (nu) lit --radius ; border-2/4/8 lisent --border-width-2/4/8 ; font-bold lit --font-weight-bold.
@@ -38,6 +38,9 @@
   --prudence-fond: #faebc8;
   --ok-fond: #e6eeda;
   --statut-ok: #38552a;
+  /* Signal « vas-y » (bg-green-600 du test de vigilance du QG) : plus clair et plus vif que le gris d'attente
+     (neutral-500), comme le vert Tailwind d'origine (écart 1,56:1 contre 1,47:1), texte blanc gras à 3,5:1. */
+  --signal-ok: #5c9932;
   --neutre-400: #a39d91;
   --neutre-500: #6f6a60;
   --hauteur-barre: 3.5rem;
@@ -48,6 +51,9 @@
     --hauteur-barre: 4rem;
   }
 }
+
+/* Écran bas (téléphone de 640 à 760 px de haut, paysage) : le menu rapide se resserre pour tenir sans défiler. */
+@custom-variant court (@media (max-height: 47.5rem));
 
 @theme inline {
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -82,11 +88,14 @@
   --color-foreground: var(--encre);
 
   /* Couleurs Tailwind déjà employées par les pages des chantiers, ramenées à la palette. */
+  --color-red-100: var(--danger-fond);
   --color-red-600: var(--danger);
   --color-red-700: var(--danger-fonce);
+  --color-red-900: var(--danger-fonce);
   --color-orange-500: var(--prudence);
   --color-amber-500: var(--prudence);
-  --color-green-600: var(--statut-ok);
+  --color-green-600: var(--signal-ok);
+  --color-green-700: var(--statut-ok);
   --color-neutral-400: var(--neutre-400);
   --color-neutral-500: var(--neutre-500);
   --color-blue-700: var(--matcha-700);
@@ -215,15 +224,15 @@
   a:hover {
     text-decoration-color: currentColor;
   }
-  /* Lien habillé en bouton par un chantier (ex. protocoles : <Link className={BOUTON}>). */
-  a:where([class~="rounded"]:is([class~="border"], [class~="border-2"])) {
+  /* Lien habillé en bouton ou en tuile par un chantier (protocoles : <Link className={BOUTON}>, 404 : « rounded-xl border-4 »). */
+  a:where(:is([class~="rounded"], [class~="rounded-sm"], [class~="rounded-md"], [class~="rounded-lg"], [class~="rounded-xl"], [class~="rounded-2xl"], [class~="rounded-3xl"]):is([class~="border"], [class~="border-2"], [class~="border-4"])) {
     color: var(--encre);
     text-decoration-line: none;
     background-color: var(--surface);
     border-color: var(--ligne-forte);
     min-block-size: 2.75rem;
   }
-  a:where([class~="rounded"]:is([class~="border"], [class~="border-2"])):hover {
+  a:where(:is([class~="rounded"], [class~="rounded-sm"], [class~="rounded-md"], [class~="rounded-lg"], [class~="rounded-xl"], [class~="rounded-2xl"], [class~="rounded-3xl"]):is([class~="border"], [class~="border-2"], [class~="border-4"])):hover {
     background-color: var(--creux);
   }
 
@@ -264,6 +273,12 @@
     inline-size: 1.25rem;
     block-size: 1.25rem;
   }
+  /* Case ou radio dans son libellé : toute la ligne devient une cible de 44 px (les utilitaires des chantiers priment). */
+  label:has(> input[type="checkbox"], > input[type="radio"]) {
+    min-block-size: 2.75rem;
+    align-items: center;
+    cursor: pointer;
+  }
   label:has(> input[type="radio"]:checked) {
     background-color: var(--matcha-50);
     border-color: var(--matcha-700);
@@ -294,27 +309,27 @@
     cursor: not-allowed;
     opacity: 0.45;
   }
-  /* Bouton destructif des chantiers (« Confirmer la suppression » : BOUTON + border-red-600). */
-  button[class~="border-red-600"] {
+  /* Bouton destructif des chantiers (« Confirmer la suppression » : BOUTON + border-red-600, « Problème trouvé » : border-red-700). */
+  button:is([class~="border-red-600"], [class~="border-red-700"]) {
     color: var(--danger);
   }
-  button[class~="border-red-600"]:hover:not(:disabled) {
+  button:is([class~="border-red-600"], [class~="border-red-700"]):hover:not(:disabled) {
     background-color: var(--danger-fond);
   }
 
-  /* Boîtes des chantiers (« rounded border p-3 », « rounded border-4 p-4 », « rounded border-8 p-4 … ») : papier sur avoine. Spécificité nulle. */
-  :where(:is(div, section, article, aside, li, p, form, fieldset, dl, ul, ol)[class~="rounded"]:is([class~="border"], [class~="border-2"], [class~="border-4"], [class~="border-8"])) {
+  /* Boîtes des chantiers (« rounded border p-3 », « rounded-xl border-4 p-4 », « rounded border-8 p-4 … ») : papier sur avoine. Spécificité nulle. */
+  :where(:is(div, section, article, aside, li, p, form, fieldset, dl, ul, ol, details):is([class~="rounded"], [class~="rounded-sm"], [class~="rounded-md"], [class~="rounded-lg"], [class~="rounded-xl"], [class~="rounded-2xl"], [class~="rounded-3xl"]):is([class~="border"], [class~="border-2"], [class~="border-4"], [class~="border-8"])) {
     background-color: var(--surface);
     box-shadow: var(--shadow-xs);
   }
   /* Teinte de niveau automatique : la couleur du trait ne suffit pas (danger et prudence à 2,09:1). */
-  :where(:is(div, section, article, aside, li, p)[class~="border-red-600"]) {
+  :where(:is(div, section, article, aside, li, p):is([class~="border-red-600"], [class~="border-red-700"])) {
     background-color: var(--danger-fond);
   }
   :where(:is(div, section, article, aside, li, p):is([class~="border-amber-500"], [class~="border-orange-500"])) {
     background-color: var(--prudence-fond);
   }
-  :where(:is(div, section, article, aside, li, p)[class~="border-green-600"]) {
+  :where(:is(div, section, article, aside, li, p):is([class~="border-green-600"], [class~="border-green-700"])) {
     background-color: var(--ok-fond);
   }
 
@@ -339,6 +354,13 @@
     background-color: var(--prudence-texte);
     mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z'/%3E%3Cpath d='M12 9v4M12 17h.01'/%3E%3C/svg%3E") center / contain no-repeat;
   }
+  /* summary nu des chantiers (« Saisir la position à la main ») : cible de 44 px, sans passer en flex (le marqueur reste). */
+  summary {
+    min-block-size: 2.75rem;
+    padding-block: 0.625rem;
+    cursor: pointer;
+  }
+
   :where([role="status"]:not([class])) {
     color: var(--encre-2);
   }
@@ -352,6 +374,11 @@
     transition-property: color, background-color, border-color, text-decoration-color, box-shadow, opacity, translate;
     transition-duration: 150ms;
     transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+  }
+  /* Bouton nu : fond et texte changent SANS fondu. Le test de vigilance du QG chronomètre le passage au vert
+     dès le rendu ; un fondu retarderait le signal. Les boutons du kit remettent transition-colors. */
+  button {
+    transition-property: border-color, box-shadow, opacity, translate;
   }
   button:active:not(:disabled) {
     translate: 0 0.5px;

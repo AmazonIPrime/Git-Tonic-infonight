@@ -7,7 +7,7 @@ export type TailleBouton = "md" | "lg" | "icone";
 export type OptionsBouton = { variante?: VarianteBouton; taille?: TailleBouton; pleineLargeur?: boolean };
 
 const SOCLE =
-  "inline-flex items-center justify-center gap-2 rounded-xl border font-medium no-underline select-none disabled:cursor-not-allowed disabled:opacity-45";
+  "inline-flex items-center justify-center gap-2 rounded-xl border font-medium no-underline transition-colors select-none disabled:cursor-not-allowed disabled:opacity-45";
 const TAILLES: Record<TailleBouton, string> = { md: "min-h-11 px-4 text-base", lg: "min-h-14 px-5 text-lg", icone: "size-11 px-0" };
 const VARIANTES: Record<VarianteBouton, string> = {
   primaire: "border-matcha-800 bg-matcha-800 text-sur-accent shadow-sm hover:border-matcha-900 hover:bg-matcha-900",
