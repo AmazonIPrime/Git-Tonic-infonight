@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { CHANTIERS } from "@/components/navigation";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -12,9 +13,13 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="fr" className="h-full antialiased">
       <body className="min-h-full flex flex-col">
         <header className="border-b px-6 py-3">
-          <nav aria-label="Navigation principale" className="flex gap-6">
+          <nav aria-label="Navigation principale" className="flex flex-wrap gap-x-6 gap-y-2">
             <Link href="/">Accueil</Link>
-            <Link href="/sortie">Préparer une sortie</Link>
+            {CHANTIERS.map((c) => (
+              <Link key={c.href} href={c.href}>
+                {c.titre}
+              </Link>
+            ))}
           </nav>
         </header>
         <main className="flex-1 px-6 py-6">{children}</main>
