@@ -1,11 +1,17 @@
 import { render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { listerConstantes, obtenirConditions, type ConditionsRecues } from "@/lib/data/sante";
+import { alertesRobotsActives, dernierEtatQrX16, historiqueRobots } from "@/lib/data/sante-robots";
 import { ContenuSante } from "./contenu";
 
 vi.mock("next/server", () => ({ connection: vi.fn() }));
 vi.mock("@/lib/data/sante", () => ({ listerConstantes: vi.fn(), obtenirConditions: vi.fn() }));
-vi.mock("./actions", () => ({ enregistrer: vi.fn() }));
+vi.mock("@/lib/data/sante-robots", () => ({
+  alertesRobotsActives: vi.fn(() => []),
+  dernierEtatQrX16: vi.fn(() => null),
+  historiqueRobots: vi.fn(() => []),
+}));
+vi.mock("./actions", () => ({ enregistrer: vi.fn(), signaler: vi.fn(), traiter: vi.fn() }));
 
 const jour = { temperatureMin: 18, temperatureMax: 43, humiditeMin: 10, humiditeMax: 40, ventMax: 30 };
 const meteo: ConditionsRecues = {
@@ -69,5 +75,17 @@ describe("contenu de la page santé", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("dernier relevé reçu le 2026-12-03 10:00 UTC");
     expect(screen.getByText("Météo d'un relevé antérieur (2026-12-03 10:00 UTC, position -24.7, 15.4).")).toBeInTheDocument();
     expect(screen.getByText(/1 L d'eau$/)).toBeInTheDocument();
+  });
+
+  it("affiche les alertes des robots à l'heure de la page et le refus d'un signalement", async () => {
+    const alerte = { id: 1, robot: "QrX16" as const, signale: "2026-12-03T11:30:00.000Z", titre: "QrX16 : panne", gravite: "haute" as const, rouge: true, ancienne: false };
+    vi.mocked(alertesRobotsActives).mockReturnValueOnce([alerte]);
+    await afficher({ erreur: "robot" });
+    expect(alertesRobotsActives).toHaveBeenCalledWith(new Date("2026-12-03T12:00:00Z"));
+    expect(dernierEtatQrX16).toHaveBeenCalled();
+    expect(historiqueRobots).toHaveBeenCalled();
+    expect(screen.getByText("DANGER : QrX16 : panne")).toBeInTheDocument();
+    expect(screen.getByText(/Signalement refusé/)).toBeInTheDocument();
+    expect(screen.queryByText(/Saisie invalide/)).not.toBeInTheDocument();
   });
 });

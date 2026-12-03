@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { connection } from "next/server";
 import { listerConstantes, obtenirConditions, type ConditionsRecues } from "@/lib/data/sante";
+import { alertesRobotsActives, dernierEtatQrX16, historiqueRobots } from "@/lib/data/sante-robots";
 import { lirePosition } from "@/lib/domain/cockpit";
 import {
   constantesValides,
@@ -12,6 +13,7 @@ import {
   type Risque,
 } from "@/lib/domain/sante";
 import { FormulaireConstantes, HistoriqueConstantes } from "./constantes";
+import { BlocRobots } from "./robots";
 
 function BlocRisque({ risque }: Readonly<{ risque: Risque }>) {
   return (
@@ -87,6 +89,13 @@ export async function ContenuSante({ searchParams }: Readonly<{ searchParams: Pa
   return (
     <div className="mt-4 flex max-w-md flex-col gap-8">
       <BlocRisque risque={risque} />
+      <BlocRobots
+        alertes={alertesRobotsActives(maintenant)}
+        etatQrX16={dernierEtatQrX16()}
+        historique={historiqueRobots()}
+        erreur={erreur === "robot"}
+        position={position}
+      />
       {meteo ? <BlocConditions meteo={meteo} aujourdhui={aujourdhui} /> : <SansConditions position={position !== null} />}
       <FormulaireConstantes erreur={erreur === "saisie"} position={position} />
       <HistoriqueConstantes historique={historique} />
