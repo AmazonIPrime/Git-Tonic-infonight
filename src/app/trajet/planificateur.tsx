@@ -10,6 +10,8 @@ import { formaterDistance, formaterDuree } from "./format";
 
 const CHAMP = "block w-full rounded border p-3 bg-background";
 const BOUTON = "rounded border-2 px-4 py-3 font-bold";
+/** Carte bord à bord sur mobile (le layout ajoute px-6), encadrée sur grand écran. */
+const CONTENEUR_CARTE = "relative -mx-6 h-[calc(100dvh-7rem)] min-h-[28rem] overflow-hidden md:mx-0 md:h-[78vh] md:rounded-xl md:border";
 
 type Mode = "trajet" | "lieu";
 
@@ -23,12 +25,10 @@ export function Planificateur({ lieux, traces }: Readonly<{ lieux: readonly Lieu
   // Estimation sur le plat pendant le tracé ; les altitudes réelles sont ajoutées à l'enregistrement.
   const apercu = resumerTrajet(points.map((p) => ({ ...p, altitude: null })), new Date());
 
-  return (
-    <div className="mt-4 space-y-4">
+  const outils = (
+    <section aria-label="Planifier" className="space-y-4">
+      <h2 className="text-lg font-bold">Planifier</h2>
       <div className="flex flex-wrap gap-2">
-        <button type="button" className={BOUTON} onClick={gps.localiser} disabled={gps.enCours}>
-          {gps.enCours ? "Localisation…" : "Me localiser"}
-        </button>
         {gps.position && (
           <button type="button" className={BOUTON} onClick={() => setPoints((l) => [...l, gps.position as PointGps])}>
             Partir de ma position
@@ -49,8 +49,6 @@ export function Planificateur({ lieux, traces }: Readonly<{ lieux: readonly Lieu
         </p>
       )}
       <p>{mode === "trajet" ? "Touche la carte pour ajouter un point de passage." : "Touche la carte à l'endroit du lieu."}</p>
-
-      <Carte position={gps.position} points={points} lieux={lieux} traces={traces} surClic={surClic} centrerSur={gps.position} />
 
       {mode === "lieu" && lieuEnAttente && (
         <form action={ajouterUnLieu} onSubmit={() => setLieuEnAttente(null)} className="space-y-2 rounded border p-4">
@@ -99,6 +97,25 @@ export function Planificateur({ lieux, traces }: Readonly<{ lieux: readonly Lieu
           )}
         </section>
       )}
+    </section>
+  );
+
+  return (
+    <div className="mt-4">
+      <Carte
+        meteo
+        position={gps.position}
+        points={points}
+        lieux={lieux}
+        traces={traces}
+        surClic={surClic}
+        centrerSur={gps.position}
+        surLocaliser={gps.localiser}
+        localisationEnCours={gps.enCours}
+        classeConteneur={CONTENEUR_CARTE}
+        titrePanneau="Trajet et météo"
+        panneau={outils}
+      />
     </div>
   );
 }
