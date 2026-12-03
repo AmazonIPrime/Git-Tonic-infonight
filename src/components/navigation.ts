@@ -14,7 +14,12 @@ export const CHANTIERS = [
   { href: "/qg", titre: "Télé-assistance et QG", chantier: "C5", resume: "Vigilance suivie par le QG", icone: "signal" },
 ] as const satisfies readonly (EntreeNavigation & { readonly chantier: string })[];
 
+/** Chantier de la page courante (la route ou une sous-route), undefined ailleurs (accueil, page inconnue). */
+export function chantierCourant(chemin: string): EntreeNavigation | undefined {
+  return CHANTIERS.find((c) => chemin === c.href || chemin.startsWith(`${c.href}/`));
+}
+
 /** Entrée de la page courante (la route ou une sous-route), l'accueil sinon. */
 export function entreeCourante(chemin: string): EntreeNavigation {
-  return CHANTIERS.find((c) => chemin === c.href || chemin.startsWith(`${c.href}/`)) ?? ACCUEIL;
+  return chantierCourant(chemin) ?? ACCUEIL;
 }

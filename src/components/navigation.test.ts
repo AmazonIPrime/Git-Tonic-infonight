@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ACCUEIL, CHANTIERS, entreeCourante } from "./navigation";
+import { ACCUEIL, CHANTIERS, chantierCourant, entreeCourante } from "./navigation";
 
 describe("entreeCourante", () => {
   it("reconnaît l'accueil, une route et une sous-route", () => {
@@ -10,6 +10,12 @@ describe("entreeCourante", () => {
 
   it("ne confond pas une route avec un préfixe", () => {
     expect(entreeCourante("/trajets")).toBe(ACCUEIL);
+  });
+
+  it("ne trouve aucun chantier à l'accueil ni sur une page inconnue", () => {
+    expect(chantierCourant("/")).toBeUndefined();
+    expect(chantierCourant("/nimporte-quoi")).toBeUndefined();
+    expect(chantierCourant("/qg")?.href).toBe("/qg");
   });
 });
 

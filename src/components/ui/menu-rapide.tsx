@@ -2,7 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { ACCUEIL, CHANTIERS, entreeCourante } from "@/components/navigation";
+import { ACCUEIL, CHANTIERS, chantierCourant } from "@/components/navigation";
 import { Bouton } from "./bouton";
 import { Icone } from "./icones";
 import { TuileLien } from "./tuile-lien";
@@ -23,7 +23,8 @@ export function MenuRapide() {
   const ref = useRef<HTMLDialogElement>(null);
   const [ouvert, setOuvert] = useState(false);
   const chemin = usePathname();
-  const courante = entreeCourante(chemin).href;
+  /** Page courante : une route de chantier (ou sous-route), l'accueil à la racine seulement ; aucune sur une page inconnue (404). */
+  const courante = chemin === "/" ? "/" : chantierCourant(chemin)?.href;
 
   // Une navigation ferme le menu : opération DOM, l'état suit via onClose.
   useEffect(() => {
@@ -40,8 +41,9 @@ export function MenuRapide() {
     if (!d) return;
     d.showModal();
     setOuvert(true);
-    // autoFocus de React ne joue qu'au montage : le dialog est monté fermé, on place le focus à la main.
-    d.querySelector<HTMLElement>('[aria-current="page"]')?.focus();
+    // autoFocus de React ne joue qu'au montage : le dialog est monté fermé, on place le focus à la main
+    // sur la page courante, sinon (page inconnue) sur la première tuile.
+    (d.querySelector<HTMLElement>('nav [aria-current="page"]') ?? d.querySelector<HTMLElement>("nav a"))?.focus();
   }
 
   return (
@@ -52,7 +54,7 @@ export function MenuRapide() {
         aria-expanded={ouvert}
         aria-controls="menu-rapide"
         onClick={ouvrir}
-        className="inline-flex h-11 items-center gap-2 rounded-xl border border-encre bg-encre px-4 text-base font-medium text-surface shadow-sm hover:border-encre-2 hover:bg-encre-2"
+        className="inline-flex h-11 items-center gap-2 rounded-xl border border-encre bg-encre px-4 text-base font-medium text-surface shadow-sm transition-colors hover:border-encre-2 hover:bg-encre-2"
       >
         <Icone nom="menu" />
         Menu
@@ -68,8 +70,8 @@ export function MenuRapide() {
         className={FEUILLE}
       >
         <div className="p-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:p-5">
-          <span aria-hidden="true" className="mx-auto mb-3 block h-1 w-10 rounded-full bg-ligne-forte md:hidden" />
-          <div className="mb-4 flex items-center justify-between gap-3">
+          <span aria-hidden="true" className="mx-auto mb-3 block h-1 w-10 rounded-full bg-ligne-forte court:mb-2 md:hidden" />
+          <div className="mb-4 flex items-center justify-between gap-3 court:mb-3">
             <h2 id="menu-rapide-titre" className="font-titre text-2xl font-medium">
               Aller à
             </h2>

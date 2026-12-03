@@ -54,18 +54,11 @@ describe("MenuRapide", () => {
     expect(boutonMenu()).toHaveAttribute("aria-expanded", "false");
   });
 
-  it("se ferme par son bouton, par Échap et après le choix d'une tuile", () => {
+  it("se ferme par son bouton et après le choix d'une tuile", () => {
     render(<MenuRapide />);
     ouvrir();
     fireEvent.click(screen.getByRole("button", { name: "Fermer le menu" }));
     expect(dialogue().open).toBe(false);
-
-    ouvrir();
-    // Échap : le navigateur ferme lui-même le dialog modal (cancel puis close), ce que jsdom ne fait pas.
-    fireEvent.keyDown(dialogue(), { key: "Escape" });
-    act(() => dialogue().close());
-    expect(dialogue().open).toBe(false);
-    expect(boutonMenu()).toHaveAttribute("aria-expanded", "false");
 
     ouvrir();
     const qg = screen.getByRole("link", { name: /Télé-assistance et QG/ });
@@ -83,6 +76,28 @@ describe("MenuRapide", () => {
     rerender(<MenuRapide />);
     expect(dialogue().open).toBe(false);
     expect(boutonMenu()).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("suit une fermeture native du dialog (Échap : cancel puis close, simulés car jsdom ne gère pas la touche)", () => {
+    render(<MenuRapide />);
+    ouvrir();
+    act(() => {
+      dialogue().dispatchEvent(new Event("cancel", { cancelable: true }));
+      dialogue().close();
+    });
+    expect(dialogue().open).toBe(false);
+    expect(boutonMenu()).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("sur une page inconnue (404), ne marque aucune page courante et place le focus sur la première tuile", () => {
+    chemin = "/nimporte-quoi";
+    render(<MenuRapide />);
+    ouvrir();
+    const liens = screen.getAllByRole("link");
+    expect(liens.filter((l) => l.hasAttribute("aria-current"))).toHaveLength(0);
+    expect(screen.queryByText("Tu es ici")).not.toBeInTheDocument();
+    expect(liens[0]).toHaveAttribute("href", "/");
+    expect(liens[0]).toHaveFocus();
   });
 
   it("ne fait rien si on le ferme déjà fermé", () => {
