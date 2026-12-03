@@ -23,7 +23,7 @@ function icone(p: PointMeteo, couche: Couche) {
   const style = `position:absolute;transform:translate(-50%,-50%);background:${e.fond};color:${couleurTexte}`;
   return divIcon({
     className: "",
-    html: `<span class="etiquette-meteo inline-block whitespace-nowrap rounded-md px-1.5 py-0.5 text-[13px] font-semibold tabular-nums shadow-sm ring-1 ring-black/15" style="${style}">${fleche}${e.texte}</span>`,
+    html: `<span class="etiquette-meteo inline-block whitespace-nowrap rounded-md px-1.5 py-0.5 text-sm font-semibold tabular-nums shadow-sm ring-1 ring-black/15" style="${style}">${fleche}${e.texte}</span>`,
     iconSize: [0, 0],
   });
 }

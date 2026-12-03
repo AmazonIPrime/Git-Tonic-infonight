@@ -1,9 +1,10 @@
 "use client";
 
 import "leaflet/dist/leaflet.css";
-import type { Map as CarteL } from "leaflet";
+import { divIcon, type Map as CarteL } from "leaflet";
 import { useCallback, useEffect, useState } from "react";
-import { CircleMarker, MapContainer, Polyline, TileLayer, Tooltip, useMap, useMapEvents } from "react-leaflet";
+import { CircleMarker, MapContainer, Marker, Polyline, TileLayer, Tooltip, useMap, useMapEvents } from "react-leaflet";
+import type { Lieu } from "@/lib/data/trajet";
 import type { Bornes, PointMeteo } from "@/lib/domain/meteo-carte";
 import type { PointGps } from "@/lib/domain/trajet";
 import { ControlesCarte } from "./controles";
@@ -21,7 +22,34 @@ const CONTENEUR_PAR_DEFAUT = "relative h-[60vh] w-full overflow-hidden rounded-2
 const MENTIONS_EN_HAUT =
   "max-md:[&_.leaflet-bottom.leaflet-right]:top-0 max-md:[&_.leaflet-bottom.leaflet-right]:bottom-auto max-md:[&_.leaflet-bottom.leaflet-right]:right-auto max-md:[&_.leaflet-bottom.leaflet-right]:left-0";
 
-const COULEUR_LIEU = { camp: "#2E4A20", helisurface: "#16150F", repere: "#625D53" } as const;
+/** Anneau clair et ombre : le marqueur se détache du plan comme du satellite. */
+const SOCLE_LIEU = "grid size-[26px] place-items-center border-2 border-[#FFFDF8] text-white shadow-[0_1px_4px_rgb(22_21_15/0.45)]";
+const TENTE =
+  '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20 12 4l9 16ZM12 20v-6"/></svg>';
+
+/**
+ * Un type de lieu se reconnaît à sa FORME et à son nom dans l'étiquette, la teinte n'est qu'un appoint :
+ * camp rond matcha marqué d'une tente, hélisurface carrée à l'encre marquée H, repère en losange terre.
+ */
+const LIEUX: Record<Lieu["type"], { nom: string; html: string }> = {
+  camp: { nom: "Camp", html: `<span class="${SOCLE_LIEU} rounded-full bg-[#38552A]">${TENTE}</span>` },
+  helisurface: { nom: "Hélisurface", html: `<span class="${SOCLE_LIEU} rounded-md bg-[#16150F] text-[15px] leading-none font-bold">H</span>` },
+  repere: {
+    nom: "Repère",
+    html: `<span class="${SOCLE_LIEU} size-[22px] rotate-45 rounded-[4px] bg-[#7B5B3A]"><span class="size-1.5 rounded-full bg-white"></span></span>`,
+  },
+};
+/** Icônes créées à la demande (Leaflet absent côté serveur), une par type. */
+const icones = new Map<Lieu["type"], ReturnType<typeof divIcon>>();
+function iconeLieu(type: Lieu["type"]) {
+  let icone = icones.get(type);
+  if (!icone) {
+    icone = divIcon({ className: "", html: LIEUX[type].html, iconSize: [26, 26], iconAnchor: [13, 13], tooltipAnchor: [13, 0] });
+    icones.set(type, icone);
+  }
+  return icone;
+}
+
 /** Hex et non var() : les attributs SVG de Leaflet ne lisent pas les variables CSS de façon fiable. */
 const ANNEAU = "#FFFDF8";
 const ENCRE = "#16150F";
@@ -114,15 +142,20 @@ export default function CarteLeaflet({
             <Polyline positions={trace} pathOptions={{ color: ENCRE, weight: 3.5, lineCap: "round", lineJoin: "round" }} />
           </>
         )}
+        {/* Étapes du trajet : anneaux d'encre évidés, distincts des lieux pleins. */}
         {points.map((p, i) => (
-          <CircleMarker key={`${i}-${p.lat}-${p.lon}`} center={[p.lat, p.lon]} radius={6} pathOptions={{ color: ANNEAU, weight: 2, fillColor: ENCRE, fillOpacity: 1 }}>
+          <CircleMarker key={`${i}-${p.lat}-${p.lon}`} center={[p.lat, p.lon]} radius={6} pathOptions={{ color: ENCRE, weight: 3, fillColor: ANNEAU, fillOpacity: 1 }}>
             <Tooltip>Point {i + 1}</Tooltip>
           </CircleMarker>
         ))}
+        {/* keyboard={false} : comme les anciens cercles, les lieux ne sont pas des arrêts de tabulation sans nom. */}
         {lieux.map((l) => (
-          <CircleMarker key={l.id} center={[l.lat, l.lon]} radius={8} pathOptions={{ color: ANNEAU, weight: 2, fillColor: COULEUR_LIEU[l.type], fillOpacity: 1 }}>
-            <Tooltip permanent>{l.nom}</Tooltip>
-          </CircleMarker>
+          <Marker key={l.id} position={[l.lat, l.lon]} icon={iconeLieu(l.type)} keyboard={false}>
+            <Tooltip permanent>
+              <span className="text-encre-2">{LIEUX[l.type].nom} · </span>
+              <span className="font-semibold">{l.nom}</span>
+            </Tooltip>
+          </Marker>
         ))}
         {/* Position fixe, sans pulsation : halo non interactif et point bleu cerclé de blanc. */}
         {position && (
