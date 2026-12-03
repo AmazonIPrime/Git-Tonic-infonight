@@ -60,7 +60,10 @@ export function PanneauMeteo({ meteo, choisi }: Readonly<{ meteo: MeteoVue; choi
           ) : (
             <p>Aucune zone en danger de chaleur dans la vue.</p>
           )}
-          <p>{resumeMeteo(meteo)} · UV max {Math.round(r.uvMax)}</p>
+          <p>
+            Maxima : {Math.round(r.temperatureMax)} °C, vent {Math.round(r.ventMax)} km/h, rafales {Math.round(r.rafalesMax)} km/h, UV{" "}
+            {Math.round(r.uvMax)}, pluie {r.precipitationMax.toLocaleString("fr-FR")} mm.
+          </p>
           {recu && (
             <p className="text-sm">
               Open-Meteo, reçu à {formaterHeure(recu)}

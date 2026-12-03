@@ -16,7 +16,7 @@ describe("PanneauMeteo", () => {
   it("garde les dernières valeurs réelles hors ligne", () => {
     render(<PanneauMeteo meteo={{ etat: "hors-ligne", grille: grille() }} choisi={null} />);
     expect(screen.getByRole("status")).toHaveTextContent("Hors ligne : dernières valeurs réelles reçues");
-    expect(screen.getByText(/Jusqu'à 31 °C/)).toBeInTheDocument();
+    expect(screen.getByText(/Maxima : 31 °C/)).toBeInTheDocument();
   });
 
   it.each([
