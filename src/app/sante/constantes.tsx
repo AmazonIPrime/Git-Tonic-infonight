@@ -2,20 +2,14 @@ import type { Position } from "@/lib/domain/cockpit";
 import { BORNES, dateLisible, LIBELLES_SYMPTOMES, SYMPTOMES, type ConstantesDatees } from "@/lib/domain/sante";
 import { enregistrer } from "./actions";
 import { BoutonEnvoi } from "./bouton-envoi";
-
-const CHAMP = "block w-full rounded border p-3 bg-background";
+import { CHAMP, ChampsPosition } from "./champs";
 
 export function FormulaireConstantes({ erreur, position }: Readonly<{ erreur: boolean; position: Position | null }>) {
   const { frequenceCardiaque: fc, eauLitres: eau } = BORNES;
   return (
     <form action={enregistrer} className="flex flex-col gap-3">
       <h2 className="text-xl font-bold">Saisir mes constantes</h2>
-      {position && (
-        <>
-          <input type="hidden" name="lat" value={position.lat} />
-          <input type="hidden" name="lon" value={position.lon} />
-        </>
-      )}
+      <ChampsPosition position={position} />
       {erreur && (
         <p role="alert">
           Saisie invalide : fréquence cardiaque entière de {fc.min} à {fc.max} bpm, eau de {eau.min} à {eau.max} L.

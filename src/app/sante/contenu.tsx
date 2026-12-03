@@ -85,7 +85,7 @@ export async function ContenuSante({ searchParams }: Readonly<{ searchParams: Pa
   const remarques = meteo ? remarquesReleve(meteo, maintenant) : [];
   const risque = evaluerRisque(aujourdhui, constantesValides(historique[0], maintenant), remarques);
   return (
-    <div className="mt-4 flex max-w-md flex-col gap-8">
+    <div className="flex flex-col gap-8">
       <BlocRisque risque={risque} />
       {meteo ? <BlocConditions meteo={meteo} aujourdhui={aujourdhui} /> : <SansConditions position={position !== null} />}
       <FormulaireConstantes erreur={erreur === "saisie"} position={position} />

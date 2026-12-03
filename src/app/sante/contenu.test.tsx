@@ -39,6 +39,7 @@ describe("contenu de la page santé", () => {
     expect(screen.getByText(/Météo du jour/)).toBeInTheDocument();
     expect(screen.getByText("Aucune constante saisie.")).toBeInTheDocument();
     expect(document.querySelector('input[name="lat"]')).toBeNull();
+    expect(screen.queryByText(/Robots|Signalement refusé/)).not.toBeInTheDocument();
   });
 
   it("signale une météo injoignable et une saisie refusée", async () => {
