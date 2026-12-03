@@ -4,12 +4,19 @@ import type { ProprietesCarte } from "@/components/carte/types";
 import { Planificateur } from "./planificateur";
 
 vi.mock("./actions", () => ({ enregistrer: vi.fn(), ajouterUnLieu: vi.fn() }));
-// La vraie carte est testée à part : ici un double qui expose le clic.
+// La vraie carte est testée à part : ici un double qui expose le clic, le bouton de position et le panneau.
 let clic: ProprietesCarte["surClic"];
 vi.mock("@/components/carte/carte", () => ({
   Carte: (p: ProprietesCarte) => {
     clic = p.surClic;
-    return <div data-testid="carte" />;
+    return (
+      <div data-testid="carte" data-meteo={String(p.meteo)}>
+        <button type="button" onClick={p.surLocaliser}>
+          Me localiser
+        </button>
+        {p.panneau}
+      </div>
+    );
   },
 }));
 
@@ -25,6 +32,7 @@ describe("Planificateur", () => {
 
   it("localise l'explorateur et part de sa position réelle", () => {
     render(<Planificateur lieux={[]} traces={[]} />);
+    expect(screen.getByTestId("carte")).toHaveAttribute("data-meteo", "true");
     expect(screen.queryByRole("button", { name: "Enregistrer le trajet" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Me localiser" }));
     expect(screen.getByText(/précision 9 m/)).toBeInTheDocument();
