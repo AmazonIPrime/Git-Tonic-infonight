@@ -19,7 +19,8 @@ vérifier **un** point avec ses mains, et appuyer sur l'un de deux gros boutons.
 | Jackpot | Tout le paquet est vérifié |
 
 Les cartes signalées par le calcul de la sortie (`evaluerPaquetage` de `src/lib/domain/sortie`, appelé
-sans recopier ses règles) passent avant les autres : un manque déjà connu ne se joue pas aux dés.
+sans recopier ses règles) passent avant les autres : un manque déjà connu ne se joue pas aux dés. Un
+problème de batterie met en tête les cartes batterie et câble ; une panne, la carte d'essai.
 
 ## L'IA : un bandit qui apprend en ligne
 

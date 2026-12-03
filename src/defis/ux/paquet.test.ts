@@ -39,7 +39,21 @@ describe("paquet de cartes", () => {
     expect(paquet.find((c) => c.cle === "batterie:radio")?.signalements[0]).toContain("Radio : batterie");
   });
 
-  it("ne double pas les cartes de deux lignes du même nom", () => {
-    expect(construirePaquet([eau, { ...eau, nom: "GOURDE" }], null)).toHaveLength(2);
+  it("ne rend prioritaires que les cartes qui permettent de constater le problème", () => {
+    const enPanne = { ...radio, operationnel: false };
+    const signalees = construirePaquet([enPanne], { heures: 10, difficulte: "facile" })
+      .filter((c) => c.genre !== "alerte" && c.signalements.length > 0)
+      .map((c) => [c.cle, c.signalements.length]);
+    expect(signalees).toEqual([
+      ["fonctionnement:radio", 1],
+      ["batterie:radio", 1],
+      ["connectique:radio", 1],
+    ]);
+  });
+
+  it("ne double pas les cartes de deux lignes du même nom et garde leurs signalements", () => {
+    const paquet = construirePaquet([eau, { ...eau, operationnel: false }], { heures: 1, difficulte: "facile" });
+    expect(paquet.filter((c) => c.genre !== "alerte")).toHaveLength(2);
+    expect(paquet.find((c) => c.cle === "conservation:gourde")?.signalements).toEqual(["Gourde : non opérationnel."]);
   });
 });
