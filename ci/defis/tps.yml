@@ -1,14 +1,33 @@
 # Jobs CI du défi « tps » (propriétaire : responsable du défi).
 # Règles : jobs préfixés « tps: », lancés seulement si le périmètre du défi change,
 # allow_failure tant qu'ils sont expérimentaux, moins de 10 min, rien de lourd.
-# Exemple à activer (retirer le point devant le nom) :
-.tps:exemple:
+
+# Contraintes de l'usine Toyota (REGLES.md §7) qu'aucun autre job ne vérifie : elle parcourt tout
+# le dépôt, un fichier mal nommé suffit à rendre sa run rouge ou à sortir du code de son analyse.
+tps:contraintes-usine:
   stage: verifier
+  image: alpine:3
+  needs: []
   rules:
-    - changes: [".github/**/*", "vitest.config.mts", "eslint.config.mjs", "ci/defis/tps.yml"]
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" || $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      changes: ["**/*.py", "**/package.json", "**/dto/**/*", "**/entity/**/*", "**/model/**/*", "ci/defis/tps.yml"]
   allow_failure: true
+  timeout: 5m
   script:
-    - echo "job du défi tps"
+    - |
+      chercher() { find . \( -name node_modules -o -name .git -o -name .next -o -name .npm \) -prune -o \( "$@" \) -print; }
+      ko=0
+      refuser() {
+        if [ -n "$2" ]; then
+          printf '%s :\n%s\n' "$1" "$2"
+          ko=1
+        fi
+      }
+      refuser "Fichiers que l'usine Toyota lancerait avec pytest" "$(chercher -type f \( -name 'test_*.py' -o -name '*_test.py' \))"
+      refuser "package.json en trop (un seul, à la racine)" "$(chercher -type f -name package.json ! -path ./package.json)"
+      refuser "Dossiers dto/, entity/ ou model/, ignorés par l'analyse Toyota" "$(chercher -type d \( -name dto -o -name entity -o -name model \))"
+      [ "$ko" -eq 0 ] && echo "Contraintes de l'usine respectées."
+      exit "$ko"
 
 # Jidoka : après chaque synchro GitHub, attend l'analyse SonarCloud du commit et affiche le Quality Gate.
 # S'active quand la variable CI SONAR_PROJECT_KEY est définie (clé du projet SonarCloud, ex. AmazonIPrime_Git-Tonic-infonight).
