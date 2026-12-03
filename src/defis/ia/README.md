@@ -11,6 +11,7 @@ Point d'entrée : `POST <URL_DU_SITE>/api/mcp` (transport « Streamable HTTP » 
 | `evaluer_paquetage` | Verdict prêt / pas prêt, problèmes et besoins | `heures` (plus de 0, au plus 72), `difficulte` (`facile`, `moderee`, `difficile`) |
 | `consulter_meteo` | Météo réelle et alertes ; à défaut, dernier relevé reçu (`enDirect: false`) | `lat`, `lon` |
 | `ajouter_equipement` (**agit**) | Ajoute un équipement au paquetage, en deux temps | `nom`, `categorie`, `quantite`, `operationnel`, `batterie` et `autonomie` (optionnels, ensemble), `confirmer`, `codeConfirmation` |
+| `lister_protocoles` | Protocoles de la page Protocoles, triés par échéance (en retard et à refaire d'abord) | `urgentsSeulement` (optionnel) |
 
 `consulter_meteo` passe par la même fonction que le cockpit : un relevé reçu en direct devient son dernier relevé connu.
 
