@@ -37,9 +37,11 @@ export function calculerBesoins(heures: number, difficulte: Difficulte) {
 }
 
 function total(equipements: readonly Equipement[], categorie: Categorie): number {
-  return equipements
+  const somme = equipements
     .filter((e) => e.categorie === categorie && e.operationnel)
-    .reduce((somme, e) => somme + e.quantite, 0);
+    .reduce((cumul, e) => cumul + e.quantite, 0);
+  // Sans cet arrondi, 0,1 + 0,7 donne 0,7999999999999999.
+  return Math.round(somme * 1000) / 1000;
 }
 
 export function autonomieRestante(e: Equipement): number | null {

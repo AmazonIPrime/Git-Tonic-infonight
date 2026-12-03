@@ -29,6 +29,13 @@ describe("sortie", () => {
     expect(verdict.problemes).toContain("Radio : batterie pour 1.0 h, il en faut 5 h.");
   });
 
+  it("additionne les quantités sans erreur d'arrondi", () => {
+    const eau = (quantite: number): Equipement => ({ ...base, categorie: "eau", quantite });
+    expect(evaluerPaquetage([eau(1.1), eau(2.2)], 8, "facile").problemes).toContain(
+      "Eau insuffisante : 3.3 L pour 5 L nécessaires.",
+    );
+  });
+
   it("ignore l'autonomie d'un équipement sans batterie", () => {
     expect(autonomieRestante(base)).toBeNull();
   });
