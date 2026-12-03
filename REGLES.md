@@ -145,7 +145,8 @@ Si tu es un agent IA qui travaille dans ce dépôt :
 3. Jamais : push ou force-push sur `main`, force-push sur une branche d'autrui, merge forcé ou pipeline sautée, `git add .`, `git reset --hard` ou `git clean` sur du travail non poussé, suppression de la branche d'un autre, modification de `.github/workflows/`, intervention sur le serveur en SSH, secret en clair dans un fichier versionné, désactivation d'une règle de lint ou d'un test pour faire passer la pipeline.
 4. Avant de proposer un merge, vérifie : pipeline verte, tests ajoutés, pas de fichier hors périmètre (`git diff --stat origin/main...HEAD`), historique propre (`git log --oneline origin/main..HEAD`).
 5. Règle pas claire ou tâche qui oblige à sortir du périmètre : **arrête-toi et demande** à l'humain.
-6. Si tu changes une façon de travailler (nouveau job, nouveau dossier, nouveau point d'accroche), mets ce fichier à jour **dans la même MR**.
+6. **Jamais de données simulées, fictives ou « de démo »** (pas de mock dans le code de l'appli, pas de valeurs inventées, pas de faux capteurs) : on n'a qu'une nuit, on ne les remplacerait jamais. Sources réelles uniquement : API publiques, capteurs du téléphone, saisie de l'utilisateur enregistrée en base. Les données factices sont autorisées **dans les tests seulement**. Le projet, ses chantiers et les défis sont décrits dans `docs/SUJET.md`.
+7. Si tu changes une façon de travailler (nouveau job, nouveau dossier, nouveau point d'accroche), mets ce fichier à jour **dans la même MR**.
 
 ## 10. Journal des changements de règles
 
@@ -153,3 +154,4 @@ Si tu es un agent IA qui travaille dans ce dépôt :
 |---|---|---|
 | 2026-12-03 | Julien | Création : branches, MR sans squash, CI, contraintes TPS, déploiement par pipeline |
 | 2026-12-03 | Julien | Compte GitLab root partagé (approbation par commentaire `OK <prénom>`), synchro GitHub par le job `miroir-github` |
+| 2026-12-03 | Julien | Projet décrit dans `docs/SUJET.md` ; jamais de données simulées ; basique d'abord puis itérations |
