@@ -154,8 +154,10 @@ function etapesExistantes(db: DatabaseSync, protocoleId: number): EtapeExistante
 }
 
 function appliquerPlan(db: DatabaseSync, protocoleId: number, plan: PlanEtapes): void {
-  const premierRang = db.prepare("SELECT MAX(rang) + 1 AS rang FROM protocole_etapes WHERE protocole_id = ?").get(protocoleId);
-  const depart = Number(premierRang?.rang ?? 0);
+  /** Un agrégat renvoie toujours une ligne. */
+  const { depart } = db
+    .prepare("SELECT COALESCE(MAX(rang) + 1, 0) AS depart FROM protocole_etapes WHERE protocole_id = ?")
+    .get(protocoleId) as { depart: number };
   const ranger = db.prepare("UPDATE protocole_etapes SET rang = ? WHERE id = ?");
   const creer = db.prepare("INSERT INTO protocole_etapes (protocole_id, rang, libelle, critere) VALUES (?, ?, ?, ?)");
   for (const [i, e] of plan.etapes.entries()) {
