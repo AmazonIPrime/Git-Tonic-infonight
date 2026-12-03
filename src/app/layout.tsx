@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CHANTIERS } from "@/components/navigation";
+import { fraunces, geist } from "@/components/ui/polices";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -10,7 +11,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="fr" className="h-full antialiased">
+    <html lang="fr" className={`${geist.variable} ${fraunces.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col">
         <header className="border-b px-6 py-3">
           <nav aria-label="Navigation principale" className="flex flex-wrap gap-x-6 gap-y-2">
