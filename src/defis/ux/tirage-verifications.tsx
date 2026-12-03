@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 import { lireSortie } from "@/lib/domain/sortie";
-import { tirer } from "./actions";
+import { reposer, tirer } from "./actions";
 import { DerniereReponse, TableauDesCotes } from "./bilan";
 import { CarteTiree } from "./carte-tiree";
 import { coter, DEFAUSSE_MINUTES } from "./cotes";
@@ -11,7 +11,15 @@ import { lireTable } from "./table";
 type Parametres = Promise<Record<string, string | string[] | undefined>>;
 
 function Jeu({ table, sortie }: Readonly<{ table: ReturnType<typeof lireTable>; sortie: Sortie | null }>) {
-  const { paquet, pioche, enMain, historique } = table;
+  const { paquet, pioche, enMain, enAttente, historique } = table;
+  if (enAttente) {
+    return (
+      <form action={reposer} className="flex flex-col gap-2 rounded-2xl border-4 p-4">
+        <p className="text-lg font-bold">Une carte d&apos;alerte est en main : indique durée et difficulté pour la reprendre.</p>
+        <button className="py-2 underline">Reposer la carte sans répondre</button>
+      </form>
+    );
+  }
   if (paquet.length === 0) return <p>Aucune carte : saisis ton équipement, le paquet est construit à partir de lui.</p>;
   if (enMain) return <CarteTiree {...enMain} cote={coter(enMain.carte, historique)} sortie={sortie} />;
   if (pioche.length === 0) {

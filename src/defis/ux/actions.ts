@@ -17,8 +17,8 @@ function table(formData: FormData) {
 
 /** Tire une carte, sauf s'il y en a déjà une en main : on ne retire pas au sort en réappuyant. */
 export async function tirer(formData: FormData) {
-  const { enMain, pioche, historique } = table(formData);
-  const choix = enMain ? null : choisirCarte(pioche, historique);
+  const { enMain, enAttente, pioche, historique } = table(formData);
+  const choix = enMain || enAttente ? null : choisirCarte(pioche, historique);
   if (choix) prendreCarte(choix.cle);
   refresh();
 }

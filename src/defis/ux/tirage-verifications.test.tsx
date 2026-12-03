@@ -40,6 +40,14 @@ describe("tirage de vérification", () => {
     expect(screen.getByText("Gourde : présence : non informative, 0 observation(s) propre(s), 0 empruntée(s)")).toBeInTheDocument();
   });
 
+  it("signale une carte d'alerte en attente au lieu de proposer d'en tirer une autre", async () => {
+    vi.mocked(lireCarteEnMain).mockReturnValue({ numero: 3, cle: "alerte:eau insuffisante" });
+    await afficher();
+    expect(screen.getByText(/Une carte d'alerte est en main/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Reposer/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Tirer une carte" })).not.toBeInTheDocument();
+  });
+
   it("montre la carte en main, sa priorité et sa cote non informative", async () => {
     enregistres(radio);
     vi.mocked(lireCarteEnMain).mockReturnValue({ numero: 7, cle: "batterie:radio" });
