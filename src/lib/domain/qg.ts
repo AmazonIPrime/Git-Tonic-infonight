@@ -1,0 +1,187 @@
+/** Chantier C5 : vigilance et état de l'explorateur suivis par le QG. Fonctions pures, source de vérité. */
+
+export const NIVEAUX = ["bonne", "moyenne", "degradee"] as const;
+export type NiveauVigilance = (typeof NIVEAUX)[number];
+export const LIBELLES_NIVEAU: Record<NiveauVigilance, string> = { bonne: "bonne", moyenne: "moyenne", degradee: "dégradée" };
+
+/**
+ * Seuils de l'équipe sur le temps de réaction médian, mesuré au toucher sur téléphone.
+ * Un adulte reposé réagit à un signal visuel en 250 à 350 ms, l'écran tactile ajoute 50 à 100 ms.
+ * Au-delà de 500 ms, le test de vigilance psychomotrice (PVT) compte un « décrochage » : à 600 ms, on alerte.
+ */
+export const SEUIL_BONNE_MS = 450;
+export const SEUIL_MOYENNE_MS = 600;
+/** Chaque faux départ fait perdre un niveau ; à partir de ce nombre, la vigilance est dégradée d'office. */
+export const FAUX_DEPARTS_DEGRADE = 2;
+
+/** Déroulé du test : nombre d'essais et attente aléatoire avant le signal. */
+export const NB_ESSAIS = 3;
+export const DELAI_MIN_MS = 2000;
+export const DELAI_MAX_MS = 6000;
+
+/** Bornes d'une mesure acceptée par le serveur. */
+export const TEMPS_REACTION_MAX_MS = 60_000;
+export const ESSAIS_MAX = 10;
+export const FAUX_DEPARTS_MAX = 50;
+
+/** Sans aucun signe de vie (test, « Je vais bien », mouvement) depuis ce délai, le QG passe en alerte. */
+export const INACTIVITE_MAX_MINUTES = 30;
+/** Au-delà de cet âge, un test dégradé ne décrit plus l'état actuel : on demande de le refaire au lieu d'alerter. */
+export const ANCIENNETE_MAX_TEST_MINUTES = 120;
+
+/** Le QG relit la base à cet intervalle, pour que l'alerte d'inactivité apparaisse sans action de personne. */
+export const INTERVALLE_RAFRAICHISSEMENT_QG_MS = 30_000;
+
+/** Accélération (hors gravité, m/s²) à partir de laquelle on parle de mouvement. */
+export const SEUIL_MOUVEMENT = 1.5;
+/** Plafond enregistré : une chute violente reste un signe de vie, on la garde à cette valeur. */
+export const INTENSITE_MAX = 200;
+/** Au plus un relevé de mouvement en base par intervalle : pas de flux continu. */
+export const ECART_RELEVES_MOUVEMENT_MS = 5 * 60 * 1000;
+/** Après un envoi raté (pas de réseau), le téléphone attend ce délai avant de réessayer. */
+export const DELAI_REESSAI_MOUVEMENT_MS = 30_000;
+/** Sans aucune mesure exploitable passé ce délai, le capteur est déclaré indisponible. */
+export const DELAI_PREMIERE_MESURE_MS = 5000;
+/** Gravité terrestre (m/s²), retirée quand le téléphone ne donne que l'accélération totale. */
+export const GRAVITE = 9.81;
+
+export type ResultatTest = { tempsMedianMs: number; fauxDeparts: number; niveau: NiveauVigilance };
+export type TestEnregistre = ResultatTest & { date: string };
+
+export type TypeSigne = "checkin" | "mouvement" | "test";
+export type SigneDeVie = { type: TypeSigne; date: string };
+
+export const STATUTS = ["ok", "surveiller", "alerte"] as const;
+export type Statut = (typeof STATUTS)[number];
+type Constat = { gravite: Statut; message: string };
+
+export type EtatExplorateur = {
+  statut: Statut;
+  dernierSigne: SigneDeVie | null;
+  minutesDepuis: number | null;
+  alertes: string[];
+};
+
+/** Transforme un tirage aléatoire sur 32 bits (crypto.getRandomValues) en délai d'attente. */
+export function delaiAleatoire(tirage: number): number {
+  return DELAI_MIN_MS + Math.floor((tirage / 2 ** 32) * (DELAI_MAX_MS - DELAI_MIN_MS));
+}
+
+export function mediane(valeurs: readonly number[]): number {
+  const tries = [...valeurs].sort((a, b) => a - b);
+  const milieu = Math.floor(tries.length / 2);
+  return tries.length % 2 === 0 ? (tries[milieu - 1] + tries[milieu]) / 2 : tries[milieu];
+}
+
+function rangTemps(medianeMs: number): number {
+  if (medianeMs <= SEUIL_BONNE_MS) return 0;
+  if (medianeMs <= SEUIL_MOYENNE_MS) return 1;
+  return 2;
+}
+
+export function classerVigilance(medianeMs: number, fauxDeparts: number): NiveauVigilance {
+  if (fauxDeparts >= FAUX_DEPARTS_DEGRADE) return "degradee";
+  return NIVEAUX[Math.min(rangTemps(medianeMs) + fauxDeparts, NIVEAUX.length - 1)];
+}
+
+function tempsValide(t: unknown): boolean {
+  return typeof t === "number" && t > 0 && t <= TEMPS_REACTION_MAX_MS;
+}
+
+/** Valide les mesures envoyées par le téléphone et calcule le résultat ; null si elles sont incohérentes. */
+export function validerTest(temps: unknown, fauxDeparts: unknown): ResultatTest | null {
+  if (!Array.isArray(temps) || temps.length === 0 || temps.length > ESSAIS_MAX) return null;
+  if (!temps.every(tempsValide)) return null;
+  if (typeof fauxDeparts !== "number" || !Number.isInteger(fauxDeparts)) return null;
+  if (fauxDeparts < 0 || fauxDeparts > FAUX_DEPARTS_MAX) return null;
+  const tempsMedianMs = Math.round(mediane(temps as number[]));
+  return { tempsMedianMs, fauxDeparts, niveau: classerVigilance(tempsMedianMs, fauxDeparts) };
+}
+
+type Acceleration = { x: number | null; y: number | null; z: number | null } | null | undefined;
+
+function norme(v: Acceleration): number | null {
+  if (v?.x == null || v.y == null || v.z == null) return null;
+  return Math.hypot(v.x, v.y, v.z);
+}
+
+/**
+ * Intensité d'un relevé DeviceMotion (m/s², hors gravité) ; null si le capteur ne donne pas de mesure.
+ * Sans accélération pure, on se rabat sur l'accélération totale moins la gravité (approximation simple).
+ */
+export function intensiteMouvement(acceleration: Acceleration, avecGravite: Acceleration = null): number | null {
+  const pure = norme(acceleration);
+  const totale = norme(avecGravite);
+  if (pure === null && totale === null) return null;
+  const valeur = pure ?? Math.abs((totale as number) - GRAVITE);
+  return Math.round(valeur * 100) / 100;
+}
+
+/** Un mouvement net, et l'heure prévue pour le prochain envoi est atteinte. */
+export function envoiMouvementPossible(intensite: number, prochainEnvoiMs: number, maintenantMs: number): boolean {
+  return intensite >= SEUIL_MOUVEMENT && maintenantMs >= prochainEnvoiMs;
+}
+
+/** Prochain envoi : un intervalle complet après un envoi réussi, DELAI_REESSAI_MOUVEMENT_MS après un échec. */
+export function prochainEnvoiMouvement(maintenantMs: number, transmis: boolean): number {
+  return maintenantMs + (transmis ? ECART_RELEVES_MOUVEMENT_MS : DELAI_REESSAI_MOUVEMENT_MS);
+}
+
+/** Un mouvement net, et le dernier relevé enregistré date d'au moins ECART_RELEVES_MOUVEMENT_MS. */
+export function mouvementAEnregistrer(intensite: number, dernierEnvoiMs: number | null, maintenantMs: number): boolean {
+  const prochain = dernierEnvoiMs === null ? Number.NEGATIVE_INFINITY : prochainEnvoiMouvement(dernierEnvoiMs, true);
+  return envoiMouvementPossible(intensite, prochain, maintenantMs);
+}
+
+/** Intensité acceptée par le serveur : un vrai mouvement, plafonné à INTENSITE_MAX ; null sinon. */
+export function validerIntensite(v: unknown): number | null {
+  if (typeof v !== "number" || Number.isNaN(v) || v < SEUIL_MOUVEMENT) return null;
+  return Math.min(v, INTENSITE_MAX);
+}
+
+function plusRecent<T extends { date: string }>(liste: readonly T[]): T | null {
+  let retenu: T | null = null;
+  for (const element of liste) {
+    if (retenu === null || Date.parse(element.date) > Date.parse(retenu.date)) retenu = element;
+  }
+  return retenu;
+}
+
+function minutesEcoulees(date: string, maintenant: Date): number {
+  return Math.max(0, Math.floor((maintenant.getTime() - Date.parse(date)) / 60_000));
+}
+
+function constatActivite(minutes: number | null): Constat | null {
+  if (minutes === null) return { gravite: "surveiller", message: "Aucun signe de vie enregistré pour l'instant." };
+  if (minutes >= INACTIVITE_MAX_MINUTES) return { gravite: "alerte", message: `Aucun signe de vie depuis ${minutes} min.` };
+  return null;
+}
+
+function constatVigilance(test: TestEnregistre | null, maintenant: Date): Constat | null {
+  if (test?.niveau === "degradee") {
+    const minutes = minutesEcoulees(test.date, maintenant);
+    if (minutes <= ANCIENNETE_MAX_TEST_MINUTES) return { gravite: "alerte", message: "Dernier test : vigilance dégradée." };
+    return { gravite: "surveiller", message: `Dernier test ancien (dégradé il y a ${minutes} min) : refais le test.` };
+  }
+  if (test?.niveau === "moyenne") return { gravite: "surveiller", message: "Dernier test : vigilance moyenne." };
+  return null;
+}
+
+/** État de l'explorateur vu du QG, à l'instant « maintenant ». */
+export function evaluerEtat(
+  tests: readonly TestEnregistre[],
+  signes: readonly SigneDeVie[],
+  maintenant: Date,
+): EtatExplorateur {
+  const dernierTest = plusRecent(tests);
+  const dernierSigne = plusRecent<SigneDeVie>([...signes, ...tests.map((t) => ({ type: "test" as const, date: t.date }))]);
+  const minutesDepuis = dernierSigne ? minutesEcoulees(dernierSigne.date, maintenant) : null;
+  const constats = [constatActivite(minutesDepuis), constatVigilance(dernierTest, maintenant)].filter((c) => c !== null);
+  const statut = STATUTS[Math.max(0, ...constats.map((c) => STATUTS.indexOf(c.gravite)))];
+  return { statut, dernierSigne, minutesDepuis, alertes: constats.map((c) => c.message) };
+}
+
+/** Heure locale du téléphone (HH:MM), pour confirmer un envoi à l'explorateur. */
+export function heureLocale(date: Date): string {
+  return date.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+}

@@ -1,0 +1,172 @@
+import { describe, expect, it } from "vitest";
+import {
+  DELAI_MAX_MS,
+  DELAI_MIN_MS,
+  DELAI_REESSAI_MOUVEMENT_MS,
+  ECART_RELEVES_MOUVEMENT_MS,
+  INTENSITE_MAX,
+  classerVigilance,
+  delaiAleatoire,
+  envoiMouvementPossible,
+  evaluerEtat,
+  heureLocale,
+  intensiteMouvement,
+  mediane,
+  mouvementAEnregistrer,
+  prochainEnvoiMouvement,
+  validerIntensite,
+  validerTest,
+  type TestEnregistre,
+} from "./qg";
+
+const maintenant = new Date("2026-12-03T22:00:00Z");
+const ilYa = (minutes: number) => new Date(maintenant.getTime() - minutes * 60_000).toISOString();
+const test = (minutes: number, niveau: TestEnregistre["niveau"]): TestEnregistre => ({
+  date: ilYa(minutes),
+  tempsMedianMs: 300,
+  fauxDeparts: 0,
+  niveau,
+});
+
+describe("test de vigilance", () => {
+  it("tire un délai entre les bornes", () => {
+    expect(delaiAleatoire(0)).toBe(DELAI_MIN_MS);
+    expect(delaiAleatoire(2 ** 32 - 1)).toBe(DELAI_MAX_MS - 1);
+  });
+
+  it("calcule la médiane sans modifier la liste", () => {
+    const valeurs = [500, 200, 300];
+    expect(mediane(valeurs)).toBe(300);
+    expect(valeurs).toEqual([500, 200, 300]);
+    expect(mediane([400, 200, 300, 100])).toBe(250);
+  });
+
+  it("classe la vigilance selon le temps médian", () => {
+    expect(classerVigilance(450, 0)).toBe("bonne");
+    expect(classerVigilance(451, 0)).toBe("moyenne");
+    expect(classerVigilance(600, 0)).toBe("moyenne");
+    expect(classerVigilance(601, 0)).toBe("degradee");
+  });
+
+  it("fait perdre un niveau par faux départ", () => {
+    expect(classerVigilance(300, 1)).toBe("moyenne");
+    expect(classerVigilance(500, 1)).toBe("degradee");
+    expect(classerVigilance(700, 1)).toBe("degradee");
+    expect(classerVigilance(200, 2)).toBe("degradee");
+  });
+
+  it("valide les mesures et calcule le résultat", () => {
+    expect(validerTest([310.4, 280, 900], 0)).toEqual({ tempsMedianMs: 310, fauxDeparts: 0, niveau: "bonne" });
+    expect(validerTest([500, 520], 1)).toEqual({ tempsMedianMs: 510, fauxDeparts: 1, niveau: "degradee" });
+  });
+
+  it("refuse des mesures incohérentes", () => {
+    for (const [temps, faux] of [
+      ["300", 0],
+      [[], 0],
+      [Array(11).fill(300), 0],
+      [[300, "x"], 0],
+      [[0], 0],
+      [[Number.NaN], 0],
+      [[70_000], 0],
+      [[300], "0"],
+      [[300], 1.5],
+      [[300], -1],
+      [[300], 51],
+    ]) {
+      expect(validerTest(temps, faux)).toBeNull();
+    }
+  });
+});
+
+describe("affichage", () => {
+  it("donne l'heure locale en HH:MM", () => {
+    expect(heureLocale(new Date(2026, 11, 3, 7, 5))).toBe("07:05");
+  });
+});
+
+describe("mouvement", () => {
+  it("mesure l'intensité d'un relevé du capteur", () => {
+    expect(intensiteMouvement({ x: 3, y: 4, z: 0 })).toBe(5);
+    expect(intensiteMouvement({ x: 0.111, y: 0, z: 0 })).toBeCloseTo(0.11, 5);
+    expect(intensiteMouvement({ x: 1, y: null, z: 1 })).toBeNull();
+    expect(intensiteMouvement({ x: 1, y: 1, z: null })).toBeNull();
+    expect(intensiteMouvement({ x: null, y: 1, z: 1 })).toBeNull();
+    expect(intensiteMouvement(null)).toBeNull();
+  });
+
+  it("retire la gravité quand seule l'accélération totale est fournie", () => {
+    expect(intensiteMouvement(null, { x: 0, y: 0, z: 9.81 })).toBe(0);
+    expect(intensiteMouvement({ x: null, y: null, z: null }, { x: 0, y: 0, z: 13.81 })).toBe(4);
+    expect(intensiteMouvement({ x: 3, y: 4, z: 0 }, { x: 0, y: 0, z: 20 })).toBe(5);
+    expect(intensiteMouvement(undefined, { x: 0, y: null, z: 9 })).toBeNull();
+  });
+
+  it("attend un intervalle après un envoi réussi, et moins après un échec", () => {
+    expect(prochainEnvoiMouvement(1000, true)).toBe(1000 + ECART_RELEVES_MOUVEMENT_MS);
+    expect(prochainEnvoiMouvement(1000, false)).toBe(1000 + DELAI_REESSAI_MOUVEMENT_MS);
+    expect(envoiMouvementPossible(2, 5000, 4999)).toBe(false);
+    expect(envoiMouvementPossible(2, 5000, 5000)).toBe(true);
+    expect(envoiMouvementPossible(1, 0, 5000)).toBe(false);
+  });
+
+  it("n'enregistre qu'un mouvement net, pas plus d'une fois par intervalle", () => {
+    expect(mouvementAEnregistrer(1, null, 0)).toBe(false);
+    expect(mouvementAEnregistrer(2, null, 0)).toBe(true);
+    expect(mouvementAEnregistrer(2, 1000, 1000 + ECART_RELEVES_MOUVEMENT_MS - 1)).toBe(false);
+    expect(mouvementAEnregistrer(2, 1000, 1000 + ECART_RELEVES_MOUVEMENT_MS)).toBe(true);
+  });
+
+  it("valide l'intensité envoyée", () => {
+    expect(validerIntensite(2.5)).toBe(2.5);
+    for (const mauvaise of ["2", 1, Number.NaN]) expect(validerIntensite(mauvaise)).toBeNull();
+  });
+
+  it("plafonne une chute violente au lieu de la rejeter", () => {
+    expect(validerIntensite(500)).toBe(INTENSITE_MAX);
+    expect(validerIntensite(Number.POSITIVE_INFINITY)).toBe(INTENSITE_MAX);
+  });
+});
+
+describe("état de l'explorateur pour le QG", () => {
+  it("demande un premier signe de vie quand rien n'est enregistré", () => {
+    expect(evaluerEtat([], [], maintenant)).toEqual({
+      statut: "surveiller",
+      dernierSigne: null,
+      minutesDepuis: null,
+      alertes: ["Aucun signe de vie enregistré pour l'instant."],
+    });
+  });
+
+  it("est OK avec un signe de vie récent et une bonne vigilance", () => {
+    const etat = evaluerEtat([test(20, "bonne")], [{ type: "checkin", date: ilYa(5) }, { type: "mouvement", date: ilYa(12) }], maintenant);
+    expect(etat).toEqual({ statut: "ok", dernierSigne: { type: "checkin", date: ilYa(5) }, minutesDepuis: 5, alertes: [] });
+  });
+
+  it("retient le test comme dernier signe de vie s'il est le plus récent", () => {
+    const etat = evaluerEtat([test(40, "bonne"), test(2, "moyenne")], [{ type: "checkin", date: ilYa(10) }], maintenant);
+    expect(etat.dernierSigne).toEqual({ type: "test", date: ilYa(2) });
+    expect(etat.statut).toBe("surveiller");
+    expect(etat.alertes).toEqual(["Dernier test : vigilance moyenne."]);
+  });
+
+  it("alerte en cas d'inactivité et de vigilance dégradée", () => {
+    const etat = evaluerEtat([test(45, "degradee")], [], maintenant);
+    expect(etat.statut).toBe("alerte");
+    expect(etat.alertes).toEqual(["Aucun signe de vie depuis 45 min.", "Dernier test : vigilance dégradée."]);
+  });
+
+  it("n'alerte plus sur un test dégradé trop ancien, demande de le refaire", () => {
+    const recent = { type: "checkin" as const, date: ilYa(1) };
+    expect(evaluerEtat([test(120, "degradee")], [recent], maintenant).statut).toBe("alerte");
+    expect(evaluerEtat([test(150, "degradee")], [recent], maintenant)).toMatchObject({
+      statut: "surveiller",
+      alertes: ["Dernier test ancien (dégradé il y a 150 min) : refais le test."],
+    });
+  });
+
+  it("alerte pile au seuil d'inactivité et ignore une horloge en avance", () => {
+    expect(evaluerEtat([], [{ type: "checkin", date: ilYa(30) }], maintenant).statut).toBe("alerte");
+    expect(evaluerEtat([], [{ type: "checkin", date: ilYa(-3) }], maintenant).minutesDepuis).toBe(0);
+  });
+});

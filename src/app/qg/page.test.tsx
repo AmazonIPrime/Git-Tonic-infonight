@@ -1,6 +1,8 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import PageQg from "./page";
+
+vi.mock("./contenu", () => ({ ContenuQg: () => null }));
 
 describe("page Télé-assistance et QG", () => {
   it("affiche son titre", () => {
