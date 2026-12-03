@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import PageErreur from "./error";
 import { MESSAGE_HORS_LIGNE, MESSAGE_PAR_DEFAUT, TITRE_ERREUR } from "./message-erreur";
@@ -24,6 +25,11 @@ describe("page d'erreur", () => {
     vi.stubGlobal("navigator", { onLine: false });
     afficher();
     expect(screen.getByText(MESSAGE_HORS_LIGNE)).toBeInTheDocument();
+  });
+
+  it("suppose le réseau présent au rendu serveur, faute de le connaître", () => {
+    vi.stubGlobal("navigator", { onLine: false });
+    expect(renderToString(<PageErreur error={new Error("panne")} retry={vi.fn()} />)).toContain("Rien n&#x27;est perdu");
   });
 
   it("change de message quand le réseau revient", () => {
