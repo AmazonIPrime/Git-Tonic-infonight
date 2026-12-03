@@ -10,7 +10,7 @@ const AXES = [
   {
     titre: "Check-list, planification, suivi",
     description: "Protocoles, maintenance, et paquetage de sortie vérifié avant de quitter le camp.",
-    routes: ["/protocoles", "/sortie"],
+    routes: ["/protocoles", "/sortie", "/trajet"],
   },
   {
     titre: "Télé-assistance vie",

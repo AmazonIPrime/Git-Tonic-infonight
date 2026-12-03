@@ -3,6 +3,7 @@ import { schemaProtocoles } from "./protocoles";
 import { schemaQg } from "./qg";
 import { schemaSante } from "./sante";
 import { schemaSortie } from "./sortie";
+import { schemaTrajet } from "./trajet";
 
 /**
  * Un fichier de schéma par chantier : chacun n'édite QUE le sien, jamais cette liste.
@@ -15,4 +16,5 @@ export const schemas: readonly string[] = [
   schemaProtocoles,
   schemaSortie,
   schemaQg,
+  schemaTrajet,
 ].filter((s) => s.trim() !== "");
