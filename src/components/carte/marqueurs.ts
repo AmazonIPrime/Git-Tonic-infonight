@@ -100,3 +100,22 @@ export function placerEtape(
   if (actuel) return actuel.setLngLat([point.lon, point.lat]);
   return fabrique(elementEtape(lettre)).setLngLat([point.lon, point.lat]).addTo(carte);
 }
+
+/** Contenu de la bulle d'une maille météo touchée : titre puis lignes libellé / valeur (texte réel, jamais de HTML injecté). */
+export function elementBulleMeteo(titre: string, lignes: readonly { libelle: string; valeur: string }[]): HTMLElement {
+  const racine = document.createElement("div");
+  racine.className = "bulle-meteo";
+  const t = document.createElement("p");
+  t.className = "bulle-meteo-titre";
+  t.textContent = titre;
+  const dl = document.createElement("dl");
+  for (const l of lignes) {
+    const dt = document.createElement("dt");
+    dt.textContent = l.libelle;
+    const dd = document.createElement("dd");
+    dd.textContent = l.valeur;
+    dl.append(dt, dd);
+  }
+  racine.append(t, dl);
+  return racine;
+}

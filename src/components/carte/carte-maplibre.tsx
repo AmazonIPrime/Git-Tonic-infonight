@@ -2,21 +2,33 @@
 
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./carte.css";
-import { AttributionControl, Map as CarteGl, Marker, setWorkerUrl, type MapMouseEvent } from "maplibre-gl";
+import { AttributionControl, Map as CarteGl, Marker, Popup, setWorkerUrl, type LngLat } from "maplibre-gl";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { cx } from "@/components/ui/classes";
 import { useTheme } from "@/components/ui/theme";
-import type { Bornes, PointMeteo } from "@/lib/domain/meteo-carte";
+import { NIVEAUX_CHALEUR, niveauChaleur, type Bornes, type PointMeteo } from "@/lib/domain/meteo-carte";
 import type { PointGps } from "@/lib/domain/trajet";
 import { enPixels, estSombre, grandEcran, mouvementReduit, taillePoliceRacine } from "./affichage";
 import { ControlesCarte } from "./controles";
-import { type Couche, type Fond } from "./couches";
-import { COUCHES_METEO, donneesVides, installerCouches, mettreAJour, SOURCES, type DonneesCarte, type IdSource } from "./couches-gl";
+import { detailPoint, INSECABLE, type Couche, type Fond } from "./couches";
+import {
+  appliquerOpaciteZones,
+  COUCHE_EAU,
+  donneesVides,
+  installerCouches,
+  mettreAJour,
+  remplacerZones,
+  SOURCES,
+  type DonneesCarte,
+  type EtatZones,
+  type IdSource,
+} from "./couches-gl";
 import { cleDePoints, collection, emprise, etiquettesMeteo, lignes, lignesTraces, points as pointsGeo, positionGeo, precisionGeo, zonesMeteo, type Collection } from "./geojson";
-import { placerEtape, synchroniserLieux } from "./marqueurs";
-import { useMeteoVue, vueAssezChangee } from "./meteo-vue";
+import { classerMailles, cleMaille, mailleTouchee, memesElements, obstaclesSur } from "./mailles";
+import { elementBulleMeteo, placerEtape, synchroniserLieux } from "./marqueurs";
+import { doitRedemander, useMeteoVue, zoneDemandee, type ZoneMeteo } from "./meteo-vue";
 import { HAUTEUR_FEUILLE_FERMEE, Panneau } from "./panneau";
-import { PanneauMeteo, resumeMeteo } from "./panneau-meteo";
+import { nuitSurLaZone, PanneauMeteo, resumeMeteo } from "./panneau-meteo";
 import { cleStyle, MONDE, palette, styleDe, VUE_INITIALE, ZOOM_MIN } from "./style";
 import type { ProprietesCarte } from "./types";
 
@@ -43,8 +55,11 @@ function configurerTravailleur() {
 type Rappels = {
   surClic?: (p: PointGps) => void;
   surSuivi?: (suivre: boolean) => void;
-  choisir: (indice: number) => void;
+  /** Toucher sans surClic : bulle de la maille météo touchée. */
+  toucher: (p: LngLat) => void;
   surVue: (b: Bornes) => void;
+  /** Carte immobile et rendue : classement des mailles (eau, place à l'écran). */
+  surRepos: () => void;
 };
 
 /** État interneRef hors React : lu par les gestionnaires d'événements de la carte, jamais pendant le rendu. */
@@ -53,7 +68,13 @@ type Interne = {
   rappels: Rappels;
   style: { cle: string; sombre: boolean };
   meteo: boolean;
-  vue: Bornes | null;
+  /** Zone de météo déjà demandée (plus large que la vue) et zoom au moment de la demande. */
+  zone: ZoneMeteo | null;
+  /** Jeu de zones de chaleur affiché, opacité et durée du fondu. */
+  zones: EtatZones;
+  /** Mailles déjà classées : vrai si sur l'eau (lu à l'écran dans la couche d'eau). */
+  eau: Map<string, boolean>;
+  bulle: Popup | null;
   lieux: Map<number, { marqueur: Marker; cle: string }>;
   depart: Marker | null;
   arrivee: Marker | null;
@@ -66,10 +87,13 @@ type Interne = {
 function creerInterne(): Interne {
   return {
     donnees: donneesVides(),
-    rappels: { choisir: () => undefined, surVue: () => undefined },
+    rappels: { toucher: () => undefined, surVue: () => undefined, surRepos: () => undefined },
     style: { cle: "", sombre: false },
     meteo: false,
-    vue: null,
+    zone: null,
+    zones: { actif: "a", opacite: 1, fonduMs: 300 },
+    eau: new Map(),
+    bulle: null,
     lieux: new Map(),
     depart: null,
     arrivee: null,
@@ -86,22 +110,23 @@ function bornesVisibles(carte: CarteGl): Bornes {
   return { nord: Math.min(90, b.getNorth()), sud: Math.max(-90, b.getSouth()), est: Math.min(180, b.getEast()), ouest: Math.max(-180, b.getWest()) };
 }
 
-/** Signale la zone visible à la météo, seulement si elle a assez changé (un petit glisser ne redemande rien). */
+/**
+ * Demande la météo d'une zone plus large que la vue, et seulement quand la vue en sort ou que le zoom change
+ * de plus d'un niveau : un glisser ordinaire garde les formes déjà là.
+ */
 function signalerVue(carte: CarteGl, i: Interne) {
   if (!i.meteo) return;
-  const b = bornesVisibles(carte);
-  if (!vueAssezChangee(i.vue, b)) return;
-  i.vue = b;
-  i.rappels.surVue(b);
+  const vue = bornesVisibles(carte);
+  const zoom = carte.getZoom();
+  if (!doitRedemander(i.zone, vue, zoom)) return;
+  i.zone = { bornes: zoneDemandee(vue), zoom };
+  i.rappels.surVue(i.zone.bornes);
 }
 
-/** Un toucher sur une maille météo l'affiche en détail ; ailleurs, il donne le point touché à la page. */
-function cliquer(carte: CarteGl, e: MapMouseEvent, r: Rappels) {
-  const couches = COUCHES_METEO.filter((id) => carte.getLayer(id));
-  const touche = couches.length > 0 ? carte.queryRenderedFeatures(e.point, { layers: couches })[0] : undefined;
-  const indice: unknown = touche?.properties?.i;
-  if (typeof indice === "number") r.choisir(indice);
-  else r.surClic?.({ lat: e.lngLat.lat, lon: e.lngLat.lng });
+/** Un toucher donne le point à la page si elle l'attend (tracé, choix d'une arrivée) ; sinon, il ouvre la bulle météo. */
+function cliquer(e: { lngLat: LngLat }, r: Rappels) {
+  if (r.surClic) r.surClic({ lat: e.lngLat.lat, lon: e.lngLat.lng });
+  else r.toucher(e.lngLat);
 }
 
 /** Une seule instance de carte : monde borné, sans rotation (on tient le téléphone, le nord reste en haut). */
@@ -121,18 +146,22 @@ function creerCarte(conteneur: HTMLElement, interneRef: RefObject<Interne>): Car
     dragRotate: false,
     pitchWithRotate: false,
     touchPitch: false,
+    // Fondu des étiquettes qui apparaissent ou disparaissent ; aucun si l'utilisateur refuse les animations.
+    fadeDuration: mouvementReduit() ? 0 : 300,
   });
   carte.touchZoomRotate.disableRotation();
   carte.keyboard.disableRotation();
   // Mentions obligatoires (OpenStreetMap, OpenFreeMap, Esri) dans un bouton « i », sans le préfixe du moteur.
   carte.addControl(new AttributionControl({ compact: true }), "bottom-left");
   // Gestionnaires posés une fois : ils lisent l'état courant dans `interneRef`.
-  carte.on("style.load", () => installerCouches(carte, interneRef.current.donnees, palette(interneRef.current.style.sombre)));
-  carte.on("click", (e) => cliquer(carte, e, interneRef.current.rappels));
+  carte.on("style.load", () => installerCouches(carte, interneRef.current.donnees, palette(interneRef.current.style.sombre), interneRef.current.zones));
+  carte.on("click", (e) => cliquer(e, interneRef.current.rappels));
+  carte.on("idle", () => interneRef.current.rappels.surRepos());
   carte.on("dragstart", (e) => {
     if (e.originalEvent) interneRef.current.rappels.surSuivi?.(false);
   });
   carte.on("moveend", () => signalerVue(carte, interneRef.current));
+  interneRef.current.zones = { ...interneRef.current.zones, fonduMs: mouvementReduit() ? 0 : 300 };
   return carte;
 }
 
@@ -212,7 +241,7 @@ function useMarqueurs(carte: CarteGl | null, interneRef: RefObject<Interne>, p: 
 }
 
 /** Toutes les sources GeoJSON de l'appli, recalculées seulement quand leur entrée change. */
-function useSources(carte: CarteGl | null, interneRef: RefObject<Interne>, p: ProprietesCarte, meteo: { points: readonly PointMeteo[]; pas: number } | null, couche: Couche, zones: boolean) {
+function useSources(carte: CarteGl | null, interneRef: RefObject<Interne>, p: ProprietesCarte) {
   const { points = VIDE, traces = VIDE, itineraire = VIDE, position = null, precisionM = null } = p;
   useSource(carte, interneRef, SOURCES.traces, useMemo(() => lignesTraces(traces), [traces]));
   useSource(carte, interneRef, SOURCES.trajet, useMemo(() => lignes([points]), [points]));
@@ -220,9 +249,63 @@ function useSources(carte: CarteGl | null, interneRef: RefObject<Interne>, p: Pr
   useSource(carte, interneRef, SOURCES.itineraire, useMemo(() => lignes([itineraire]), [itineraire]));
   useSource(carte, interneRef, SOURCES.position, useMemo(() => positionGeo(position), [position]));
   useSource(carte, interneRef, SOURCES.precision, useMemo(() => precisionGeo(position, precisionM), [position, precisionM]));
-  useSource(carte, interneRef, SOURCES.meteoZones, useMemo(() => (meteo && zones ? zonesMeteo(meteo.points, meteo.pas) : collection()), [meteo, zones]));
-  useSource(carte, interneRef, SOURCES.meteoEtiquettes, useMemo(() => (meteo ? etiquettesMeteo(meteo.points, couche) : collection()), [meteo, couche]));
 }
+
+type GrilleAffichee = { points: readonly PointMeteo[]; pas: number } | null;
+
+/**
+ * Zones de chaleur en formes lissées. Les nouvelles formes vont dans le jeu masqué puis passent en fondu croisé :
+ * l'ancienne météo reste visible jusqu'à l'arrivée de la nouvelle. En satellite (pas d'eau peinte pour découper la
+ * côte), les mailles sur l'eau sont écartées des formes.
+ */
+function useZones(carte: CarteGl | null, interneRef: RefObject<Interne>, grille: GrilleAffichee, actives: boolean, fond: Fond, eau: ReadonlyMap<string, boolean>) {
+  const valeur = useMemo(() => {
+    if (!grille || !actives) return collection();
+    return zonesMeteo(grille.points, grille.pas, fond === "satellite" ? (p) => eau.get(cleMaille(p)) === true : undefined);
+  }, [grille, actives, fond, eau]);
+  useEffect(() => {
+    const i = interneRef.current;
+    i.zones = remplacerZones(carte, i.donnees, i.zones, valeur);
+  }, [carte, interneRef, valeur]);
+  // Moins couvrant sur l'imagerie satellite.
+  useEffect(() => {
+    const i = interneRef.current;
+    i.zones = { ...i.zones, opacite: fond === "satellite" ? 0.6 : 1 };
+    appliquerOpaciteZones(carte, i.zones);
+  }, [carte, interneRef, fond]);
+}
+
+/** Bulle d'une maille météo : une seule à la fois, fermée sur l'eau ou hors de la grille. */
+function ouvrirBulle(carte: CarteGl, i: Interne, grille: GrilleAffichee, p: LngLat) {
+  const maille = grille ? mailleTouchee(grille.points, grille.pas, { lat: p.lat, lon: p.lng }) : null;
+  if (!maille || i.eau.get(cleMaille(maille)) !== false) {
+    i.bulle?.remove();
+    return;
+  }
+  const titre = `${Math.round(maille.temperature)}${INSECABLE}°C · ${NIVEAUX_CHALEUR[niveauChaleur(maille)]}`;
+  i.bulle ??= new Popup({ closeButton: true, closeOnClick: false, maxWidth: "17rem", className: "popup-meteo", offset: 8 });
+  i.bulle
+    .setLngLat([maille.lon, maille.lat])
+    .setDOMContent(elementBulleMeteo(titre, detailPoint(maille, nuitSurLaZone([maille]))))
+    .addTo(carte);
+}
+
+/** Classe les mailles à l'écran (carte immobile) : eau ou terre, place pour une étiquette entière hors des boutons. */
+function classer(carte: CarteGl, i: Interne, grille: GrilleAffichee) {
+  if (!grille) return null;
+  const conteneur = carte.getContainer();
+  const cadre = { gauche: 0, haut: 0, droite: conteneur.clientWidth, bas: conteneur.clientHeight };
+  const avecEau = Boolean(carte.getLayer(COUCHE_EAU));
+  return classerMailles(
+    grille.points,
+    (p) => carte.project([p.lon, p.lat]),
+    (s) => avecEau && carte.queryRenderedFeatures([s.x, s.y], { layers: [COUCHE_EAU] }).length > 0,
+    cadre,
+    obstaclesSur(conteneur, document.querySelectorAll("[data-obstacle-carte], .maplibregl-ctrl-attrib")),
+    i.eau,
+  );
+}
+
 
 export default function CarteMaplibre(proprietes: Readonly<ProprietesCarte>) {
   const {
@@ -240,6 +323,8 @@ export default function CarteMaplibre(proprietes: Readonly<ProprietesCarte>) {
     cadrer = null,
     controles = "complets",
     decalageBas,
+    resumePanneau,
+    ouvrirPanneau,
   } = proprietes;
   const [carte, setCarte] = useState<CarteGl | null>(null);
   const sombre = useTheme().theme === "sombre";
@@ -248,15 +333,30 @@ export default function CarteMaplibre(proprietes: Readonly<ProprietesCarte>) {
   const [zones, setZones] = useState(true);
   const [plein, setPlein] = useState(false);
   const [bornes, setBornes] = useState<Bornes | null>(null);
-  const [choisi, setChoisi] = useState<PointMeteo | null>(null);
+  const [visibles, setVisibles] = useState<ReadonlySet<string>>(() => new Set());
+  /** Copie du classement terre/eau, pour recalculer les formes quand il s'enrichit. */
+  const [eau, setEau] = useState<ReadonlyMap<string, boolean>>(() => new Map());
   const donneesMeteo = useMeteoVue(bornes, meteo);
   const grille = meteo ? donneesMeteo.grille : null;
   const interneRef = useRef<Interne>(creerInterne());
 
   // Rappels et état lus par les événements de la carte : toujours les derniers.
   useEffect(() => {
-    interneRef.current.rappels = { surClic, surSuivi, choisir: (i) => setChoisi(grille?.points[i] ?? null), surVue: setBornes };
-  }, [surClic, surSuivi, grille]);
+    interneRef.current.rappels = {
+      surClic,
+      surSuivi,
+      surVue: setBornes,
+      toucher: (p) => {
+        if (carte) ouvrirBulle(carte, interneRef.current, grille, p);
+      },
+      surRepos: () => {
+        const c = carte ? classer(carte, interneRef.current, grille) : null;
+        if (!c) return;
+        setVisibles((avant) => (memesElements(avant, c.visibles) ? avant : c.visibles));
+        if (c.nouvelles) setEau(new Map(interneRef.current.eau));
+      },
+    };
+  }, [carte, surClic, surSuivi, grille]);
 
   // Montage : une carte par conteneur, détruite au démontage (marqueurs et clés oubliés avec elle).
   const monter = useCallback((conteneur: HTMLDivElement | null) => {
@@ -265,13 +365,20 @@ export default function CarteMaplibre(proprietes: Readonly<ProprietesCarte>) {
     setCarte(nouvelle);
     return () => {
       nouvelle.remove();
-      Object.assign(interneRef.current, { lieux: new Map(), depart: null, arrivee: null, centre: "", cadre: "", vue: null, suiviEngage: false });
+      Object.assign(interneRef.current, { lieux: new Map(), depart: null, arrivee: null, centre: "", cadre: "", zone: null, bulle: null, suiviEngage: false });
       setCarte(null);
     };
   }, []);
 
   useStyle(carte, interneRef, fond, sombre);
-  useSources(carte, interneRef, proprietes, grille, couche, zones);
+  useSources(carte, interneRef, proprietes);
+  useZones(carte, interneRef, grille, zones, fond, eau);
+  // Étiquettes des seules mailles classées terre et placées entières dans la zone utile de l'écran.
+  const etiquettes = useMemo(
+    () => (grille ? etiquettesMeteo(grille.points, couche, (k) => visibles.has(cleMaille(grille.points[k]))) : collection()),
+    [grille, couche, visibles],
+  );
+  useSource(carte, interneRef, SOURCES.meteoEtiquettes, etiquettes);
   useMarqueurs(carte, interneRef, proprietes);
   useSuivi(carte, interneRef, suivre, position);
   useCentrer(carte, interneRef, centrerSur);
@@ -316,9 +423,9 @@ export default function CarteMaplibre(proprietes: Readonly<ProprietesCarte>) {
         surSuivi={surSuivi}
       />
       {avecPanneau && (
-        <Panneau titre={titrePanneau} resume={meteo ? resumeMeteo(donneesMeteo) : null}>
-          {meteo && <PanneauMeteo meteo={donneesMeteo} choisi={choisi} />}
+        <Panneau titre={titrePanneau} resume={resumePanneau ?? (meteo ? resumeMeteo(donneesMeteo) : null)} ouvrirSur={ouvrirPanneau}>
           {panneau}
+          {meteo && <PanneauMeteo meteo={donneesMeteo} />}
         </Panneau>
       )}
     </div>

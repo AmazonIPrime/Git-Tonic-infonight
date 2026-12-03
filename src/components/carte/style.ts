@@ -22,13 +22,24 @@ export const ZOOM_MIN = 1.5;
 /** Vue de départ (désert du Namib) tant qu'on n'a ni position GPS ni point : simple cadrage, aucune donnée. */
 export const VUE_INITIALE = { center: [15.3, -24.75] as [number, number], zoom: 6 };
 
+/** Tuiles vectorielles OpenFreeMap (OpenStreetMap), les mêmes que celles du plan. */
+export const TUILES_VECTORIELLES = "https://tiles.openfreemap.org/planet";
+
+/**
+ * Satellite : l'imagerie, plus la couche d'eau d'OpenStreetMap rendue invisible. Elle ne se voit pas, mais elle dit
+ * où est la mer : aucune étiquette ni zone de chaleur n'y est posée, comme sur le plan.
+ */
 const SATELLITE: StyleSpecification = {
   version: 8,
   glyphs: GLYPHES,
   sources: {
     satellite: { type: "raster", tiles: [TUILES_SATELLITE], tileSize: 256, maxzoom: 18, attribution: MENTION_ESRI },
+    openmaptiles: { type: "vector", url: TUILES_VECTORIELLES },
   },
-  layers: [{ id: "satellite", type: "raster", source: "satellite" }],
+  layers: [
+    { id: "satellite", type: "raster", source: "satellite" },
+    { id: "eau", type: "fill", source: "openmaptiles", "source-layer": "water", paint: { "fill-color": "#000000", "fill-opacity": 0 } },
+  ],
 };
 
 /** Clé du style affiché : on ne recharge le style que si elle change (le thème change aussi les couleurs des tracés). */
@@ -57,6 +68,9 @@ export type Palette = {
   gris: string;
   position: string;
   bordPosition: string;
+  /** Texte des étiquettes météo par ton (neutre, prudence, danger) et leur halo de lisibilité. */
+  etiquettes: readonly [string, string, string];
+  halo: string;
 };
 
 const CLAIRE: Palette = {
@@ -67,6 +81,8 @@ const CLAIRE: Palette = {
   gris: "#6B7280",
   position: "#1F6FB2",
   bordPosition: "#FFFFFF",
+  etiquettes: ["#16181D", "#8A4B00", "#B42318"],
+  halo: "#FFFFFF",
 };
 const SOMBRE: Palette = {
   encre: "#F4F5F7",
@@ -76,6 +92,8 @@ const SOMBRE: Palette = {
   gris: "#9CA3AF",
   position: "#4C9BE8",
   bordPosition: "#0B0C0F",
+  etiquettes: ["#F2F3F5", "#FFD08A", "#FF8A80"],
+  halo: "#0F1012",
 };
 
 export function palette(sombre: boolean): Palette {

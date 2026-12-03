@@ -108,7 +108,7 @@ function BoutonPosition(p: Readonly<ProprietesControles>) {
 export function ControlesCarte(p: Readonly<ProprietesControles>) {
   const [menu, setMenu] = useState(false);
   return (
-    <div className="pointer-events-none absolute right-3 bottom-[calc(var(--decalage-bas,0px)+0.75rem)] z-20 flex flex-col items-end gap-2">
+    <div data-obstacle-carte="" className="pointer-events-none absolute right-3 bottom-[calc(var(--decalage-bas,0px)+0.75rem)] z-20 flex flex-col items-end gap-2">
       {p.mode === "complets" && (
         <div className="hidden flex-col items-end gap-2 md:flex">
           <button type="button" className={ROND} aria-pressed={p.plein} onClick={() => p.surPlein(!p.plein)}>

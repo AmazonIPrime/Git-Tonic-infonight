@@ -14,7 +14,7 @@ const factice = vi.hoisted(() => {
     static readonly instances: FausseCarte[] = [];
     readonly gestionnaires = new Map<string, Rappel[]>();
     readonly sources = new Map<string, Source>();
-    readonly couches: { id: string; avant?: string }[] = [];
+    readonly couches: { id: string; avant?: string; paint?: Record<string, unknown> }[] = [];
     readonly controles: { controle: unknown; position: string }[] = [];
     readonly styles: { style: unknown; options?: unknown }[] = [];
     readonly touchZoomRotate = { disableRotation: vi.fn() };
@@ -27,7 +27,10 @@ const factice = vi.hoisted(() => {
     readonly remove = vi.fn();
     readonly zoomIn = vi.fn();
     readonly zoomOut = vi.fn();
-    readonly queryRenderedFeatures = vi.fn((): { properties: Record<string, unknown> }[] => []);
+    readonly queryRenderedFeatures = vi.fn((_point?: unknown, _options?: unknown): unknown[] => []);
+    readonly setPaintProperty = vi.fn();
+    /** Projection simple pour les tests : 200 px par degré à partir du coin (14,5 E ; 24 S). */
+    readonly project = vi.fn(([lon, lat]: [number, number]) => ({ x: (lon - 14.5) * 200, y: (-24 - lat) * 200 }));
     vue = { nord: -24, sud: -25.5, est: 16, ouest: 14.5 };
 
     constructor(readonly options: { container: HTMLElement; style: unknown } & Record<string, unknown>) {
@@ -47,14 +50,21 @@ const factice = vi.hoisted(() => {
     getSource(id: string) {
       return this.sources.get(id);
     }
-    addLayer(couche: { id: string }, avant?: string) {
-      this.couches.push({ id: couche.id, avant });
+    addLayer(couche: { id: string; paint?: Record<string, unknown> }, avant?: string) {
+      this.couches.push({ id: couche.id, avant, paint: couche.paint });
     }
     getLayer(id: string) {
       return this.couches.find((c) => c.id === id);
     }
     getStyle() {
-      return { layers: [{ id: "eau", type: "fill" }, { id: "noms-villes", type: "symbol" }] };
+      return {
+        layers: [
+          { id: "fond", type: "background" },
+          { id: "water", type: "fill", source: "openmaptiles", "source-layer": "water", filter: ["!=", ["get", "brunnel"], "tunnel"], paint: { "fill-color": "#9ebdff" } },
+          { id: "landcover_sand", type: "fill", source: "openmaptiles", "source-layer": "landcover", paint: { "fill-color": "#f7efc3" } },
+          { id: "noms-villes", type: "symbol" },
+        ],
+      };
     }
     setStyle(style: unknown, options?: unknown) {
       this.styles.push({ style, options });
@@ -96,13 +106,38 @@ const factice = vi.hoisted(() => {
     constructor(readonly options?: unknown) {}
   }
 
-  return { FausseCarte, FauxMarqueur, FausseMention, setWorkerUrl: vi.fn() };
+  /** Bulle : son contenu est posé dans le conteneur de la carte pour être lu par les tests. */
+  class FausseBulle {
+    static readonly instances: FausseBulle[] = [];
+    position: [number, number] = [0, 0];
+    contenu: HTMLElement | null = null;
+    readonly remove = vi.fn(() => this.contenu?.remove());
+    constructor(readonly options: unknown) {
+      FausseBulle.instances.push(this);
+    }
+    setLngLat(p: [number, number]) {
+      this.position = p;
+      return this;
+    }
+    setDOMContent(e: HTMLElement) {
+      this.contenu?.remove();
+      this.contenu = e;
+      return this;
+    }
+    addTo(carte: FausseCarte) {
+      if (this.contenu) carte.getContainer().appendChild(this.contenu);
+      return this;
+    }
+  }
+
+  return { FausseCarte, FauxMarqueur, FausseMention, FausseBulle, setWorkerUrl: vi.fn() };
 });
 
 vi.mock("maplibre-gl", () => ({
   Map: factice.FausseCarte,
   Marker: factice.FauxMarqueur,
   AttributionControl: factice.FausseMention,
+  Popup: factice.FausseBulle,
   setWorkerUrl: factice.setWorkerUrl,
 }));
 
@@ -110,6 +145,19 @@ type FausseCarte = InstanceType<typeof factice.FausseCarte>;
 const derniere = (): FausseCarte => factice.FausseCarte.instances.at(-1) as FausseCarte;
 const donnee = (id: string) => derniere().getSource(id)?.data as { features: { properties: Record<string, unknown>; geometry: unknown }[] };
 const charger = () => act(() => derniere().emettre("style.load"));
+/** Zones de chaleur affichées : celles du jeu le plus récemment rempli (fondu croisé entre deux sources). */
+function zonesAffichees() {
+  const ordre = (id: string) => (derniere().getSource(id)?.setData as ReturnType<typeof vi.fn> | undefined)?.mock.invocationCallOrder.at(-1) ?? -1;
+  const actif = ordre(SOURCES.meteoZonesA) > ordre(SOURCES.meteoZonesB) ? SOURCES.meteoZonesA : SOURCES.meteoZonesB;
+  return donnee(actif).features;
+}
+/** Carte immobile, à la taille d'un téléphone : classement des mailles à l'écran. */
+function reposer() {
+  const conteneur = derniere().getContainer();
+  Object.defineProperty(conteneur, "clientWidth", { value: 390, configurable: true });
+  Object.defineProperty(conteneur, "clientHeight", { value: 844, configurable: true });
+  act(() => derniere().emettre("idle"));
+}
 
 const a = { lat: -24.7, lon: 15.3 };
 const b = { lat: -24.8, lon: 15.4 };
@@ -155,8 +203,12 @@ describe("création de la carte", () => {
     charger();
     const carte = derniere();
     expect(new Set(carte.sources.keys())).toEqual(new Set(Object.values(SOURCES)));
-    expect(carte.couches.find((c) => c.id === "appli-meteo-zones")?.avant).toBe("noms-villes");
+    expect(carte.couches.find((c) => c.id === "appli-meteo-zones-a")?.avant).toBe("noms-villes");
     expect(carte.couches.find((c) => c.id === "appli-position")?.avant).toBeUndefined();
+    // Le masque d'eau suit les zones (au-dessus d'elles), même si le sable du fond est au-dessus de l'eau.
+    const ids = carte.couches.map((c) => c.id);
+    expect(ids.indexOf("appli-eau")).toBe(ids.indexOf("appli-meteo-zones-b-bord") + 1);
+    expect(carte.couches.find((c) => c.id === "appli-eau")?.avant).toBe("noms-villes");
     // Un second chargement ne double rien.
     charger();
     expect(carte.couches.filter((c) => c.id === "appli-position")).toHaveLength(1);
@@ -266,7 +318,7 @@ describe("données sur la carte", () => {
     render(<CarteMaplibre surClic={surClic} />);
     act(() => derniere().emettre("click", { point: { x: 1, y: 2 }, lngLat: { lat: -24.7, lng: 15.3 } }));
     expect(surClic).toHaveBeenCalledWith({ lat: -24.7, lon: 15.3 });
-    expect(derniere().queryRenderedFeatures).not.toHaveBeenCalled();
+    expect(factice.FausseBulle.instances).toHaveLength(0);
   });
 });
 
@@ -278,36 +330,87 @@ describe("météo en direct", () => {
     points: [pointMeteo(-24.75, 15.25, { temperature: 44, ressenti: 42 }), pointMeteo(-24.75, 15.75, { temperature: 22, ressenti: 21 })],
   };
 
-  it("dessine les mailles en couches GL et montre le détail de la maille touchée, sans ajouter de point", async () => {
+  it("dessine des formes de chaleur, étiquette seulement les mailles classées terre et montre la bulle d'une maille", async () => {
     const appel = vi.fn().mockResolvedValue(Response.json(grille));
     vi.stubGlobal("fetch", appel);
-    const surClic = vi.fn();
-    render(<CarteMaplibre meteo surClic={surClic} panneau={<p>Outils du trajet</p>} />);
+    render(<CarteMaplibre meteo panneau={<p>Outils du trajet</p>} />);
     charger();
-    await waitFor(() => expect(donnee(SOURCES.meteoEtiquettes).features).toHaveLength(2));
-    expect(String(appel.mock.calls[0][0])).toMatch(/^\/api\/meteo\/carte\?nord=-24\.0000/);
-    expect(donnee(SOURCES.meteoEtiquettes).features[0].properties.texte).toBe("44°");
-    expect(donnee(SOURCES.meteoZones).features).toHaveLength(1);
-    // Feuille fermée en une ligne : le résumé suffit, on l'ouvre pour le détail.
+    // Zone demandée plus large que la vue (un quart de chaque côté).
+    await waitFor(() => expect(appel).toHaveBeenCalledTimes(1));
+    expect(String(appel.mock.calls[0][0])).toBe("/api/meteo/carte?nord=-23.6250&sud=-25.8750&est=16.3750&ouest=14.1250");
+    await waitFor(() => expect(zonesAffichees()).not.toHaveLength(0));
+    expect(zonesAffichees()[0].geometry).toMatchObject({ type: "MultiPolygon" });
+    // Aucune étiquette avant de savoir où est l'eau ; ensuite, toutes les mailles sur la terre.
+    expect(donnee(SOURCES.meteoEtiquettes).features).toHaveLength(0);
+    reposer();
+    expect(donnee(SOURCES.meteoEtiquettes).features.map((f) => f.properties.texte)).toEqual(["44°", "22°"]);
+    expect(derniere().setPaintProperty).toHaveBeenCalledWith(expect.stringMatching(/^appli-meteo-zones-[ab]$/), "fill-opacity", 1);
+    // Feuille fermée en une ligne : l'alerte en tête ; on l'ouvre pour les mesures.
     const entete = screen.getByRole("button", { name: /Ouvrir/ });
-    expect(entete).toHaveTextContent("Jusqu'à 44 °C · 1 point chaud");
+    expect(entete).toHaveTextContent(/1 point chaud \(danger\) · 44° max · rafales 25\skm\/h/);
     fireEvent.click(entete);
-    expect(screen.getByRole("alert")).toHaveTextContent("1 zone en danger de chaleur");
     expect(screen.getByText("Outils du trajet")).toBeInTheDocument();
-    const carte = derniere();
-    carte.queryRenderedFeatures.mockReturnValueOnce([{ properties: { i: 0 } }]);
-    act(() => carte.emettre("click", { point: { x: 1, y: 2 }, lngLat: { lat: -24.75, lng: 15.25 } }));
-    expect(screen.getByLabelText("Détail de la maille")).toHaveTextContent("Température44 °C");
-    expect(surClic).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("Maxima de la zone visible")).toHaveTextContent(/Température max44\s°C/);
+    // Toucher une maille : une seule bulle, avec ses valeurs.
+    act(() => derniere().emettre("click", { point: { x: 1, y: 2 }, lngLat: { lat: -24.7, lng: 15.3 } }));
+    expect(screen.getByText(/44\s°C · danger/)).toBeInTheDocument();
+    act(() => derniere().emettre("click", { point: { x: 1, y: 2 }, lngLat: { lat: -24.8, lng: 15.7 } }));
+    expect(screen.queryByText(/44\s°C · danger/)).toBeNull();
+    expect(screen.getByText(/22\s°C · normal/)).toBeInTheDocument();
+    expect(factice.FausseBulle.instances).toHaveLength(1);
+    // Hors de la grille : la bulle se ferme.
+    act(() => derniere().emettre("click", { point: { x: 1, y: 2 }, lngLat: { lat: -10, lng: 30 } }));
+    expect(factice.FausseBulle.instances[0].remove).toHaveBeenCalled();
   });
 
-  it("ne redemande la météo que si la vue a assez changé", async () => {
+  it("n'étiquette pas une maille sur l'eau, ni une maille cachée sous un bouton ou coupée par le bord", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json(grille)));
+    render(<CarteMaplibre meteo />);
+    charger();
+    await waitFor(() => expect(zonesAffichees()).not.toHaveLength(0));
+    // La maille de l'ouest (x = 150) est sur l'eau.
+    derniere().queryRenderedFeatures.mockImplementation((point) => ((point as number[])[0] < 200 ? [{}] : []));
+    reposer();
+    expect(donnee(SOURCES.meteoEtiquettes).features.map((f) => f.properties.texte)).toEqual(["22°"]);
+    // Pas de bulle sur l'eau.
+    act(() => derniere().emettre("click", { point: { x: 1, y: 2 }, lngLat: { lat: -24.7, lng: 15.3 } }));
+    expect(screen.queryByText(/44\s°C/)).toBeNull();
+    // Un obstacle posé sur la maille de l'est l'efface aussi.
+    const obstacle = document.createElement("div");
+    obstacle.dataset.obstacleCarte = "";
+    obstacle.getBoundingClientRect = () => ({ left: 230, top: 130, right: 300, bottom: 170, width: 70, height: 40 }) as DOMRect;
+    document.body.append(obstacle);
+    reposer();
+    expect(donnee(SOURCES.meteoEtiquettes).features).toHaveLength(0);
+    obstacle.remove();
+  });
+
+  it("garde les zones en satellite, plus discrètes, et en retire les mailles sur l'eau", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json(grille)));
+    render(<CarteMaplibre meteo />);
+    charger();
+    await waitFor(() => expect(zonesAffichees()).not.toHaveLength(0));
+    derniere().queryRenderedFeatures.mockReturnValue([{}]);
+    reposer();
+    fireEvent.click(screen.getByRole("button", { name: "Couches de la carte" }));
+    fireEvent.click(screen.getByRole("button", { name: "Satellite" }));
+    charger();
+    const opacites = derniere()
+      .couches.filter((c) => /^appli-meteo-zones-[ab]$/.test(c.id))
+      .map((c) => c.paint?.["fill-opacity"]);
+    expect(opacites).toContain(0.6);
+    expect(opacites).toContain(0);
+    // Toutes les mailles sont sur l'eau : plus aucune forme.
+    expect(zonesAffichees()).toHaveLength(0);
+  });
+
+  it("ne redemande la météo qu'en sortant de la zone demandée ou en changeant de zoom", async () => {
     const appel = vi.fn().mockResolvedValue(Response.json(grille));
     vi.stubGlobal("fetch", appel);
     render(<CarteMaplibre meteo />);
     await waitFor(() => expect(appel).toHaveBeenCalledTimes(1));
     const carte = derniere();
-    carte.vue = { ...carte.vue, est: 16.05, ouest: 14.55 };
+    carte.vue = { ...carte.vue, est: 16.3, ouest: 14.8 };
     act(() => carte.emettre("moveend"));
     await new Promise((r) => setTimeout(r, 600));
     expect(appel).toHaveBeenCalledTimes(1);
@@ -320,12 +423,13 @@ describe("météo en direct", () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json(grille)));
     render(<CarteMaplibre meteo />);
     charger();
-    await waitFor(() => expect(donnee(SOURCES.meteoEtiquettes).features).toHaveLength(2));
+    await waitFor(() => expect(zonesAffichees()).not.toHaveLength(0));
+    reposer();
     fireEvent.click(screen.getByRole("button", { name: "Couches de la carte" }));
     fireEvent.click(screen.getByRole("button", { name: "Vent" }));
-    expect(donnee(SOURCES.meteoEtiquettes).features[0].properties.texte).toBe("↑ 15 km/h");
+    expect(donnee(SOURCES.meteoEtiquettes).features[0].properties.texte).toBe("↑ 15\u00A0km/h");
     fireEvent.click(screen.getByRole("checkbox", { name: "Zones de chaleur" }));
-    expect(donnee(SOURCES.meteoZones).features).toHaveLength(0);
+    expect(zonesAffichees()).toHaveLength(0);
     fireEvent.click(screen.getByRole("button", { name: "Satellite" }));
     expect(JSON.stringify(derniere().styles[0].style)).toContain("World_Imagery");
     fireEvent.click(screen.getByRole("button", { name: "Couches de la carte" }));

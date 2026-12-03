@@ -10,6 +10,11 @@ describe("styles de la carte", () => {
     expect(satellite).toMatchObject({ version: 8, glyphs: expect.stringContaining("openfreemap") as unknown });
   });
 
+  it("garde en satellite une couche d'eau invisible, pour ne rien poser sur la mer", () => {
+    const satellite = styleDe("satellite", false) as { layers: { id: string; paint?: Record<string, unknown> }[] };
+    expect(satellite.layers.find((l) => l.id === "eau")).toMatchObject({ "source-layer": "water", paint: { "fill-opacity": 0 } });
+  });
+
   it("crédite Esri sur le satellite, sans préfixe du moteur", () => {
     const satellite = styleDe("satellite", false);
     expect(JSON.stringify(satellite)).toContain("Esri");
@@ -29,5 +34,7 @@ describe("styles de la carte", () => {
     expect(palette(false).lisere).toBe("#FFFFFF");
     expect(palette(true).lisere).toBe("#0B0C0F");
     expect(palette(true).accent).not.toBe(palette(false).accent);
+    expect(palette(true).halo).not.toBe(palette(false).halo);
+    expect(palette(false).etiquettes).toHaveLength(3);
   });
 });

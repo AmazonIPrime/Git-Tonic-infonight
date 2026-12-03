@@ -14,6 +14,7 @@ import {
   points,
   positionGeo,
   precisionGeo,
+  rgba,
   zonesMeteo,
 } from "./geojson";
 
@@ -61,23 +62,30 @@ describe("météo en couches", () => {
   const chaud = pointMeteo(-24.75, 15.25, { temperature: 44, ressenti: 42 });
   const doux = pointMeteo(-24.75, 15.75, { temperature: 22, ressenti: 21 });
 
-  it("colore seulement les mailles à partir de la prudence, bord marqué pour les points chauds", () => {
+  it("dessine des formes par niveau de chaleur (et rien sous la prudence), couleur douce et contour plus foncé", () => {
+    expect(zonesMeteo([doux], 0.5).features).toHaveLength(0);
+    expect(zonesMeteo([], 0.5).features).toHaveLength(0);
     const z = zonesMeteo([chaud, doux], 0.5);
-    expect(z.features).toHaveLength(1);
-    expect(z.features[0].properties).toMatchObject({ i: 0, chaud: true });
-    expect(z.features[0].geometry).toEqual({
-      type: "Polygon",
-      coordinates: [[[15, -25], [15.5, -25], [15.5, -24.5], [15, -24.5], [15, -25]]],
-    });
+    expect(z.features.map((f) => f.properties.niveau)).toEqual([1, 2, 3]);
+    expect(z.features[2].geometry.type).toBe("MultiPolygon");
+    expect(z.features[2].properties.couleur).toBe("rgba(180, 68, 44, 0.34)");
+    expect(z.features[2].properties.bord).toBe("rgba(107, 36, 21, 0.5)");
+    // Écarter la maille chaude (sur l'eau, en satellite) efface ses formes.
+    expect(zonesMeteo([chaud, doux], 0.5, (p) => p === chaud).features).toHaveLength(0);
   });
 
-  it("porte le texte et les couleurs de la couche choisie dans chaque étiquette", () => {
+  it("porte le texte, le ton et l'ordre (plus chaud d'abord) dans chaque étiquette retenue", () => {
     const t = etiquettesMeteo([chaud, doux], "temperature");
     expect(t.features.map((f) => f.properties.texte)).toEqual(["44°", "22°"]);
-    expect(t.features[0].properties).toMatchObject({ i: 0, encre: "#FFFFFF" });
-    expect(t.features[1].properties.encre).toBe("#16150F");
-    expect(etiquettesMeteo([doux], "vent").features[0].properties.texte).toBe("↑ 15 km/h");
+    expect(t.features[0].properties).toMatchObject({ i: 0, ton: 2 });
+    expect(t.features[0].properties.ordre).toBeLessThan(t.features[1].properties.ordre as number);
+    expect(etiquettesMeteo([doux], "vent").features[0].properties.texte).toBe("↑ 15\u00A0km/h");
     expect(etiquettesMeteo([doux], "aucune").features).toHaveLength(0);
+    expect(etiquettesMeteo([chaud, doux], "temperature", (i) => i === 1).features.map((f) => f.properties.texte)).toEqual(["22°"]);
+  });
+
+  it("écrit une couleur hexadécimale avec sa transparence", () => {
+    expect(rgba("#EFC75E", 0.22)).toBe("rgba(239, 199, 94, 0.22)");
   });
 
   it("oriente la flèche du vent sur huit directions", () => {

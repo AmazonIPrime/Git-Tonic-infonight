@@ -26,6 +26,10 @@ export type ProprietesCarte = {
   /** Contenu du panneau d'infos : feuille en bas sur mobile, panneau latéral sur grand écran. */
   panneau?: ReactNode;
   titrePanneau?: string;
+  /** Ligne de la feuille fermée ; par défaut, le résumé météo (ou rien sans météo). */
+  resumePanneau?: ReactNode;
+  /** Ouvre la feuille quand cette valeur change (itinéraire calculé, trajet chargé). */
+  ouvrirPanneau?: string | number | null;
   /** Itinéraire calculé, à l'accent avec un liseré. */
   itineraire?: readonly PointGps[];
   /** Pastilles A (départ) et B (arrivée). */

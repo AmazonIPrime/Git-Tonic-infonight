@@ -1,7 +1,7 @@
 import { renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { pointMeteo } from "@/test/meteo-carte";
-import { requeteMeteo, useMeteoVue, vueAssezChangee } from "./meteo-vue";
+import { doitRedemander, requeteMeteo, useMeteoVue, zoneDemandee } from "./meteo-vue";
 
 const vue = { nord: -24.7, sud: -24.72, est: 15.32, ouest: 15.3 };
 const grille = (enDirect = true) => ({ pas: 0.1, points: [pointMeteo(-24.75, 15.35)], manquants: 0, enDirect });
@@ -14,18 +14,25 @@ describe("requeteMeteo", () => {
   });
 });
 
-describe("vueAssezChangee", () => {
+describe("zone demandée", () => {
   const large = { nord: 0, sud: -10, est: 20, ouest: 10 };
 
-  it("demande la première vue puis ignore les petits glissers", () => {
-    expect(vueAssezChangee(null, large)).toBe(true);
-    expect(vueAssezChangee(large, { ...large, est: 21, ouest: 11 })).toBe(false);
-    expect(vueAssezChangee(large, { ...large, nord: 1, sud: -9 })).toBe(false);
+  it("élargit la vue d'un quart de chaque côté, sans sortir du monde", () => {
+    expect(zoneDemandee(large)).toEqual({ nord: 2.5, sud: -12.5, est: 22.5, ouest: 7.5 });
+    expect(zoneDemandee({ nord: 84, sud: -84, est: 179, ouest: -179 })).toEqual({ nord: 85, sud: -85, est: 180, ouest: -180 });
   });
 
-  it("redemande après un vrai déplacement ou un zoom", () => {
-    expect(vueAssezChangee(large, { ...large, est: 23, ouest: 13 })).toBe(true);
-    expect(vueAssezChangee(large, { nord: -4, sud: -6, est: 16, ouest: 14 })).toBe(true);
+  it("ne redemande rien tant que la vue reste dans la zone et que le zoom bouge peu", () => {
+    const zone = { bornes: zoneDemandee(large), zoom: 8 };
+    expect(doitRedemander(null, large, 8)).toBe(true);
+    expect(doitRedemander(zone, { nord: 2, sud: -8, est: 22, ouest: 12 }, 8.9)).toBe(false);
+  });
+
+  it("redemande en sortant de la zone ou en changeant de zoom de plus d'un niveau", () => {
+    const zone = { bornes: zoneDemandee(large), zoom: 8 };
+    expect(doitRedemander(zone, { nord: 0, sud: -10, est: 24, ouest: 14 }, 8)).toBe(true);
+    expect(doitRedemander(zone, large, 9.5)).toBe(true);
+    expect(doitRedemander(zone, large, 6.5)).toBe(true);
   });
 });
 

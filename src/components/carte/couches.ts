@@ -2,8 +2,10 @@
 import {
   categorieUv,
   CATEGORIES_UV,
+  chaleurRetenue,
   directionCardinale,
   forceBeaufort,
+  NIVEAU_POINT_CHAUD,
   niveauChaleur,
   niveauVent,
   NIVEAUX_CHALEUR,
@@ -30,59 +32,73 @@ export const COUCHES: { id: Couche; nom: string }[] = [
   { id: "aucune", nom: "Aucune" },
 ];
 
-/** Couleurs des niveaux de chaleur (normal à danger extrême), avec un texte lisible dessus. */
+/** Couleurs des niveaux de chaleur (normal à danger extrême) : zones de chaleur et légende. */
 export const COULEURS_CHALEUR = ["#FFFDF8", "#EFC75E", "#E3924A", "#B4442C", "#6B2415"];
-/** Couleurs conventionnelles de l'indice UV (OMS). */
-const COULEURS_UV = ["#4eb400", "#f7e400", "#f85900", "#d8001d", "#6b49c8"];
-const COULEURS_VENT = ["#FFFDF8", "#E3924A", "#B4442C"];
-/** Fonds qui portent un texte blanc ; le texte est encre sur les autres (vert et orange UV compris, où le blanc tombait à 2,67 et 3,27). */
-const SOMBRES = new Set(["#B4442C", "#6B2415", "#d8001d", "#6b49c8"]);
 
-export type Etiquette = { texte: string; fond: string; texteClair: boolean; rotation?: number };
+/** Espace insécable : un nombre et son unité ne sont jamais coupés en fin de ligne (« 31 °C », « 58 km/h »). */
+export const INSECABLE = "\u00A0";
+
+/** Ton d'une étiquette : 0 neutre, 1 prudence, 2 danger (couleur du texte, lisible en clair, en sombre et sur satellite). */
+export type Ton = 0 | 1 | 2;
+export type Etiquette = {
+  texte: string;
+  ton: Ton;
+  /** Plus grand = plus important : gardée en priorité quand les étiquettes se chevauchent. */
+  priorite: number;
+  /** Cap (degrés) vers lequel souffle le vent. */
+  rotation?: number;
+};
 
 const entier = (v: number) => Math.round(v).toString();
+const decimal = (v: number) => v.toLocaleString("fr-FR", { maximumFractionDigits: 1 });
+/** Niveaux de chaleur 0 à 4 ramenés à trois tons : prudence (1 et 2), danger (3 et 4). */
+const tonChaleur = (niveau: number): Ton => (niveau >= NIVEAU_POINT_CHAUD ? 2 : Math.min(niveau, 1) as Ton);
+/** UV : élevé en prudence, très élevé et extrême en danger (catégories OMS). */
+const tonUv = (uv: number): Ton => Math.max(0, Math.min(2, categorieUv(uv) - 1)) as Ton;
 
-function etiquetteBrute(p: PointMeteo, couche: Exclude<Couche, "aucune">): Omit<Etiquette, "texteClair"> {
+function etiquetteBrute(p: PointMeteo, couche: Exclude<Couche, "aucune">): Etiquette | null {
   switch (couche) {
     case "temperature":
-      return { texte: `${entier(p.temperature)}°`, fond: COULEURS_CHALEUR[niveauChaleur(p)] };
+      return { texte: `${entier(p.temperature)}°`, ton: tonChaleur(niveauChaleur(p)), priorite: chaleurRetenue(p) };
     case "ressenti":
-      return { texte: `${entier(p.ressenti)}°`, fond: COULEURS_CHALEUR[niveauChaleur(p)] };
+      return { texte: `${entier(p.ressenti)}°`, ton: tonChaleur(niveauChaleur(p)), priorite: chaleurRetenue(p) };
     case "vent":
       // La direction donnée est celle d'où vient le vent : la flèche pointe là où il souffle.
-      return { texte: `${entier(p.vent)} km/h`, fond: COULEURS_VENT[niveauVent(p.vent)], rotation: (p.direction + 180) % 360 };
+      return { texte: `${entier(p.vent)}${INSECABLE}km/h`, ton: niveauVent(p.vent) as Ton, priorite: p.vent, rotation: (p.direction + 180) % 360 };
     case "humidite":
-      return { texte: `${entier(p.humidite)} %`, fond: "#FFFDF8" };
+      return { texte: `${entier(p.humidite)}${INSECABLE}%`, ton: 0, priorite: p.humidite };
     case "uv":
-      return { texte: `UV ${entier(p.uv)}`, fond: COULEURS_UV[categorieUv(p.uv)] };
+      // Un UV nul (la nuit) n'apprend rien : pas d'étiquette.
+      return Math.round(p.uv) === 0 ? null : { texte: `UV${INSECABLE}${entier(p.uv)}`, ton: tonUv(p.uv), priorite: p.uv };
     case "precipitation":
-      return { texte: `${p.precipitation.toLocaleString("fr-FR")} mm`, fond: p.precipitation > 0 ? "#D6E4EC" : "#FFFDF8" };
+      return p.precipitation > 0 ? { texte: `${decimal(p.precipitation)}${INSECABLE}mm`, ton: 0, priorite: p.precipitation } : null;
   }
 }
 
-/** Texte et couleur de l'étiquette d'une maille pour la couche choisie ; null si aucune couche. */
+/** Texte, ton et priorité de l'étiquette d'une maille pour la couche choisie ; null si rien d'utile à afficher. */
 export function etiquette(p: PointMeteo, couche: Couche): Etiquette | null {
-  if (couche === "aucune") return null;
-  const e = etiquetteBrute(p, couche);
-  return { ...e, texteClair: SOMBRES.has(e.fond) };
+  return couche === "aucune" ? null : etiquetteBrute(p, couche);
 }
 
 const heure = (iso: string) => new Date(iso).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
 
-/** Lignes de détail d'une maille, dans l'ordre de lecture pour quelqu'un d'épuisé : le danger d'abord. */
-export function detailPoint(p: PointMeteo): { libelle: string; valeur: string }[] {
+/**
+ * Lignes de la bulle d'une maille touchée, dans l'ordre de lecture pour quelqu'un d'épuisé : le danger d'abord.
+ * Une valeur sans intérêt est dite en clair (« nuit ») ou omise (pluie nulle).
+ */
+export function detailPoint(p: PointMeteo, nuit = false): { libelle: string; valeur: string }[] {
   const beaufort = forceBeaufort(p.vent);
-  return [
+  const lignes = [
     { libelle: "Chaleur", valeur: NIVEAUX_CHALEUR[niveauChaleur(p)] },
-    { libelle: "Température", valeur: `${p.temperature.toLocaleString("fr-FR")} °C` },
-    { libelle: "Ressenti", valeur: `${p.ressenti.toLocaleString("fr-FR")} °C` },
-    { libelle: "Vent", valeur: `${entier(p.vent)} km/h du ${directionCardinale(p.direction)} (force ${beaufort.force}, ${beaufort.nom})` },
-    { libelle: "Rafales", valeur: `${entier(p.rafales)} km/h` },
-    { libelle: "Humidité", valeur: `${entier(p.humidite)} %` },
-    { libelle: "UV", valeur: `${entier(p.uv)} (${CATEGORIES_UV[categorieUv(p.uv)]})` },
-    { libelle: "Pluie", valeur: `${p.precipitation.toLocaleString("fr-FR")} mm` },
-    { libelle: "Relevé", valeur: heure(p.releveA) },
+    { libelle: "Température", valeur: `${decimal(p.temperature)}${INSECABLE}°C` },
+    { libelle: "Ressenti", valeur: `${decimal(chaleurRetenue(p))}${INSECABLE}°C` },
+    { libelle: "Vent", valeur: `${entier(p.vent)}${INSECABLE}km/h du ${directionCardinale(p.direction)}, force ${beaufort.force}` },
+    { libelle: "Rafales", valeur: `${entier(p.rafales)}${INSECABLE}km/h` },
+    { libelle: "UV", valeur: nuit ? "— nuit" : `${entier(p.uv)} (${CATEGORIES_UV[categorieUv(p.uv)]})` },
   ];
+  if (p.precipitation > 0) lignes.push({ libelle: "Pluie", valeur: `${decimal(p.precipitation)}${INSECABLE}mm` });
+  lignes.push({ libelle: "Relevé", valeur: heure(p.releveA) });
+  return lignes;
 }
 
 export { heure as formaterHeure };

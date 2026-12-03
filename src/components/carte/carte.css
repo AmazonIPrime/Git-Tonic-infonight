@@ -61,3 +61,59 @@ html .maplibregl-ctrl-attrib-button:focus-visible {
     left: 25.5rem;
   }
 }
+
+/* Bulle d'une maille météo : boîte façon Bertillon (14 px, filet fin), chiffres tabulaires, lisible en clair et en sombre. */
+html .popup-meteo .maplibregl-popup-content {
+  padding: 0.75rem 2.25rem 0.75rem 0.875rem;
+  border: 1px solid var(--ligne);
+  border-radius: 0.875rem;
+  background-color: var(--surface);
+  color: var(--encre);
+  box-shadow: var(--shadow-md);
+  font-size: 0.875rem;
+  line-height: 1.35;
+}
+html .popup-meteo.maplibregl-popup-anchor-bottom .maplibregl-popup-tip,
+html .popup-meteo.maplibregl-popup-anchor-bottom-left .maplibregl-popup-tip,
+html .popup-meteo.maplibregl-popup-anchor-bottom-right .maplibregl-popup-tip {
+  border-top-color: var(--surface);
+}
+html .popup-meteo.maplibregl-popup-anchor-top .maplibregl-popup-tip,
+html .popup-meteo.maplibregl-popup-anchor-top-left .maplibregl-popup-tip,
+html .popup-meteo.maplibregl-popup-anchor-top-right .maplibregl-popup-tip {
+  border-bottom-color: var(--surface);
+}
+html .popup-meteo.maplibregl-popup-anchor-left .maplibregl-popup-tip {
+  border-right-color: var(--surface);
+}
+html .popup-meteo.maplibregl-popup-anchor-right .maplibregl-popup-tip {
+  border-left-color: var(--surface);
+}
+html .popup-meteo .maplibregl-popup-close-button {
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 0.875rem;
+  color: var(--encre-2);
+  font-size: 1.25rem;
+}
+html .popup-meteo .maplibregl-popup-close-button:hover {
+  background-color: var(--creux);
+}
+.bulle-meteo-titre {
+  margin-bottom: 0.375rem;
+  font-weight: 600;
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+}
+.bulle-meteo dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.125rem 0.75rem;
+}
+.bulle-meteo dt {
+  color: var(--encre-3);
+}
+.bulle-meteo dd {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}

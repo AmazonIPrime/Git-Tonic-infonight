@@ -1,11 +1,16 @@
 /** Données GeoJSON des couches de l'appli (tracés, position, météo). Fonctions pures : testables sans moteur de carte. */
-import { NIVEAU_POINT_CHAUD, niveauChaleur, type PointMeteo } from "@/lib/domain/meteo-carte";
+import { chaleurRetenue, SEUILS_CHALEUR_C, type PointMeteo } from "@/lib/domain/meteo-carte";
 import { RAYON_TERRE_M, type PointGps } from "@/lib/domain/trajet";
 import { COULEURS_CHALEUR, etiquette, type Couche } from "./couches";
+import { grilleDepuisPoints, isobandes } from "./isobandes";
 import type { TraceCarte } from "./types";
 
 type Coord = [number, number];
-type Geometrie = { type: "Point"; coordinates: Coord } | { type: "LineString"; coordinates: Coord[] } | { type: "Polygon"; coordinates: Coord[][] };
+type Geometrie =
+  | { type: "Point"; coordinates: Coord }
+  | { type: "LineString"; coordinates: Coord[] }
+  | { type: "Polygon"; coordinates: Coord[][] }
+  | { type: "MultiPolygon"; coordinates: Coord[][][] };
 export type Proprietes = Record<string, string | number | boolean>;
 export type Entite = { type: "Feature"; geometry: Geometrie; properties: Proprietes };
 export type Collection = { type: "FeatureCollection"; features: Entite[] };
@@ -68,24 +73,35 @@ export function precisionGeo(position: PointGps | null | undefined, precisionM: 
   return position && precisionM && precisionM > 0 ? collection([cercleMetres(position, precisionM)]) : collection();
 }
 
-/** Zones de chaleur : un carré par maille à partir du niveau « prudence », bord épais pour les points chauds. */
-export function zonesMeteo(liste: readonly PointMeteo[], pas: number): Collection {
-  const demi = pas / 2;
-  const features: Entite[] = [];
-  liste.forEach((p, i) => {
-    const niveau = niveauChaleur(p);
-    if (niveau === 0) return;
-    const [o, e, s, n] = [p.lon - demi, p.lon + demi, p.lat - demi, p.lat + demi];
-    const carre: Coord[] = [
-      [o, s],
-      [e, s],
-      [e, n],
-      [o, n],
-      [o, s],
-    ];
-    features.push(entite({ type: "Polygon", coordinates: [carre] }, { i, couleur: COULEURS_CHALEUR[niveau], chaud: niveau >= NIVEAU_POINT_CHAUD }));
-  });
-  return collection(features);
+/** Alpha du remplissage et du contour par niveau de chaleur (1 à 4) : doux, plus marqué quand le danger monte. */
+const ALPHA_ZONES = [0, 0.22, 0.28, 0.34, 0.4];
+const ALPHA_BORDS = [0, 0.35, 0.4, 0.5, 0.6];
+
+/** Couleur hexadécimale (#RRGGBB) avec transparence, lue telle quelle par MapLibre. */
+export function rgba(hex: string, alpha: number): string {
+  const n = Number.parseInt(hex.slice(1), 16);
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
+}
+
+/**
+ * Zones de chaleur en formes lissées : une isobande par niveau (seuils du NWS sur la chaleur retenue), un
+ * MultiPolygon chacune. `exclure` écarte une maille (sur l'eau, en satellite) : la forme s'arrête à son bord.
+ */
+export function zonesMeteo(liste: readonly PointMeteo[], pas: number, exclure: (p: PointMeteo) => boolean = () => false): Collection {
+  const grille = grilleDepuisPoints(liste, pas, (p) => (exclure(p) ? Number.NaN : chaleurRetenue(p)));
+  if (!grille) return collection();
+  return collection(
+    isobandes(grille, SEUILS_CHALEUR_C).map(({ niveau, polygones }) =>
+      entite(
+        { type: "MultiPolygon", coordinates: polygones },
+        {
+          niveau,
+          couleur: rgba(COULEURS_CHALEUR[niveau], ALPHA_ZONES[niveau]),
+          bord: rgba(COULEURS_CHALEUR[Math.min(niveau + 1, 4)], ALPHA_BORDS[niveau]),
+        },
+      ),
+    ),
+  );
 }
 
 const FLECHES = ["↑", "↗", "→", "↘", "↓", "↙", "←", "↖"];
@@ -95,14 +111,17 @@ export function fleche(rotation: number): string {
   return FLECHES[Math.round((((rotation % 360) + 360) % 360) / 45) % 8];
 }
 
-/** Étiquettes de la couche choisie : texte et couleurs portés par chaque point, changer de couche ne fait qu'un setData. */
-export function etiquettesMeteo(liste: readonly PointMeteo[], couche: Couche): Collection {
+/**
+ * Étiquettes de la couche choisie (texte, ton, ordre de priorité), pour les mailles retenues par `garder`
+ * (sur la terre, dans la zone utile de l'écran). Changer de couche ne fait qu'un setData.
+ */
+export function etiquettesMeteo(liste: readonly PointMeteo[], couche: Couche, garder: (i: number) => boolean = () => true): Collection {
   const features: Entite[] = [];
   liste.forEach((p, i) => {
-    const e = etiquette(p, couche);
+    const e = garder(i) ? etiquette(p, couche) : null;
     if (!e) return;
     const texte = e.rotation === undefined ? e.texte : `${fleche(e.rotation)} ${e.texte}`;
-    features.push(entite({ type: "Point", coordinates: coord(p) }, { i, texte, fond: e.fond, encre: e.texteClair ? "#FFFFFF" : "#16150F" }));
+    features.push(entite({ type: "Point", coordinates: coord(p) }, { i, texte, ton: e.ton, ordre: -e.priorite }));
   });
   return collection(features);
 }

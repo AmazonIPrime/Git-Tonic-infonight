@@ -12,10 +12,17 @@ export const HAUTEUR_FEUILLE_FERMEE = "4.5rem";
  * Panneau d'infos posé sur la carte : feuille en bas de l'écran sur téléphone, fermée en une ligne au départ
  * pour laisser la carte au pouce ; panneau latéral ouvert sur grand écran.
  */
-export function Panneau({ titre, resume, children }: Readonly<{ titre: string; resume: ReactNode; children: ReactNode }>) {
+export function Panneau({ titre, resume, ouvrirSur, children }: Readonly<{ titre: string; resume: ReactNode; ouvrirSur?: string | number | null; children: ReactNode }>) {
   const [ouvert, setOuvert] = useState(grandEcran);
+  // Une nouvelle valeur (itinéraire calculé, trajet chargé) ouvre la feuille : ajustement pendant le rendu.
+  const [declencheur, setDeclencheur] = useState(ouvrirSur);
+  if (ouvrirSur !== declencheur) {
+    setDeclencheur(ouvrirSur);
+    if (ouvrirSur !== undefined && ouvrirSur !== null) setOuvert(true);
+  }
   return (
     <section
+      data-obstacle-carte=""
       aria-label={titre}
       className={cx(
         "absolute inset-x-2 bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-30 flex flex-col rounded-3xl border border-ligne bg-surface text-encre shadow-xl",
@@ -28,8 +35,10 @@ export function Panneau({ titre, resume, children }: Readonly<{ titre: string; r
         type="button"
         aria-expanded={ouvert}
         onClick={() => setOuvert(!ouvert)}
-        className="flex min-h-14 w-full shrink-0 items-center gap-3 rounded-t-3xl rounded-b-none bg-transparent px-4 py-2 text-left font-normal hover:bg-transparent focus-visible:outline-offset-[-2px] md:rounded-t-2xl"
+        className="relative flex min-h-14 w-full shrink-0 items-center gap-3 rounded-t-3xl rounded-b-none bg-transparent px-4 py-2 text-left font-normal hover:bg-transparent focus-visible:outline-offset-[-2px] md:rounded-t-2xl"
       >
+        {/* Poignée : la feuille s'ouvre d'un toucher sur toute la ligne. */}
+        <span aria-hidden="true" className="absolute top-1.5 left-1/2 h-1 w-9 -translate-x-1/2 rounded-full bg-ligne-forte/60 md:hidden" />
         <span className="flex min-w-0 flex-1 items-baseline gap-2">
           <span className="shrink-0 text-base font-semibold tracking-[-0.01em]">{titre}</span>
           <span className="truncate text-sm text-encre-3">{resume}</span>
