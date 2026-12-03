@@ -18,12 +18,12 @@ function icone(p: PointMeteo, couche: Couche) {
   const e = etiquette(p, couche);
   if (!e) return null;
   const fleche = e.rotation === undefined ? "" : `<span style="display:inline-block;transform:rotate(${e.rotation}deg)" aria-hidden="true">↑</span> `;
-  const couleurTexte = e.texteClair ? "#ffffff" : "#111111";
+  const couleurTexte = e.texteClair ? "#FFFFFF" : "#16150F";
   // Étiquette centrée sur la maille quelle que soit sa largeur.
   const style = `position:absolute;transform:translate(-50%,-50%);background:${e.fond};color:${couleurTexte}`;
   return divIcon({
     className: "",
-    html: `<span class="etiquette-meteo inline-block whitespace-nowrap rounded-md border border-black/40 px-1.5 py-0.5 text-sm font-bold shadow" style="${style}">${fleche}${e.texte}</span>`,
+    html: `<span class="etiquette-meteo inline-block whitespace-nowrap rounded-md px-1.5 py-0.5 text-sm font-semibold tabular-nums shadow-sm ring-1 ring-black/15" style="${style}">${fleche}${e.texte}</span>`,
     iconSize: [0, 0],
   });
 }

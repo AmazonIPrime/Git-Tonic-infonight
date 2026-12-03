@@ -9,16 +9,24 @@ describe("CarteLeaflet", () => {
       <CarteLeaflet
         position={{ lat: -24.7, lon: 15.3 }}
         points={[{ lat: -24.7, lon: 15.3 }, { lat: -24.71, lon: 15.31 }]}
-        lieux={[{ id: 1, nom: "Camp de base", type: "camp", lat: -24.69, lon: 15.29 }]}
+        lieux={[
+          { id: 1, nom: "Camp de base", type: "camp", lat: -24.69, lon: 15.29 },
+          { id: 2, nom: "Piste nord", type: "helisurface", lat: -24.65, lon: 15.25 },
+        ]}
         traces={[{ id: 9, points: [{ lat: -24.6, lon: 15.2 }, { lat: -24.61, lon: 15.21 }] }]}
         centrerSur={{ lat: -24.7, lon: 15.3 }}
         surClic={vi.fn()}
       />,
     );
     expect(screen.getByText(/contributeurs OpenStreetMap/)).toBeInTheDocument();
-    expect(screen.getByText("Camp de base")).toBeInTheDocument();
-    // 2 tracés (trajet en cours + trace enregistrée) et 4 cercles (2 points, 1 lieu, 1 position).
-    expect(container.querySelectorAll("path.leaflet-interactive")).toHaveLength(6);
+    // Le type du lieu est écrit dans l'étiquette, pas seulement porté par la couleur.
+    expect(screen.getByText("Camp de base").parentElement).toHaveTextContent("Camp · Camp de base");
+    expect(screen.getByText("Piste nord").parentElement).toHaveTextContent("Hélisurface · Piste nord");
+    // 2 tracés (trajet en cours + trace enregistrée) et 3 cercles (2 points, 1 position) ; les lieux sont des marqueurs à forme.
+    expect(container.querySelectorAll("path.leaflet-interactive")).toHaveLength(5);
+    const marqueurs = container.querySelectorAll(".leaflet-marker-icon");
+    expect(marqueurs).toHaveLength(2);
+    expect(marqueurs[1]).toHaveTextContent("H");
   });
 });
 
@@ -53,7 +61,8 @@ describe("CarteLeaflet avec la météo", () => {
     await waitFor(() => expect(screen.getByText("44°")).toBeInTheDocument());
     fireEvent.click(screen.getByRole("button", { name: "Couches de la carte" }));
     fireEvent.click(screen.getByRole("button", { name: "Vent" }));
-    expect(screen.getAllByText("15 km/h")).toHaveLength(2);
+    // Deux étiquettes de vent sur la carte, plus la boîte « Vent max » du panneau.
+    expect(screen.getAllByText("15 km/h")).toHaveLength(3);
     fireEvent.click(screen.getByRole("checkbox", { name: "Zones de chaleur" }));
     expect(container.querySelectorAll("path.leaflet-interactive")).toHaveLength(0);
     fireEvent.click(screen.getByRole("button", { name: "Satellite" }));

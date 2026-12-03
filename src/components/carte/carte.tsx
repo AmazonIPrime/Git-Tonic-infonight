@@ -8,7 +8,7 @@ import dynamic from "next/dynamic";
  */
 export const Carte = dynamic(() => import("./carte-leaflet"), {
   ssr: false,
-  loading: () => <p className="h-[60vh] w-full rounded border p-4">Chargement de la carte…</p>,
+  loading: () => <p className="grid h-full min-h-[60vh] w-full place-items-center rounded-2xl border border-ligne bg-creux text-encre-2">Chargement de la carte…</p>,
 });
 
 export type { ProprietesCarte, TraceCarte } from "./types";

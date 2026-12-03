@@ -47,6 +47,9 @@ describe("Planificateur", () => {
     expect(screen.getByText(/2 points · 1,1 km/)).toBeInTheDocument();
     const champ = document.querySelector<HTMLInputElement>('input[name="points"]');
     expect(JSON.parse(champ?.value ?? "[]")).toHaveLength(2);
+    // Le bouton du kit vaut « button » par défaut : l'envoi du formulaire exige type="submit".
+    expect(screen.getByRole("button", { name: "Enregistrer le trajet" })).toHaveAttribute("type", "submit");
+    expect(screen.getByLabelText("Nom du trajet")).toBeRequired();
     fireEvent.click(screen.getByRole("button", { name: "Retirer le dernier point" }));
     expect(screen.getByText(/1 point ·/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Tout effacer" }));
@@ -58,6 +61,8 @@ describe("Planificateur", () => {
     fireEvent.click(screen.getByRole("button", { name: "Poser un lieu" }));
     act(() => toucher(-24.70001, 15.3));
     expect(screen.getByText("Lieu en -24.70001, 15.30000")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Enregistrer le lieu" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Enregistrer le lieu" })).toHaveAttribute("type", "submit");
+    expect(screen.getByRole("button", { name: "Poser un lieu" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByLabelText("Type")).toHaveValue("camp");
   });
 });

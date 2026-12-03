@@ -1,14 +1,13 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import PageAccueil from "./page";
 
+vi.mock("./accueil", () => ({ ContenuAccueil: () => <p>carte</p> }));
+
 describe("page d'accueil", () => {
-  it("présente le projet, ses trois axes et un lien vers chaque chantier", () => {
+  it("garde un titre pour les lecteurs d'écran et rend la carte", () => {
     render(<PageAccueil />);
-    expect(screen.getByRole("heading", { level: 1, name: "Assistance numérique de l'explorateur" })).toBeInTheDocument();
-    expect(screen.getAllByRole("heading", { level: 2 })).toHaveLength(3);
-    for (const href of ["/cockpit", "/sante", "/protocoles", "/sortie", "/trajet", "/qg"]) {
-      expect(screen.getAllByRole("link").some((l) => l.getAttribute("href") === href)).toBe(true);
-    }
+    expect(screen.getByRole("heading", { level: 1, name: "Assistance numérique de l’explorateur" })).toHaveClass("sr-only");
+    expect(screen.getByText("carte")).toBeInTheDocument();
   });
 });

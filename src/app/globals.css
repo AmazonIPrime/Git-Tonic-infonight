@@ -1,24 +1,452 @@
 @import "tailwindcss";
 
+/*
+ * Thème « Boîtes » (pôle UI) : le langage des boîtes de Bertillon (sections en boîte de 18 px, cartes de 14 px,
+ * filets fins, pilules d'état, ombre douce), en clair pour se lire en plein soleil, accent cobalt.
+ * - Clair par défaut. prefers-color-scheme n'est PAS écouté.
+ * - Les teintes Tailwind red-100/600/700/900, orange-500, amber-500, green-600/700, neutral-400/500 et blue-700,
+ *   déjà employées par les pages des chantiers, sont REMAPPÉES : rouge (danger), ambre (prudence), vert (OK).
+ *   Dans du code neuf, écrire danger, prudence, accent-*, jamais red/amber/green.
+ * - « rounded » (nu) lit --radius ; border-2/4/8 lisent --border-width-2/4/8 ; font-bold lit --font-weight-bold.
+ * - Le kit src/components/ui n'emploie jamais la classe nue « rounded » : elle sert de marqueur aux
+ *   boîtes des chantiers, que la couche base habille plus bas.
+ */
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: light;
+  --fond: #f4f5f7;
+  --surface: #ffffff;
+  --creux: #eef0f3;
+  --ligne: #e3e5ea;
+  --ligne-forte: #6b7280;
+  --encre: #0b0c0f;
+  --encre-2: #3a3f4a;
+  --encre-3: #575d69;
+  --accent-50: #eef3ff;
+  --accent-100: #dbe5ff;
+  --accent-300: #9db6ff;
+  --accent-500: #3d6bf5;
+  --accent-700: #1f4fd6;
+  --accent-800: #1a41b0;
+  --accent-900: #15348a;
+  --sur-accent: #ffffff;
+  --danger: #b42318;
+  --danger-aplat: #b42318;
+  --danger-fonce: #912018;
+  --danger-fond: #fdeceb;
+  --prudence: #d18a00;
+  --prudence-texte: #7a4300;
+  --prudence-fond: #fff4d6;
+  --ok-fond: #e5f6ec;
+  --statut-ok: #11703f;
+  /* Signal « vas-y » (bg-green-600 du test de vigilance du QG) : plus clair et plus vif que le gris d'attente (neutral-500). */
+  --signal-ok: #1e9150;
+  --neutre-400: #9ca3af;
+  --neutre-500: #6b7280;
+  --hauteur-barre: 3.5rem;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-}
-
-@media (prefers-color-scheme: dark) {
+@media (width >= 48rem) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --hauteur-barre: 4rem;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+/* Écran bas (téléphone de 640 à 760 px de haut, paysage) : le menu rapide se resserre pour tenir sans défiler. */
+@custom-variant court (@media (max-height: 47.5rem));
+
+@theme inline {
+  --font-sans: "Inter Variable", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-titre: var(--font-sans);
+
+  --color-fond: var(--fond);
+  --color-surface: var(--surface);
+  --color-creux: var(--creux);
+  --color-ligne: var(--ligne);
+  --color-ligne-forte: var(--ligne-forte);
+  --color-encre: var(--encre);
+  --color-encre-2: var(--encre-2);
+  --color-encre-3: var(--encre-3);
+  --color-accent-50: var(--accent-50);
+  --color-accent-100: var(--accent-100);
+  --color-accent-300: var(--accent-300);
+  --color-accent-500: var(--accent-500);
+  --color-accent-700: var(--accent-700);
+  --color-accent-800: var(--accent-800);
+  --color-accent-900: var(--accent-900);
+  --color-sur-accent: var(--sur-accent);
+  --color-danger: var(--danger);
+  --color-danger-aplat: var(--danger-aplat);
+  --color-danger-fonce: var(--danger-fonce);
+  --color-danger-fond: var(--danger-fond);
+  --color-prudence: var(--prudence);
+  --color-prudence-texte: var(--prudence-texte);
+  --color-prudence-fond: var(--prudence-fond);
+  --color-ok-fond: var(--ok-fond);
+  --color-statut-ok: var(--statut-ok);
+
+  --color-background: var(--surface);
+  --color-foreground: var(--encre);
+
+  /* Couleurs Tailwind déjà employées par les pages des chantiers, ramenées à la palette. */
+  --color-red-100: var(--danger-fond);
+  --color-red-600: var(--danger);
+  --color-red-700: var(--danger-fonce);
+  --color-red-900: var(--danger-fonce);
+  --color-orange-500: var(--prudence);
+  --color-amber-500: var(--prudence);
+  --color-green-600: var(--signal-ok);
+  --color-green-700: var(--statut-ok);
+  --color-neutral-400: var(--neutre-400);
+  --color-neutral-500: var(--neutre-500);
+  --color-blue-700: var(--accent-700);
+}
+
+@theme static {
+  /* Bertillon : boutons 11-12 px, cartes 14 px, sections 18 px, feuilles et menus 24 px, pilules 999 px. */
+  --radius: 0.75rem;
+  --radius-sm: 0.375rem;
+  --radius-md: 0.5625rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 0.875rem;
+  --radius-2xl: 1.125rem;
+  --radius-3xl: 1.5rem;
+
+  --border-width-2: 1px;
+  --border-width-4: 2px;
+  --border-width-8: 4px;
+
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 600;
+
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.4;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.45;
+  --text-base: 1.0625rem;
+  --text-base--line-height: 1.55;
+  --text-lg: 1.1875rem;
+  --text-lg--line-height: 1.45;
+  --text-lg--letter-spacing: -0.005em;
+  --text-xl: 1.375rem;
+  --text-xl--line-height: 1.3;
+  --text-xl--letter-spacing: -0.01em;
+  --text-2xl: 1.75rem;
+  --text-2xl--line-height: 1.2;
+  --text-2xl--letter-spacing: -0.02em;
+  --text-3xl: 2rem;
+  --text-3xl--line-height: 1.15;
+  --text-3xl--letter-spacing: -0.022em;
+  --text-4xl: 2.5rem;
+  --text-4xl--line-height: 1.1;
+  --text-4xl--letter-spacing: -0.028em;
+  --text-5xl: 3.25rem;
+  --text-5xl--line-height: 1.05;
+  --text-5xl--letter-spacing: -0.035em;
+
+  --shadow-xs: 0 1px 0 rgb(11 12 15 / 0.04);
+  --shadow-sm: 0 1px 2px 0 rgb(11 12 15 / 0.06);
+  --shadow-md: 0 10px 30px -12px rgb(11 12 15 / 0.18), 0 1px 2px rgb(11 12 15 / 0.04);
+  --shadow-lg: 0 14px 36px -14px rgb(11 12 15 / 0.26), 0 2px 4px rgb(11 12 15 / 0.05);
+  --shadow-xl: 0 20px 48px -16px rgb(11 12 15 / 0.3), 0 2px 6px rgb(11 12 15 / 0.06);
+  --shadow-2xl: 0 28px 64px -18px rgb(11 12 15 / 0.36);
+
+  --ease-sortie: cubic-bezier(0.2, 0, 0, 1);
+  --default-transition-duration: 150ms;
+  --default-transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+
+@layer base {
+  /* Preflight met currentColor : sans ceci, chaque « border » des chantiers serait noir. */
+  *,
+  ::before,
+  ::after,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--ligne);
+  }
+
+  html {
+    background-color: var(--fond);
+    color: var(--encre);
+    scroll-padding-top: var(--hauteur-barre);
+    scrollbar-gutter: stable;
+    -webkit-tap-highlight-color: transparent;
+    text-size-adjust: 100%;
+  }
+  html:has(dialog:modal) {
+    overflow: hidden;
+  }
+  body {
+    font-family: var(--font-sans);
+    font-size: 1.0625rem;
+    line-height: 1.55;
+    font-variant-numeric: tabular-nums;
+  }
+  ::selection {
+    background-color: var(--accent-100);
+    color: var(--accent-900);
+  }
+
+  h1 {
+    letter-spacing: -0.025em;
+    text-wrap: balance;
+  }
+  h2,
+  h3 {
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+  }
+  p,
+  li,
+  dd {
+    text-wrap: pretty;
+  }
+  hr {
+    border-color: var(--ligne);
+  }
+  dt {
+    color: var(--encre-2);
+  }
+  li::marker {
+    color: var(--encre-3);
+  }
+
+  a {
+    color: var(--accent-700);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.22em;
+    text-decoration-color: color-mix(in oklab, currentColor 45%, transparent);
+  }
+  /* Lien nu dans du texte : souligné (accent contre encre : la couleur seule ne suffit pas). */
+  a:not([class]) {
+    text-decoration-line: underline;
+  }
+  a:hover {
+    text-decoration-color: currentColor;
+  }
+  /* Lien habillé en bouton ou en tuile par un chantier (protocoles : <Link className={BOUTON}>, 404 : « rounded-xl border-4 »). */
+  a:where(:is([class~="rounded"], [class~="rounded-sm"], [class~="rounded-md"], [class~="rounded-lg"], [class~="rounded-xl"], [class~="rounded-2xl"], [class~="rounded-3xl"]):is([class~="border"], [class~="border-2"], [class~="border-4"])) {
+    color: var(--encre);
+    text-decoration-line: none;
+    background-color: var(--surface);
+    border-color: var(--ligne-forte);
+    min-block-size: 2.75rem;
+  }
+  a:where(:is([class~="rounded"], [class~="rounded-sm"], [class~="rounded-md"], [class~="rounded-lg"], [class~="rounded-xl"], [class~="rounded-2xl"], [class~="rounded-3xl"]):is([class~="border"], [class~="border-2"], [class~="border-4"])):hover {
+    background-color: var(--creux);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent-700);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 4px var(--surface);
+  }
+
+  /* Champs texte (jamais les cases, radios, curseurs, champs cachés ni boutons). */
+  input:where(:not([type="checkbox"], [type="radio"], [type="hidden"], [type="range"], [type="color"], [type="file"], [type="submit"], [type="button"], [type="reset"])),
+  select,
+  textarea {
+    background-color: var(--surface);
+    color: var(--encre);
+    border: 1px solid var(--ligne-forte);
+    border-radius: var(--radius);
+    min-block-size: 2.75rem;
+    padding: 0.5rem 0.75rem;
+  }
+  ::placeholder {
+    color: var(--encre-3);
+    opacity: 1;
+  }
+  input:hover:not(:disabled),
+  select:hover:not(:disabled),
+  textarea:hover:not(:disabled) {
+    border-color: var(--encre-3);
+  }
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    border-color: var(--accent-700);
+  }
+  input[type="checkbox"],
+  input[type="radio"] {
+    accent-color: var(--accent-700);
+    inline-size: 1.25rem;
+    block-size: 1.25rem;
+  }
+  /* Case ou radio dans son libellé : toute la ligne devient une cible de 44 px (les utilitaires des chantiers priment). */
+  label:has(> input[type="checkbox"], > input[type="radio"]) {
+    min-block-size: 2.75rem;
+    align-items: center;
+    cursor: pointer;
+  }
+  label:has(> input[type="radio"]:checked) {
+    background-color: var(--accent-50);
+    border-color: var(--accent-700);
+  }
+
+  /* Boutons : pas d'épaisseur de bordure en base (les chantiers posent border, border-2 ou border-4).
+     Ces fonds ne s'appliquent qu'aux boutons SANS classe bg-* : les utilitaires battent toujours la base. */
+  button,
+  ::file-selector-button {
+    background-color: var(--surface);
+    color: var(--encre);
+    border-color: var(--ligne-forte);
+    border-radius: var(--radius);
+    min-block-size: 2.75rem;
+    font-weight: 500;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  button:hover:not(:disabled, [aria-pressed="true"]) {
+    background-color: var(--creux);
+  }
+  /* Bouton pressé des chantiers : teinte d'accent bordée, comme les chips actives de Bertillon. */
+  button[aria-pressed="true"] {
+    background-color: var(--accent-50);
+    border-color: var(--accent-700);
+    color: var(--accent-900);
+    font-weight: 600;
+  }
+  button:disabled {
+    cursor: not-allowed;
+    opacity: 0.45;
+  }
+  /* Bouton destructif des chantiers (« Confirmer la suppression » : BOUTON + border-red-600, « Problème trouvé » : border-red-700). */
+  button:is([class~="border-red-600"], [class~="border-red-700"]) {
+    color: var(--danger);
+  }
+  button:is([class~="border-red-600"], [class~="border-red-700"]):hover:not(:disabled) {
+    background-color: var(--danger-fond);
+  }
+
+  /* Boîtes des chantiers (« rounded border p-3 », « rounded-xl border-4 p-4 », « rounded border-8 p-4 … »)  : boîte blanche sur fond gris clair. Spécificité nulle. */
+  :where(:is(div, section, article, aside, li, p, form, fieldset, dl, ul, ol, details):is([class~="rounded"], [class~="rounded-sm"], [class~="rounded-md"], [class~="rounded-lg"], [class~="rounded-xl"], [class~="rounded-2xl"], [class~="rounded-3xl"]):is([class~="border"], [class~="border-2"], [class~="border-4"], [class~="border-8"])) {
+    background-color: var(--surface);
+    box-shadow: var(--shadow-xs);
+  }
+  /* Teinte de niveau automatique : la couleur du trait ne suffit pas (danger et prudence à 2,09:1). */
+  :where(:is(div, section, article, aside, li, p):is([class~="border-red-600"], [class~="border-red-700"])) {
+    background-color: var(--danger-fond);
+  }
+  :where(:is(div, section, article, aside, li, p):is([class~="border-amber-500"], [class~="border-orange-500"])) {
+    background-color: var(--prudence-fond);
+  }
+  :where(:is(div, section, article, aside, li, p):is([class~="border-green-600"], [class~="border-green-700"])) {
+    background-color: var(--ok-fond);
+  }
+
+  /* role=alert NU des chantiers (erreurs techniques, source injoignable, saisie incomplète) : encart de prudence avec icône triangle. */
+  :where([role="alert"]:not([class])) {
+    position: relative;
+    display: block;
+    padding: 0.75rem 1rem 0.75rem 2.75rem;
+    border: 1px solid var(--prudence);
+    border-radius: var(--radius);
+    background-color: var(--prudence-fond);
+    color: var(--encre);
+    font-weight: 500;
+  }
+  :where([role="alert"]:not([class]))::before {
+    content: "";
+    position: absolute;
+    inset-inline-start: 1rem;
+    inset-block-start: 0.95rem;
+    inline-size: 1.25rem;
+    block-size: 1.25rem;
+    background-color: var(--prudence-texte);
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z'/%3E%3Cpath d='M12 9v4M12 17h.01'/%3E%3C/svg%3E") center / contain no-repeat;
+  }
+  /* summary nu des chantiers (« Saisir la position à la main ») : cible de 44 px, sans passer en flex (le marqueur reste). */
+  summary {
+    min-block-size: 2.75rem;
+    padding-block: 0.625rem;
+    cursor: pointer;
+  }
+  summary::marker {
+    color: var(--accent-700);
+  }
+
+  :where([role="status"]:not([class])) {
+    color: var(--encre-2);
+  }
+
+  a,
+  button,
+  input,
+  select,
+  textarea,
+  summary {
+    transition-property: color, background-color, border-color, text-decoration-color, box-shadow, opacity, translate;
+    transition-duration: 150ms;
+    transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+  }
+  /* Bouton nu : fond et texte changent SANS fondu. Le test de vigilance du QG chronomètre le passage au vert
+     dès le rendu ; un fondu retarderait le signal. Les boutons du kit remettent transition-colors. */
+  button {
+    transition-property: border-color, box-shadow, opacity, translate;
+  }
+  button:active:not(:disabled) {
+    translate: 0 0.5px;
+  }
+}
+
+/* Leaflet arrive en CSS NON stratifiée, dans un morceau chargé APRÈS globals.css : elle bat @layer et
+   l'emporterait à spécificité égale. D'où ces règles hors couche, préfixées par html. */
+html .leaflet-container {
+  font-family: inherit;
+  font-size: 0.875rem;
+  background-color: var(--creux);
+}
+html .leaflet-container a {
+  color: var(--accent-700);
+}
+html .leaflet-tooltip {
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--ligne);
+  border-radius: var(--radius-sm);
+  background-color: var(--surface);
+  color: var(--encre);
+  font: 500 0.875rem/1.3 var(--font-sans);
+  box-shadow: var(--shadow-sm);
+}
+html .leaflet-tooltip-top::before {
+  border-top-color: var(--surface);
+}
+html .leaflet-tooltip-bottom::before {
+  border-bottom-color: var(--surface);
+}
+html .leaflet-tooltip-left::before {
+  border-left-color: var(--surface);
+}
+html .leaflet-tooltip-right::before {
+  border-right-color: var(--surface);
+}
+html .leaflet-container .leaflet-control-attribution {
+  margin: 0.25rem;
+  padding: 0.125rem 0.375rem;
+  border-radius: var(--radius-sm);
+  background-color: color-mix(in oklab, var(--surface) 90%, transparent);
+  color: var(--encre-2);
+  font-size: 0.75rem;
+}
+html .leaflet-container .leaflet-control-attribution a {
+  color: inherit;
+  text-decoration-line: underline;
+}
+/* Le fond OSM est un peu désaturé pour laisser parler les zones. Les zones de chaleur (overlay pane) et les étiquettes (marker pane) ne sont pas filtrées. */
+[data-fond="plan"] .leaflet-tile-pane {
+  filter: saturate(0.85) sepia(0.06);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
 }

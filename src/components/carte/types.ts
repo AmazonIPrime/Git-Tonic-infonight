@@ -7,7 +7,7 @@ export type TraceCarte = { id: number | string; points: readonly PointGps[]; cou
 export type ProprietesCarte = {
   /** Position GPS réelle de l'explorateur, null si inconnue. */
   position?: PointGps | null;
-  /** Points du trajet en cours de saisie, reliés en rouge. */
+  /** Points du trajet en cours de saisie, reliés à l'encre. */
   points?: readonly PointGps[];
   /** Lieux enregistrés (camp, hélisurfaces, repères). */
   lieux?: readonly Lieu[];
