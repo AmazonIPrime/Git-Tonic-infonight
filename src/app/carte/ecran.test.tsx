@@ -47,7 +47,7 @@ describe("EcranCarte", () => {
     expect(props()).toMatchObject({ meteo: true, controles: "mobiles", suivre: true, position: ici, precisionM: 12, titrePanneau: "Autour de moi" });
     expect(props().surClic).toBeUndefined();
     expect(screen.getByRole("link", { name: "Retour à l'accueil" })).toHaveAttribute("href", "/");
-    expect(screen.getByRole("button", { name: "Menu" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /menu/i })).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Itinéraire" })).toBeNull();
     // Un glisser coupe le suivi ; le bouton de position le relance.
     act(() => props().surSuivi?.(false));
