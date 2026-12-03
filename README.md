@@ -2,6 +2,8 @@
 
 Assistance numérique d'un explorateur en conditions extrêmes (sujet « Seul dans le Namib »), en trois axes : cockpit numérique portable (position, météo, alertes), check-list, planification et suivi (protocoles, paquetage de sortie), télé-assistance vie (vigilance remontée au QG).
 
+Le projet, ses 5 chantiers et les 5 défis : [docs/SUJET.md](docs/SUJET.md).
+
 **Avant de toucher au dépôt : [REGLES.md](REGLES.md).**
 
 ## Démarrer
