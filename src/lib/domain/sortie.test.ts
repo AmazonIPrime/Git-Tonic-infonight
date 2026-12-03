@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { autonomieRestante, calculerBesoins, evaluerPaquetage, lireSortie, total, validerEquipement, type Equipement } from "./sortie";
+import { autonomieRestante, calculerBesoins, evaluerPaquetage, lireSortie, total, validerEquipement, type Equipement, QUANTITE_MAX } from "./sortie";
 
 const base: Equipement = { nom: "x", categorie: "technique", quantite: 1, operationnel: true, batterie: null, autonomie: null };
 
@@ -74,5 +74,13 @@ describe("sortie", () => {
     ]) {
       expect(validerEquipement({ ...ok, ...mauvais })).toBeNull();
     }
+  });
+});
+
+describe("bornes de quantité", () => {
+  it.each(Object.entries(QUANTITE_MAX))("%s : accepte %i, refuse au-delà", (categorie, max) => {
+    expect(validerEquipement({ nom: "A", categorie, quantite: String(max) })).not.toBeNull();
+    expect(validerEquipement({ nom: "A", categorie, quantite: String(max + 1) })).toBeNull();
+    expect(validerEquipement({ nom: "A", categorie, quantite: "1e300" })).toBeNull();
   });
 });
