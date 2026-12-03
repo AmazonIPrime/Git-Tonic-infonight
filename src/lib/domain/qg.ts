@@ -19,6 +19,14 @@ export const NB_ESSAIS = 3;
 export const DELAI_MIN_MS = 2000;
 export const DELAI_MAX_MS = 6000;
 
+/**
+ * Deux appuis à moins de cet écart sont un seul geste (toucher et touche clavier arrivés ensemble) :
+ * personne ne réagit deux fois en 100 ms, et le signal n'arrive jamais avant DELAI_MIN_MS.
+ */
+export const ECART_MIN_GESTES_MS = 100;
+/** Touches du clavier qui valent un toucher dans le test de vigilance (valeurs de KeyboardEvent.key). */
+export const TOUCHES_REACTION: readonly string[] = [" ", "Enter"];
+
 /** Bornes d'une mesure acceptée par le serveur. */
 export const TEMPS_REACTION_MAX_MS = 60_000;
 export const ESSAIS_MAX = 10;
@@ -71,6 +79,11 @@ export function mediane(valeurs: readonly number[]): number {
   const tries = [...valeurs].sort((a, b) => a - b);
   const milieu = Math.floor(tries.length / 2);
   return tries.length % 2 === 0 ? (tries[milieu - 1] + tries[milieu]) / 2 : tries[milieu];
+}
+
+/** Vrai si un appui à `maintenantMs` prolonge le geste compté à `precedentMs` (à ne pas compter deux fois). */
+export function memeGeste(precedentMs: number, maintenantMs: number): boolean {
+  return maintenantMs - precedentMs < ECART_MIN_GESTES_MS;
 }
 
 function rangTemps(medianeMs: number): number {

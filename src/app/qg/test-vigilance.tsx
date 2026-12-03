@@ -1,7 +1,15 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
-import { FAUX_DEPARTS_MAX, LIBELLES_NIVEAU, NB_ESSAIS, delaiAleatoire, validerTest } from "@/lib/domain/qg";
+import { useEffect, useId, useRef, useState, useTransition, type KeyboardEvent } from "react";
+import {
+  FAUX_DEPARTS_MAX,
+  LIBELLES_NIVEAU,
+  NB_ESSAIS,
+  TOUCHES_REACTION,
+  delaiAleatoire,
+  memeGeste,
+  validerTest,
+} from "@/lib/domain/qg";
 import { envoyerTestVigilance } from "./actions";
 
 type Phase = "repos" | "attente" | "signal" | "fini";
@@ -22,7 +30,10 @@ function Resultat({ temps, fauxDeparts }: Readonly<{ temps: number[]; fauxDepart
   );
 }
 
-/** Test de temps de réaction : le grand bouton s'allume après une attente aléatoire, on touche le plus vite possible. */
+/**
+ * Test de temps de réaction : le grand bouton s'allume après une attente aléatoire, on le touche
+ * (ou on appuie sur Espace ou Entrée) le plus vite possible. Mesure par performance.now() dans les deux cas.
+ */
 export function TestVigilance() {
   const [phase, setPhase] = useState<Phase>("repos");
   const [temps, setTemps] = useState<number[]>([]);
@@ -31,10 +42,18 @@ export function TestVigilance() {
   const [envoiEnCours, demarrerEnvoi] = useTransition();
   const minuteur = useRef<ReturnType<typeof setTimeout>>(undefined);
   const debutSignal = useRef(0);
+  const dernierGeste = useRef(Number.NEGATIVE_INFINITY);
+  const boutonEssai = useRef<HTMLButtonElement>(null);
+  const consigne = useId();
 
   const essaiEnCours = phase === "attente" || phase === "signal";
 
   useEffect(() => () => clearTimeout(minuteur.current), []);
+
+  // Au clavier, le bouton « Commencer » disparaît : le focus passe au bouton de l'essai.
+  useEffect(() => {
+    if (essaiEnCours) boutonEssai.current?.focus();
+  }, [essaiEnCours]);
 
   // Appli en arrière-plan pendant un essai : la mesure serait faussée, on annule le test.
   useEffect(() => {
@@ -77,7 +96,10 @@ export function TestVigilance() {
     });
   }
 
-  function toucher() {
+  function reagir() {
+    const maintenant = performance.now();
+    if (memeGeste(dernierGeste.current, maintenant)) return;
+    dernierGeste.current = maintenant;
     if (phase === "attente") {
       clearTimeout(minuteur.current);
       setFauxDeparts(Math.min(fauxDeparts + 1, FAUX_DEPARTS_MAX));
@@ -85,11 +107,17 @@ export function TestVigilance() {
       attendreSignal();
       return;
     }
-    const mesures = [...temps, Math.round(performance.now() - debutSignal.current)];
+    const mesures = [...temps, Math.round(maintenant - debutSignal.current)];
     setTemps(mesures);
     setMessage("");
     if (mesures.length < NB_ESSAIS) attendreSignal();
     else envoyer(mesures);
+  }
+
+  function surTouche(evenement: KeyboardEvent<HTMLButtonElement>) {
+    if (!TOUCHES_REACTION.includes(evenement.key)) return;
+    evenement.preventDefault();
+    if (!evenement.repeat) reagir();
   }
 
   const signal = phase === "signal";
@@ -98,12 +126,17 @@ export function TestVigilance() {
       <h2 className="text-xl font-bold">Test de vigilance</h2>
       {essaiEnCours ? (
         <>
-          <p>
-            Essai {temps.length + 1} / {NB_ESSAIS}. Touche le bouton dès qu&apos;il devient vert.
+          <p id={consigne}>
+            Essai {temps.length + 1} / {NB_ESSAIS}. Touche le bouton, ou appuie sur Espace ou Entrée, dès qu&apos;il devient
+            vert.
           </p>
           <button
+            ref={boutonEssai}
             type="button"
-            onPointerDown={toucher}
+            onPointerDown={reagir}
+            onKeyDown={surTouche}
+            aria-label={signal ? "TOUCHE ! Appuie maintenant" : "Attends… le signal va venir"}
+            aria-describedby={consigne}
             className={`h-64 ${GROS_BOUTON} ${signal ? "bg-green-600 text-white" : "bg-neutral-500 text-white"}`}
           >
             {signal ? "TOUCHE !" : "Attends…"}

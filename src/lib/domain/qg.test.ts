@@ -3,6 +3,7 @@ import {
   DELAI_MAX_MS,
   DELAI_MIN_MS,
   DELAI_REESSAI_MOUVEMENT_MS,
+  ECART_MIN_GESTES_MS,
   ECART_RELEVES_MOUVEMENT_MS,
   INTENSITE_MAX,
   classerVigilance,
@@ -12,6 +13,7 @@ import {
   formaterHorodatage,
   intensiteMouvement,
   mediane,
+  memeGeste,
   mouvementAEnregistrer,
   prochainEnvoiMouvement,
   validerIntensite,
@@ -76,6 +78,15 @@ describe("test de vigilance", () => {
     ]) {
       expect(validerTest(temps, faux)).toBeNull();
     }
+  });
+});
+
+describe("gestes du test de vigilance", () => {
+  it("compte une seule fois un toucher et une touche clavier arrivés ensemble", () => {
+    expect(memeGeste(1000, 1000)).toBe(true);
+    expect(memeGeste(1000, 1000 + ECART_MIN_GESTES_MS - 1)).toBe(true);
+    expect(memeGeste(1000, 1000 + ECART_MIN_GESTES_MS)).toBe(false);
+    expect(memeGeste(Number.NEGATIVE_INFINITY, 0)).toBe(false);
   });
 });
 
