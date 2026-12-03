@@ -10,8 +10,8 @@ import { formaterDistance, formaterDuree } from "./format";
 
 const CHAMP = "block w-full rounded border p-3 bg-background";
 const BOUTON = "rounded border-2 px-4 py-3 font-bold";
-/** Carte bord à bord sur mobile (le layout ajoute px-6), encadrée sur grand écran. */
-const CONTENEUR_CARTE = "relative -mx-6 h-[calc(100dvh-7rem)] min-h-[28rem] overflow-hidden md:mx-0 md:h-[78vh] md:rounded-xl md:border";
+/** Carte bord à bord sur mobile (le layout ajoute px-6) et haute comme l'écran sous la barre du thème ; encadrée sur grand écran. */
+const CONTENEUR_CARTE = "relative -mx-6 h-[calc(100dvh-var(--hauteur-barre,3.5rem))] min-h-[28rem] overflow-hidden md:mx-0 md:h-[78vh] md:rounded-xl md:border";
 
 type Mode = "trajet" | "lieu";
 
