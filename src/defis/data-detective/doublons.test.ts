@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { EquipementEnregistre } from "@/lib/data/sortie";
+import * as domaine from "@/lib/domain/sortie";
 import { detecterDoublons, lireDecision, MOTIF_MAX, normaliserNom, rejouer, resultat, sansDoublon, totaux } from "./doublons";
 
 function ligne(id: number, champs: Partial<EquipementEnregistre> = {}): EquipementEnregistre {
@@ -30,7 +31,7 @@ describe("détection des doublons", () => {
 });
 
 describe("rejeu", () => {
-  it("lit les totaux calculés par le domaine, hors service exclu", () => {
+  it("donne les totaux calculés par le domaine, hors service exclu", () => {
     const equipements = [
       ligne(1, { quantite: 0.1 }),
       ligne(2, { quantite: 0.7 }),
@@ -39,6 +40,14 @@ describe("rejeu", () => {
     ];
     expect(totaux(equipements)).toEqual({ eauLitres: 0.8, vivresKcal: 2500 });
     expect(totaux([])).toEqual({ eauLitres: 0, vivresKcal: 0 });
+  });
+
+  it("prend les totaux au domaine sans relire le texte de ses messages", () => {
+    const calcul = vi.spyOn(domaine, "evaluerPaquetage");
+    const equipements = [ligne(1), ligne(2)];
+    expect(totaux(equipements).eauLitres).toBe(domaine.total(equipements, "eau"));
+    expect(calcul).not.toHaveBeenCalled();
+    calcul.mockRestore();
   });
 
   it("compare le résultat avant et après retrait du doublon", () => {
