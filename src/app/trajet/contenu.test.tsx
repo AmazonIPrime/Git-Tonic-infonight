@@ -35,5 +35,8 @@ describe("contenu de la page trajet", () => {
     expect(screen.getByText(/1,1 km/)).toBeInTheDocument();
     expect(screen.getByText(/Altitudes en partie indisponibles/)).toBeInTheDocument();
     expect(screen.getByText("Camp (camp)")).toBeInTheDocument();
+    const supprimer = screen.getAllByRole("button", { name: "Supprimer" });
+    expect(supprimer).toHaveLength(2);
+    for (const b of supprimer) expect(b).toHaveAttribute("type", "submit");
   });
 });
