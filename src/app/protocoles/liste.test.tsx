@@ -11,6 +11,7 @@ const resume: ProtocoleResume = {
   nom: "Panneaux",
   categorie: "énergie",
   periodiciteJours: 7,
+  archive: false,
   creeLe: "2026-11-20T08:00:00Z",
   nombreEtapes: 2,
   derniereExecution: "2026-12-01T08:00:00Z",

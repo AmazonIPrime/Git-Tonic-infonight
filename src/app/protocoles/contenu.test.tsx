@@ -29,7 +29,7 @@ describe("contenu de la page protocoles", () => {
   });
 
   it("ouvre le protocole choisi pour l'exécuter", async () => {
-    vi.mocked(lireProtocole).mockReturnValue({ id: 3, nom: "Bilan", categorie: "santé", periodiciteJours: null, etapes: [] });
+    vi.mocked(lireProtocole).mockReturnValue({ id: 3, nom: "Bilan", categorie: "santé", periodiciteJours: null, archive: false, etapes: [] });
     await afficher({ protocole: "3", erreur: "execution" });
     expect(lireProtocole).toHaveBeenCalledWith(3);
     expect(screen.getByRole("heading", { name: "Bilan" })).toBeInTheDocument();

@@ -72,11 +72,6 @@ export const ERREURS_SAISIE = {
 } as const;
 export type ErreurSaisie = keyof typeof ERREURS_SAISIE;
 
-/** Message d'une erreur de saisie lue dans l'URL ; null si le code est inconnu. */
-export function messageErreurSaisie(code: unknown): string | null {
-  return typeof code === "string" && Object.hasOwn(ERREURS_SAISIE, code) ? ERREURS_SAISIE[code as ErreurSaisie] : null;
-}
-
 function erreurEtapes(etapes: readonly Etape[]): ErreurSaisie | null {
   if (etapes.length === 0) return "etapes";
   if (etapes.length > ETAPES_MAX) return "trop_etapes";
@@ -95,6 +90,65 @@ export function validerProtocole(saisie: Record<string, unknown>): { protocole: 
   const erreur = erreurEtapes(etapes);
   if (erreur) return { erreur };
   return { protocole: { nom, categorie, periodiciteJours, etapes } };
+}
+
+/** Message d'une erreur de saisie lue dans l'URL ; null si le code est inconnu. */
+export function messageErreurSaisie(code: unknown): string | null {
+  return typeof code === "string" && Object.hasOwn(ERREURS_SAISIE, code) ? ERREURS_SAISIE[code as ErreurSaisie] : null;
+}
+
+/** Texte tel que tapé dans le formulaire d'un protocole : réaffiché tel quel si la saisie est refusée. */
+export type ValeursSaisie = { nom: string; categorie: string; periodicite: string; etapes: string };
+
+export const VALEURS_VIDES: ValeursSaisie = { nom: "", categorie: CATEGORIES[0], periodicite: "", etapes: "" };
+
+/** Réponse d'une action de saisie : la raison du refus (null si enregistré) et le texte à réafficher. */
+export type EtatSaisie = { erreur: ErreurSaisie | null; valeurs: ValeursSaisie };
+
+/** Reprend les champs envoyés sans les retoucher : l'explorateur retrouve exactement ce qu'il a tapé. */
+export function lireValeursSaisie(saisie: Record<string, unknown>): ValeursSaisie {
+  const brut = (v: unknown) => (typeof v === "string" ? v : "");
+  return { nom: brut(saisie.nom), categorie: brut(saisie.categorie), periodicite: brut(saisie.periodicite), etapes: brut(saisie.etapes) };
+}
+
+/** Inverse de lireEtapes : une étape par ligne, critère après le séparateur. */
+export function etapesEnTexte(etapes: readonly Etape[]): string {
+  return etapes.map((e) => (e.critere ? `${e.libelle} ${SEPARATEUR_CRITERE} ${e.critere}` : e.libelle)).join("\n");
+}
+
+/** Valeurs qui pré-remplissent le formulaire de modification d'un protocole enregistré. */
+export function valeursDe(p: Protocole): ValeursSaisie {
+  return {
+    nom: p.nom,
+    categorie: p.categorie,
+    periodicite: p.periodiciteJours === null ? "" : String(p.periodiciteJours),
+    etapes: etapesEnTexte(p.etapes),
+  };
+}
+
+/** Étape en service d'un protocole ; utilisee : elle a déjà des résultats dans l'historique. */
+export type EtapeExistante = Etape & { id: number; utilisee: boolean };
+
+/** Étapes voulues dans l'ordre (id null : à créer), et sort des étapes existantes qui ne sont plus voulues. */
+export type PlanEtapes = { etapes: (Etape & { id: number | null })[]; archivees: number[]; supprimees: number[] };
+
+/**
+ * Modification des étapes sans toucher à l'historique : une étape enregistrée n'est jamais réécrite.
+ * Une étape identique (libellé et critère) est gardée, même déplacée ; une étape nouvelle ou retouchée est créée.
+ * Une ancienne étape qui n'est plus voulue est archivée si elle a des résultats (l'historique garde son libellé),
+ * supprimée sinon.
+ */
+export function planifierEtapes(existantes: readonly EtapeExistante[], voulues: readonly Etape[]): PlanEtapes {
+  const libres = [...existantes];
+  const etapes = voulues.map((e) => {
+    const i = libres.findIndex((x) => x.libelle === e.libelle && x.critere === e.critere);
+    return { ...e, id: i < 0 ? null : libres.splice(i, 1)[0].id };
+  });
+  return {
+    etapes,
+    archivees: libres.filter((x) => x.utilisee).map((x) => x.id),
+    supprimees: libres.filter((x) => !x.utilisee).map((x) => x.id),
+  };
 }
 
 /**

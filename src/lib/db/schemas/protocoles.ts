@@ -1,6 +1,10 @@
 /**
  * Tables du chantier « protocoles » (voir docs/SUJET.md). Suppression d'un protocole : étapes et historique suivent.
  * cree_le : date de création, échéance d'un protocole périodique jamais exécuté (valeur par défaut : l'instant d'insertion).
+ * archive : 1 si le protocole est rangé (hors liste et hors retards, historique gardé).
+ * Étapes : jamais réécrites une fois utilisées. Une étape retirée qui a des résultats passe à active = 0, l'historique
+ * garde son libellé d'origine. rang : ordre d'affichage, renuméroté au-delà des rangs existants à chaque modification.
+ * Colonnes archive et active : ajoutées aussi aux bases déjà créées, par src/lib/data/protocoles.ts.
  */
 export const schemaProtocoles = `
 CREATE TABLE IF NOT EXISTS protocoles (
@@ -8,7 +12,8 @@ CREATE TABLE IF NOT EXISTS protocoles (
   nom TEXT NOT NULL,
   categorie TEXT NOT NULL,
   periodicite_jours INTEGER CHECK (periodicite_jours IS NULL OR periodicite_jours > 0),
-  cree_le TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+  cree_le TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  archive INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS protocole_etapes (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -16,6 +21,7 @@ CREATE TABLE IF NOT EXISTS protocole_etapes (
   rang INTEGER NOT NULL,
   libelle TEXT NOT NULL,
   critere TEXT,
+  active INTEGER NOT NULL DEFAULT 1,
   UNIQUE (protocole_id, rang)
 );
 CREATE TABLE IF NOT EXISTS protocole_executions (

@@ -10,6 +10,7 @@ const protocole: ProtocoleEnregistre = {
   nom: "Panneaux",
   categorie: "énergie",
   periodiciteJours: 7,
+  archive: false,
   etapes: [
     { id: 10, libelle: "Nettoyer", critere: null },
     { id: 11, libelle: "Mesurer la tension", critere: "tension ≥ 12 V" },
