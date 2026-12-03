@@ -1,11 +1,19 @@
 # Jobs CI du défi « ia » (propriétaire : responsable du défi).
 # Règles : jobs préfixés « ia: », lancés seulement si le périmètre du défi change,
 # allow_failure tant qu'ils sont expérimentaux, moins de 10 min, rien de lourd.
-# Exemple à activer (retirer le point devant le nom) :
-.ia:exemple:
+
+# Tests du serveur MCP seuls, avec un seuil de couverture plus strict que le job racine « tests » (80 %) :
+# 95 % des lignes et 90 % des branches de src/defis/ia et src/app/api/mcp.
+ia:tests-mcp:
+  extends: .npm
   stage: verifier
+  needs: []
   rules:
-    - changes: ["src/defis/ia/**/*", "src/app/api/mcp/**/*"]
+    - changes: ["src/defis/ia/**/*", "src/app/api/mcp/**/*", "ci/defis/ia.yml"]
   allow_failure: true
+  timeout: 10m
   script:
-    - echo "job du défi ia"
+    - >-
+      npx vitest run src/defis/ia src/app/api/mcp --coverage --coverage.reporter=text-summary
+      '--coverage.include=src/defis/ia/**/*.ts' '--coverage.include=src/app/api/mcp/**/*.ts'
+      --coverage.thresholds.lines=95 --coverage.thresholds.branches=90
