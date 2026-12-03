@@ -3,7 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-export function BoutonPosition() {
+/** Bouton qui recharge `destination` (par défaut le cockpit) avec la position du téléphone en `?lat=..&lon=..`. */
+export function BoutonPosition({ destination = "/cockpit" }: Readonly<{ destination?: string }>) {
   const routeur = useRouter();
   const [etat, setEtat] = useState("");
 
@@ -16,7 +17,7 @@ export function BoutonPosition() {
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => {
         setEtat("");
-        routeur.replace(`/cockpit?lat=${coords.latitude.toFixed(4)}&lon=${coords.longitude.toFixed(4)}`);
+        routeur.replace(`${destination}?lat=${coords.latitude.toFixed(4)}&lon=${coords.longitude.toFixed(4)}`);
       },
       () => setEtat("Position refusée ou introuvable : saisis-la ci-dessous."),
       { timeout: 10000 },
