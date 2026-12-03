@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fermerDb } from "@/lib/db/connexion";
 import type { Protocole } from "@/lib/domain/protocoles";
 import {
@@ -22,12 +22,10 @@ const panneaux: Protocole = {
 };
 
 describe("données des protocoles", () => {
-  beforeEach(() => {
-    process.env.DB_PATH = ":memory:";
-  });
+  beforeEach(() => vi.stubEnv("DB_PATH", ":memory:"));
   afterEach(() => {
     fermerDb();
-    delete process.env.DB_PATH;
+    vi.unstubAllEnvs();
   });
 
   it("démarre sans aucun protocole", () => {

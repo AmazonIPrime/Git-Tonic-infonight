@@ -11,19 +11,18 @@ vi.mock("next/navigation", () => ({
   }),
 }));
 
-function formulaire(champs: Record<string, string>) {
-  const f = new FormData();
-  for (const [cle, valeur] of Object.entries(champs)) f.set(cle, valeur);
-  return f;
-}
+/** Formulaire tel que le navigateur l'envoie à l'action. */
+const formulaire = (champs: Record<string, string>) =>
+  Object.entries(champs).reduce((f, [cle, valeur]) => {
+    f.set(cle, valeur);
+    return f;
+  }, new FormData());
 
 describe("actions des protocoles", () => {
-  beforeEach(() => {
-    process.env.DB_PATH = ":memory:";
-  });
+  beforeEach(() => vi.stubEnv("DB_PATH", ":memory:"));
   afterEach(() => {
     fermerDb();
-    delete process.env.DB_PATH;
+    vi.unstubAllEnvs();
   });
 
   it("crée un protocole saisi", async () => {
