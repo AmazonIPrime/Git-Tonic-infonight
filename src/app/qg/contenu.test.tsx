@@ -7,6 +7,7 @@ import { ContenuQg } from "./contenu";
 vi.mock("next/server", () => ({ connection: vi.fn() }));
 vi.mock("@/lib/data/qg", () => ({ listerTests: vi.fn(), listerSignesVie: vi.fn() }));
 vi.mock("./activite", () => ({ Activite: () => null }));
+vi.mock("./alerte-sonore", () => ({ AlerteSonore: ({ statut }: { statut: string }) => <p>alerte sonore : {statut}</p> }));
 vi.mock("./bouton-bien-etre", () => ({ BoutonBienEtre: () => <button>Je vais bien</button> }));
 vi.mock("./rafraichisseur", () => ({ Rafraichisseur: () => <p>rafraîchissement automatique</p> }));
 vi.mock("./test-vigilance", () => ({ TestVigilance: () => null }));
@@ -58,6 +59,7 @@ describe("contenu de la page QG", () => {
     vi.mocked(listerTests).mockReturnValue([{ id: 1, date: "2026-12-03T20:00:00.000Z", tempsMedianMs: 700, fauxDeparts: 2, niveau: "degradee" }]);
     await afficher();
     expect(screen.getByText("ALERTE")).toBeInTheDocument();
+    expect(screen.getByText("alerte sonore : alerte")).toBeInTheDocument();
     expect(screen.getByText("Aucun signe de vie depuis 120 min.")).toBeInTheDocument();
     expect(screen.getByText("Dernier test : vigilance dégradée.")).toBeInTheDocument();
   });

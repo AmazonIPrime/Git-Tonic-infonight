@@ -9,6 +9,7 @@ import {
   type TypeSigne,
 } from "@/lib/domain/qg";
 import { Activite } from "./activite";
+import { AlerteSonore } from "./alerte-sonore";
 import { BoutonBienEtre } from "./bouton-bien-etre";
 import { Horodatage } from "./horodatage";
 import { Rafraichisseur } from "./rafraichisseur";
@@ -88,6 +89,7 @@ export async function ContenuQg() {
       <section className="flex flex-col gap-3">
         <h2 className="text-xl font-bold">QG « Star Command »</h2>
         <EtatQg etat={etat} />
+        <AlerteSonore statut={etat.statut} />
         <Historique tests={tests} signes={signes} />
       </section>
     </div>

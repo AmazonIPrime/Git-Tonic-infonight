@@ -15,6 +15,7 @@ import {
   mediane,
   memeGeste,
   mouvementAEnregistrer,
+  passeEnAlerte,
   prochainEnvoiMouvement,
   validerIntensite,
   validerTest,
@@ -78,6 +79,24 @@ describe("test de vigilance", () => {
     ]) {
       expect(validerTest(temps, faux)).toBeNull();
     }
+  });
+});
+
+describe("passage en alerte", () => {
+  it("se déclenche à l'entrée en ALERTE, depuis OK ou À SURVEILLER", () => {
+    expect(passeEnAlerte("ok", "alerte")).toBe(true);
+    expect(passeEnAlerte("surveiller", "alerte")).toBe(true);
+  });
+
+  it("ne se répète pas tant que l'alerte dure, ni à l'ouverture de la page", () => {
+    expect(passeEnAlerte("alerte", "alerte")).toBe(false);
+    expect(passeEnAlerte(null, "alerte")).toBe(false);
+  });
+
+  it("ne se déclenche ni en sortie d'alerte ni sans alerte", () => {
+    expect(passeEnAlerte("alerte", "ok")).toBe(false);
+    expect(passeEnAlerte("ok", "surveiller")).toBe(false);
+    expect(passeEnAlerte(null, "ok")).toBe(false);
   });
 });
 

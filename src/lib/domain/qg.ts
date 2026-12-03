@@ -40,6 +40,12 @@ export const ANCIENNETE_MAX_TEST_MINUTES = 120;
 /** Le QG relit la base à cet intervalle, pour que l'alerte d'inactivité apparaisse sans action de personne. */
 export const INTERVALLE_RAFRAICHISSEMENT_QG_MS = 30_000;
 
+/** Alerte du QG : un bip court (Web Audio, sans fichier son) et une vibration, au passage en ALERTE. */
+export const FREQUENCE_BIP_HZ = 880;
+export const DUREE_BIP_S = 0.4;
+export const VOLUME_BIP = 0.3;
+export const MOTIF_VIBRATION_ALERTE: readonly number[] = [300, 150, 300];
+
 /** Accélération (hors gravité, m/s²) à partir de laquelle on parle de mouvement. */
 export const SEUIL_MOUVEMENT = 1.5;
 /** Plafond enregistré : une chute violente reste un signe de vie, on la garde à cette valeur. */
@@ -178,6 +184,14 @@ function constatVigilance(test: TestEnregistre | null, maintenant: Date): Consta
   }
   if (test?.niveau === "moyenne") return { gravite: "surveiller", message: "Dernier test : vigilance moyenne." };
   return null;
+}
+
+/**
+ * Vrai seulement quand le statut entre en ALERTE par rapport au rendu précédent : pas à chaque
+ * rafraîchissement d'une alerte qui dure, ni à l'ouverture de la page (pas de rendu précédent).
+ */
+export function passeEnAlerte(precedent: Statut | null, actuel: Statut): boolean {
+  return precedent !== null && precedent !== "alerte" && actuel === "alerte";
 }
 
 /** État de l'explorateur vu du QG, à l'instant « maintenant ». */
