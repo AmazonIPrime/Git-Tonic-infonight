@@ -147,8 +147,272 @@
 }
 
 @layer base {
+  /* Preflight met currentColor : sans ceci, chaque « border » des chantiers serait noir. */
+  *,
+  ::before,
+  ::after,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--ligne);
+  }
+
   html {
     background-color: var(--fond);
     color: var(--encre);
+    scroll-padding-top: var(--hauteur-barre);
+    scrollbar-gutter: stable;
+    -webkit-tap-highlight-color: transparent;
+    text-size-adjust: 100%;
+  }
+  html:has(dialog:modal) {
+    overflow: hidden;
+  }
+  body {
+    font-size: 1.0625rem;
+    line-height: 1.55;
+    font-variant-numeric: tabular-nums;
+  }
+  ::selection {
+    background-color: var(--matcha-100);
+    color: var(--matcha-900);
+  }
+
+  h1 {
+    font-family: var(--font-titre);
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+  h2,
+  h3 {
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+  }
+  p,
+  li,
+  dd {
+    text-wrap: pretty;
+  }
+  hr {
+    border-color: var(--ligne);
+  }
+  dt {
+    color: var(--encre-2);
+  }
+  li::marker {
+    color: var(--encre-3);
+  }
+
+  a {
+    color: var(--matcha-700);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.22em;
+    text-decoration-color: color-mix(in oklab, currentColor 45%, transparent);
+  }
+  /* Lien nu dans du texte : souligné (matcha contre encre = 2,2:1, la couleur seule ne suffit pas). */
+  a:not([class]) {
+    text-decoration-line: underline;
+  }
+  a:hover {
+    text-decoration-color: currentColor;
+  }
+  /* Lien habillé en bouton par un chantier (ex. protocoles : <Link className={BOUTON}>). */
+  a:where([class~="rounded"]:is([class~="border"], [class~="border-2"])) {
+    color: var(--encre);
+    text-decoration-line: none;
+    background-color: var(--surface);
+    border-color: var(--ligne-forte);
+    min-block-size: 2.75rem;
+  }
+  a:where([class~="rounded"]:is([class~="border"], [class~="border-2"])):hover {
+    background-color: var(--creux);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--matcha-700);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 4px var(--surface);
+  }
+
+  /* Champs texte (jamais les cases, radios, curseurs, champs cachés ni boutons). */
+  input:where(:not([type="checkbox"], [type="radio"], [type="hidden"], [type="range"], [type="color"], [type="file"], [type="submit"], [type="button"], [type="reset"])),
+  select,
+  textarea {
+    background-color: var(--surface);
+    color: var(--encre);
+    border: 1px solid var(--ligne-forte);
+    border-radius: var(--radius);
+    min-block-size: 2.75rem;
+    padding: 0.5rem 0.75rem;
+  }
+  ::placeholder {
+    color: var(--encre-3);
+    opacity: 1;
+  }
+  input:hover:not(:disabled),
+  select:hover:not(:disabled),
+  textarea:hover:not(:disabled) {
+    border-color: var(--encre-3);
+  }
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    border-color: var(--matcha-700);
+  }
+  input[type="checkbox"],
+  input[type="radio"] {
+    accent-color: var(--matcha-700);
+    inline-size: 1.25rem;
+    block-size: 1.25rem;
+  }
+  label:has(> input[type="radio"]:checked) {
+    background-color: var(--matcha-50);
+    border-color: var(--matcha-700);
+  }
+
+  /* Boutons : pas d'épaisseur de bordure en base (les chantiers posent border, border-2 ou border-4).
+     Ces fonds ne s'appliquent qu'aux boutons SANS classe bg-* : les utilitaires battent toujours la base. */
+  button,
+  ::file-selector-button {
+    background-color: var(--surface);
+    color: var(--encre);
+    border-color: var(--ligne-forte);
+    border-radius: var(--radius);
+    min-block-size: 2.75rem;
+    font-weight: 500;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  button:hover:not(:disabled, [aria-pressed="true"]) {
+    background-color: var(--creux);
+  }
+  button[aria-pressed="true"] {
+    background-color: var(--matcha-800);
+    border-color: var(--matcha-800);
+    color: var(--sur-accent);
+  }
+  button:disabled {
+    cursor: not-allowed;
+    opacity: 0.45;
+  }
+  /* Bouton destructif des chantiers (« Confirmer la suppression » : BOUTON + border-red-600). */
+  button[class~="border-red-600"] {
+    color: var(--danger);
+  }
+  button[class~="border-red-600"]:hover:not(:disabled) {
+    background-color: var(--danger-fond);
+  }
+
+  /* Boîtes des chantiers (« rounded border p-3 », « rounded border-4 p-4 », « rounded border-8 p-4 … ») : papier sur avoine. Spécificité nulle. */
+  :where(:is(div, section, article, aside, li, p, form, fieldset, dl, ul, ol)[class~="rounded"]:is([class~="border"], [class~="border-2"], [class~="border-4"], [class~="border-8"])) {
+    background-color: var(--surface);
+    box-shadow: var(--shadow-xs);
+  }
+  /* Teinte de niveau automatique : la couleur du trait ne suffit pas (danger et prudence à 2,09:1). */
+  :where(:is(div, section, article, aside, li, p)[class~="border-red-600"]) {
+    background-color: var(--danger-fond);
+  }
+  :where(:is(div, section, article, aside, li, p):is([class~="border-amber-500"], [class~="border-orange-500"])) {
+    background-color: var(--prudence-fond);
+  }
+  :where(:is(div, section, article, aside, li, p)[class~="border-green-600"]) {
+    background-color: var(--ok-fond);
+  }
+
+  /* role=alert NU des chantiers (erreurs techniques, source injoignable, saisie incomplète) : encart de prudence avec icône triangle. */
+  :where([role="alert"]:not([class])) {
+    position: relative;
+    display: block;
+    padding: 0.75rem 1rem 0.75rem 2.75rem;
+    border: 1px solid var(--prudence);
+    border-radius: var(--radius);
+    background-color: var(--prudence-fond);
+    color: var(--encre);
+    font-weight: 500;
+  }
+  :where([role="alert"]:not([class]))::before {
+    content: "";
+    position: absolute;
+    inset-inline-start: 1rem;
+    inset-block-start: 0.95rem;
+    inline-size: 1.25rem;
+    block-size: 1.25rem;
+    background-color: var(--prudence-texte);
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z'/%3E%3Cpath d='M12 9v4M12 17h.01'/%3E%3C/svg%3E") center / contain no-repeat;
+  }
+  :where([role="status"]:not([class])) {
+    color: var(--encre-2);
+  }
+
+  a,
+  button,
+  input,
+  select,
+  textarea,
+  summary {
+    transition-property: color, background-color, border-color, text-decoration-color, box-shadow, opacity, translate;
+    transition-duration: 150ms;
+    transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+  }
+  button:active:not(:disabled) {
+    translate: 0 0.5px;
+  }
+}
+
+/* Leaflet arrive en CSS NON stratifiée, dans un morceau chargé APRÈS globals.css : elle bat @layer et
+   l'emporterait à spécificité égale. D'où ces règles hors couche, préfixées par html. */
+html .leaflet-container {
+  font-family: inherit;
+  font-size: 0.875rem;
+  background-color: var(--creux);
+}
+html .leaflet-container a {
+  color: var(--matcha-700);
+}
+html .leaflet-tooltip {
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--ligne);
+  border-radius: var(--radius-sm);
+  background-color: var(--surface);
+  color: var(--encre);
+  font: 500 0.875rem/1.3 var(--font-sans);
+  box-shadow: var(--shadow-sm);
+}
+html .leaflet-tooltip-top::before {
+  border-top-color: var(--surface);
+}
+html .leaflet-tooltip-bottom::before {
+  border-bottom-color: var(--surface);
+}
+html .leaflet-tooltip-left::before {
+  border-left-color: var(--surface);
+}
+html .leaflet-tooltip-right::before {
+  border-right-color: var(--surface);
+}
+html .leaflet-container .leaflet-control-attribution {
+  margin: 0.25rem;
+  padding: 0.125rem 0.375rem;
+  border-radius: var(--radius-sm);
+  background-color: color-mix(in oklab, var(--surface) 90%, transparent);
+  color: var(--encre-2);
+  font-size: 0.75rem;
+}
+html .leaflet-container .leaflet-control-attribution a {
+  color: inherit;
+  text-decoration-line: underline;
+}
+/* Le fond OSM s'accorde à l'avoine. Les zones de chaleur (overlay pane) et les étiquettes (marker pane) ne sont pas filtrées. */
+[data-fond="plan"] .leaflet-tile-pane {
+  filter: saturate(0.85) sepia(0.06);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
   }
 }
