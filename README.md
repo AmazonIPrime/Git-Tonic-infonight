@@ -1,6 +1,6 @@
-# Cockpit explorateur (Nuit de l'Info 2026)
+# Assistant explorateur (Nuit de l'Info 2026)
 
-Assistance numérique d'un explorateur en conditions extrêmes : cockpit (position, météo, constantes, alertes), check-list de sortie, suivi des tâches, télé-assistance.
+Assistance numérique d'un explorateur en conditions extrêmes (sujet « Seul dans le Namib »), en trois axes : cockpit numérique portable (position, météo, alertes), check-list, planification et suivi (protocoles, paquetage de sortie), télé-assistance vie (vigilance remontée au QG).
 
 **Avant de toucher au dépôt : [REGLES.md](REGLES.md).**
 
