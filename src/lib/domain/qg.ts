@@ -2,6 +2,7 @@
 
 export const NIVEAUX = ["bonne", "moyenne", "degradee"] as const;
 export type NiveauVigilance = (typeof NIVEAUX)[number];
+export const LIBELLES_NIVEAU: Record<NiveauVigilance, string> = { bonne: "bonne", moyenne: "moyenne", degradee: "dégradée" };
 
 /**
  * Seuils de l'équipe sur le temps de réaction médian, mesuré au toucher sur téléphone.
