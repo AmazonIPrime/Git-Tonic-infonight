@@ -18,11 +18,24 @@ describe("données météo", () => {
     fermerDb();
     delete process.env.DB_PATH;
     vi.unstubAllGlobals();
+    vi.useRealTimers();
   });
 
   it("ne renvoie rien sans réseau ni donnée enregistrée", async () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("hors ligne")));
     expect(await obtenirMeteo(ici)).toBeNull();
+  });
+
+  it("réutilise un relevé récent de la même position, puis rappelle la source", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const appel = vi.fn().mockImplementation(async () => Response.json(reponse));
+    vi.stubGlobal("fetch", appel);
+    await obtenirMeteo(ici);
+    expect(await obtenirMeteo(ici)).toMatchObject({ enDirect: true });
+    expect(appel).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(11 * 60 * 1000);
+    await obtenirMeteo(ici);
+    expect(appel).toHaveBeenCalledTimes(2);
   });
 
   it("garde la dernière donnée réelle quand la source tombe", async () => {
