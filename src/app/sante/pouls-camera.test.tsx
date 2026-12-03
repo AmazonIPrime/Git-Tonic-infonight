@@ -25,7 +25,8 @@ function camera(options: Camera = {}) {
   const rouge = options.rouge ?? ((t: number) => 200 + 3 * Math.sin((2 * Math.PI * 72 * t) / 60_000));
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
     drawImage: vi.fn(),
-    getImageData: () => ({ data: new Uint8ClampedArray(40 * 40 * 4).map((_, i) => [rouge(horloge), 40, 20, 255][i % 4]) }),
+    // Un seul pixel suffit : le composant fait la moyenne de ce que renvoie l'image.
+    getImageData: () => ({ data: new Uint8ClampedArray([rouge(horloge), 40, 20, 255]) }),
   } as unknown as ImageBitmapRenderingContext);
   return brancherCamera(() => Promise.resolve(flux));
 }
