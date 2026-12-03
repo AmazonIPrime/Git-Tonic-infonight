@@ -22,6 +22,7 @@ export type Protocole = {
 };
 
 export type ResultatEtape = { conforme: boolean; remarque: string };
+export type ResultatExecution = ResultatEtape & { etapeId: number };
 
 function texte(v: unknown): string {
   return typeof v === "string" ? v.trim() : "";
@@ -72,11 +73,6 @@ export const ERREURS_SAISIE = {
 } as const;
 export type ErreurSaisie = keyof typeof ERREURS_SAISIE;
 
-/** Message d'une erreur de saisie lue dans l'URL ; null si le code est inconnu. */
-export function messageErreurSaisie(code: unknown): string | null {
-  return typeof code === "string" && Object.hasOwn(ERREURS_SAISIE, code) ? ERREURS_SAISIE[code as ErreurSaisie] : null;
-}
-
 function erreurEtapes(etapes: readonly Etape[]): ErreurSaisie | null {
   if (etapes.length === 0) return "etapes";
   if (etapes.length > ETAPES_MAX) return "trop_etapes";
@@ -97,20 +93,101 @@ export function validerProtocole(saisie: Record<string, unknown>): { protocole: 
   return { protocole: { nom, categorie, periodiciteJours, etapes } };
 }
 
+/** Texte tel que tapé dans le formulaire d'un protocole : réaffiché tel quel si la saisie est refusée. */
+export type ValeursSaisie = { nom: string; categorie: string; periodicite: string; etapes: string };
+
+export const VALEURS_VIDES: ValeursSaisie = { nom: "", categorie: CATEGORIES[0], periodicite: "", etapes: "" };
+
+/** Réponse d'une action de saisie : la raison du refus (null si enregistré) et le texte à réafficher. */
+export type EtatSaisie = { erreur: ErreurSaisie | null; valeurs: ValeursSaisie };
+
+/** Reprend les champs envoyés sans les retoucher : l'explorateur retrouve exactement ce qu'il a tapé. */
+export function lireValeursSaisie(saisie: Record<string, unknown>): ValeursSaisie {
+  const brut = (v: unknown) => (typeof v === "string" ? v : "");
+  return { nom: brut(saisie.nom), categorie: brut(saisie.categorie), periodicite: brut(saisie.periodicite), etapes: brut(saisie.etapes) };
+}
+
+/** Inverse de lireEtapes : une étape par ligne, critère après le séparateur. */
+export function etapesEnTexte(etapes: readonly Etape[]): string {
+  return etapes.map((e) => (e.critere ? `${e.libelle} ${SEPARATEUR_CRITERE} ${e.critere}` : e.libelle)).join("\n");
+}
+
+/** Valeurs qui pré-remplissent le formulaire de modification d'un protocole enregistré. */
+export function valeursDe(p: Protocole): ValeursSaisie {
+  return {
+    nom: p.nom,
+    categorie: p.categorie,
+    periodicite: p.periodiciteJours === null ? "" : String(p.periodiciteJours),
+    etapes: etapesEnTexte(p.etapes),
+  };
+}
+
+/** Étape en service d'un protocole ; utilisee : elle a déjà des résultats dans l'historique. */
+export type EtapeExistante = Etape & { id: number; utilisee: boolean };
+
+/** Étapes voulues dans l'ordre (id null : à créer), et sort des étapes existantes qui ne sont plus voulues. */
+export type PlanEtapes = { etapes: (Etape & { id: number | null })[]; archivees: number[]; supprimees: number[] };
+
 /**
- * Lit le résultat de chaque étape d'une exécution (champs `etat-<rang>` et `remarque-<rang>`, rang à partir de 0).
- * null si une étape n'a pas été cochée conforme ou non conforme.
+ * Modification des étapes sans toucher à l'historique : une étape enregistrée n'est jamais réécrite.
+ * Une étape identique (libellé et critère) est gardée, même déplacée ; une étape nouvelle ou retouchée est créée.
+ * Une ancienne étape qui n'est plus voulue est archivée si elle a des résultats (l'historique garde son libellé),
+ * supprimée sinon.
  */
-export function validerExecution(saisie: Record<string, unknown>, nombreEtapes: number): ResultatEtape[] | null {
-  if (nombreEtapes === 0) return null;
-  const resultats: ResultatEtape[] = [];
-  for (let rang = 0; rang < nombreEtapes; rang++) {
-    const etat = saisie[`etat-${rang}`];
-    const remarque = texte(saisie[`remarque-${rang}`]);
-    if ((etat !== "conforme" && etat !== "non_conforme") || remarque.length > REMARQUE_MAX) return null;
-    resultats.push({ conforme: etat === "conforme", remarque });
+export function planifierEtapes(existantes: readonly EtapeExistante[], voulues: readonly Etape[]): PlanEtapes {
+  const libres = [...existantes];
+  const etapes = voulues.map((e) => {
+    const i = libres.findIndex((x) => x.libelle === e.libelle && x.critere === e.critere);
+    return { ...e, id: i < 0 ? null : libres.splice(i, 1)[0].id };
+  });
+  return {
+    etapes,
+    archivees: libres.filter((x) => x.utilisee).map((x) => x.id),
+    supprimees: libres.filter((x) => !x.utilisee).map((x) => x.id),
+  };
+}
+
+/** Raison d'un refus d'exécution, affichée telle quelle à l'explorateur. */
+export const ERREURS_EXECUTION = {
+  execution: "Coche « conforme » ou « non conforme » pour chaque étape.",
+  protocole_modifie: "Le protocole a été modifié entre-temps, rouvre-le pour l'exécuter.",
+} as const;
+export type ErreurExecution = keyof typeof ERREURS_EXECUTION;
+
+/** Message d'une erreur d'exécution lue dans l'URL ; null si le code est inconnu. */
+export function messageErreurExecution(code: unknown): string | null {
+  return typeof code === "string" && Object.hasOwn(ERREURS_EXECUTION, code) ? ERREURS_EXECUTION[code as ErreurExecution] : null;
+}
+
+/** Sépare les identifiants des étapes affichées dans le champ caché `etapes` du formulaire d'exécution. */
+export const SEPARATEUR_IDS = ",";
+
+/** Liste « 12,13,15 » des étapes affichées ; vide si le champ l'est. Un identifiant illisible donne null. */
+function lireIdsEtapes(v: unknown): (number | null)[] {
+  const t = texte(v);
+  return t === "" ? [] : t.split(SEPARATEUR_IDS).map(lireIdentifiant);
+}
+
+/**
+ * Lit le résultat de chaque étape d'une exécution : champs `etat-<id>` et `remarque-<id>` par identifiant d'étape.
+ * Le champ `etapes` liste les étapes affichées : s'il ne correspond pas exactement (mêmes étapes, même ordre) aux
+ * étapes en service, le protocole a changé depuis l'affichage et l'exécution est refusée plutôt que mal rattachée.
+ */
+export function validerExecution(
+  saisie: Record<string, unknown>,
+  etapeIds: readonly number[],
+): { resultats: ResultatExecution[] } | { erreur: ErreurExecution } {
+  const affichees = lireIdsEtapes(saisie.etapes);
+  if (affichees.length !== etapeIds.length || affichees.some((id, i) => id !== etapeIds[i])) return { erreur: "protocole_modifie" };
+  if (etapeIds.length === 0) return { erreur: "execution" };
+  const resultats: ResultatExecution[] = [];
+  for (const etapeId of etapeIds) {
+    const etat = saisie[`etat-${etapeId}`];
+    const remarque = texte(saisie[`remarque-${etapeId}`]);
+    if ((etat !== "conforme" && etat !== "non_conforme") || remarque.length > REMARQUE_MAX) return { erreur: "execution" };
+    resultats.push({ etapeId, conforme: etat === "conforme", remarque });
   }
-  return resultats;
+  return { resultats };
 }
 
 /** Une exécution est conforme si toutes ses étapes le sont. */

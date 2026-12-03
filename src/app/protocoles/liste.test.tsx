@@ -1,9 +1,7 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import type { ProtocoleResume } from "@/lib/data/protocoles";
-import { FormulaireProtocole, ListeProtocoles } from "./liste";
-
-vi.mock("./actions", () => ({ creer: vi.fn() }));
+import { ListeProtocoles, ProtocolesArchives } from "./liste";
 
 const maintenant = new Date("2026-12-03T21:00:00Z");
 const resume: ProtocoleResume = {
@@ -11,6 +9,7 @@ const resume: ProtocoleResume = {
   nom: "Panneaux",
   categorie: "énergie",
   periodiciteJours: 7,
+  archive: false,
   creeLe: "2026-11-20T08:00:00Z",
   nombreEtapes: 2,
   derniereExecution: "2026-12-01T08:00:00Z",
@@ -20,7 +19,7 @@ const resume: ProtocoleResume = {
 describe("liste des protocoles", () => {
   it("invite à créer le premier protocole", () => {
     render(<ListeProtocoles protocoles={[]} maintenant={maintenant} />);
-    expect(screen.getByText(/Aucun protocole pour l'instant/)).toBeInTheDocument();
+    expect(screen.getByText(/Aucun protocole en service pour l'instant/)).toBeInTheDocument();
   });
 
   it("met les retards en haut et les signale", () => {
@@ -59,11 +58,12 @@ describe("liste des protocoles", () => {
     expect(screen.getByText("À REFAIRE : dernière exécution non conforme")).toBeInTheDocument();
   });
 
-  it("propose le formulaire de création et signale une saisie refusée", () => {
-    const { rerender } = render(<FormulaireProtocole erreur={null} />);
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    rerender(<FormulaireProtocole erreur="30 étapes au plus." />);
-    expect(screen.getByRole("alert")).toHaveTextContent("Protocole non créé. 30 étapes au plus.");
-    expect(screen.getByRole("button", { name: "Créer le protocole" })).toBeInTheDocument();
+  it("range les archivés dans une section repliée qui ouvre leur historique", () => {
+    const { container, rerender } = render(<ProtocolesArchives protocoles={[]} />);
+    expect(container).toBeEmptyDOMElement();
+    rerender(<ProtocolesArchives protocoles={[{ ...resume, archive: true }]} />);
+    expect(screen.getByText("Archivés (1)").tagName).toBe("SUMMARY");
+    expect(screen.getByRole("link", { name: "Voir Panneaux" })).toHaveAttribute("href", "/protocoles?protocole=1");
+    expect(screen.getByText(/Dernière exécution conforme/)).toBeInTheDocument();
   });
 });

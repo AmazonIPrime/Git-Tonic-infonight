@@ -1,20 +1,7 @@
 import Link from "next/link";
 import type { ProtocoleResume } from "@/lib/data/protocoles";
-import {
-  CATEGORIES,
-  ETAPES_MAX,
-  NOM_MAX,
-  PERIODICITE_MAX_JOURS,
-  SEPARATEUR_CRITERE,
-  estUrgent,
-  libelleEcheance,
-  libellePeriodicite,
-  trierParEcheance,
-  type Statut,
-} from "@/lib/domain/protocoles";
-import { creer } from "./actions";
-import { BoutonEnvoi } from "./bouton-envoi";
-import { BOUTON, CHAMP } from "./styles";
+import { estUrgent, libelleEcheance, libellePeriodicite, trierParEcheance, type Statut } from "@/lib/domain/protocoles";
+import { BOUTON } from "./styles";
 
 const CADRE: Record<Statut, string> = {
   en_retard: "border-4 border-red-600",
@@ -30,9 +17,10 @@ function dernierResultat(p: ProtocoleResume): string {
   return p.dernierConforme ? " Dernière exécution conforme." : " Dernière exécution NON CONFORME.";
 }
 
+/** protocoles : seulement ceux en service, les archivés n'entrent ni dans la liste ni dans le bandeau des retards. */
 export function ListeProtocoles({ protocoles, maintenant }: Readonly<{ protocoles: ProtocoleResume[]; maintenant: Date }>) {
   if (protocoles.length === 0) {
-    return <p>Aucun protocole pour l&apos;instant : crée le premier avec le formulaire ci-dessous.</p>;
+    return <p>Aucun protocole en service pour l&apos;instant : crée-en un avec le formulaire ci-dessous.</p>;
   }
   const tries = trierParEcheance(protocoles, maintenant);
   const urgents = tries.filter((p) => estUrgent(p.echeance)).length;
@@ -62,33 +50,25 @@ export function ListeProtocoles({ protocoles, maintenant }: Readonly<{ protocole
   );
 }
 
-/** erreur : message de refus de la saisie précédente, ou null. */
-export function FormulaireProtocole({ erreur }: Readonly<{ erreur: string | null }>) {
+/** Protocoles archivés, repliés : on peut encore ouvrir leur historique et les réactiver. */
+export function ProtocolesArchives({ protocoles }: Readonly<{ protocoles: ProtocoleResume[] }>) {
+  if (protocoles.length === 0) return null;
   return (
-    <form action={creer} className="flex flex-col gap-3">
-      <h2 className="text-xl font-bold">Nouveau protocole</h2>
-      {erreur && <p role="alert">Protocole non créé. {erreur}</p>}
-      <label>
-        Nom
-        <input className={CHAMP} name="nom" required maxLength={NOM_MAX} />
-      </label>
-      <label>
-        Catégorie
-        <select className={CHAMP} name="categorie">
-          {CATEGORIES.map((c) => (
-            <option key={c}>{c}</option>
-          ))}
-        </select>
-      </label>
-      <label>
-        Tous les combien de jours ? (vide si ponctuel)
-        <input className={CHAMP} name="periodicite" type="number" min="1" max={PERIODICITE_MAX_JOURS} step="1" />
-      </label>
-      <label>
-        Étapes : une par ligne, {ETAPES_MAX} au plus. Critère de conformité facultatif après « {SEPARATEUR_CRITERE} ».
-        <textarea className={CHAMP} name="etapes" rows={6} required placeholder={`Mesurer la tension ${SEPARATEUR_CRITERE} tension ≥ 12 V`} />
-      </label>
-      <BoutonEnvoi enCours="Création…">Créer le protocole</BoutonEnvoi>
-    </form>
+    <details>
+      <summary className="text-lg font-bold">Archivés ({protocoles.length})</summary>
+      <ul className="mt-2 flex flex-col gap-3">
+        {protocoles.map((p) => (
+          <li key={p.id} className="rounded border p-3 opacity-70">
+            <p className="font-bold">{p.nom}</p>
+            <p>
+              {p.categorie}, {libellePeriodicite(p.periodiciteJours).toLowerCase()}.{dernierResultat(p)}
+            </p>
+            <Link href={`/protocoles?protocole=${p.id}`} className={`${BOUTON} mt-2 block text-center`}>
+              Voir {p.nom}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }

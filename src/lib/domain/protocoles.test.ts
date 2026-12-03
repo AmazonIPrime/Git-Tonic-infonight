@@ -1,18 +1,25 @@
 import { describe, expect, it } from "vitest";
 import {
+  ERREURS_SAISIE,
+  VALEURS_VIDES,
   calculerEcheance,
   conformiteGlobale,
   estUrgent,
   formaterDate,
   libelleEcheance,
+  etapesEnTexte,
   libellePeriodicite,
-  messageErreurSaisie,
   lireEtapes,
   lireIdentifiant,
+  lireValeursSaisie,
+  messageErreurExecution,
+  planifierEtapes,
   trierParEcheance,
   validerExecution,
   validerProtocole,
+  valeursDe,
   type ErreurSaisie,
+  type EtapeExistante,
   type SuiviProtocole,
 } from "./protocoles";
 
@@ -54,12 +61,31 @@ describe("saisie des protocoles", () => {
     for (const [mauvais, erreur] of refus) expect(validerProtocole({ ...ok, ...mauvais })).toEqual({ erreur });
   });
 
-  it("donne le message d'une erreur de saisie avec sa limite", () => {
-    expect(messageErreurSaisie("trop_etapes")).toBe("30 étapes au plus.");
-    expect(messageErreurSaisie("ligne")).toContain("120 caractères au plus");
-    expect(messageErreurSaisie("nom")).toContain("80 caractères");
-    expect(messageErreurSaisie("periodicite")).toContain("de 1 à 365");
-    for (const inconnu of ["execution", "toString", undefined, ["nom"]]) expect(messageErreurSaisie(inconnu)).toBeNull();
+  it("nomme la limite dans le message de chaque erreur de saisie", () => {
+    expect(ERREURS_SAISIE.trop_etapes).toBe("30 étapes au plus.");
+    expect(ERREURS_SAISIE.ligne).toContain("120 caractères au plus");
+    expect(ERREURS_SAISIE.nom).toContain("80 caractères");
+    expect(ERREURS_SAISIE.periodicite).toContain("de 1 à 365");
+  });
+
+  it("garde le texte tapé tel quel pour le réafficher", () => {
+    const tape = { nom: " Bilan ", categorie: "cuisine", periodicite: "1.5", etapes: "Pouls\n\nTension | < 14 " };
+    expect(lireValeursSaisie(tape)).toEqual(tape);
+    expect(lireValeursSaisie({ nom: new Blob() })).toEqual({ nom: "", categorie: "", periodicite: "", etapes: "" });
+    expect(VALEURS_VIDES).toEqual({ nom: "", categorie: "santé", periodicite: "", etapes: "" });
+  });
+
+  it("remet un protocole enregistré en texte de formulaire, relu à l'identique", () => {
+    const etapes = [{ libelle: "Pouls", critere: null }, { libelle: "Tension", critere: "< 14" }];
+    expect(etapesEnTexte(etapes)).toBe("Pouls\nTension | < 14");
+    expect(lireEtapes(etapesEnTexte(etapes))).toEqual(etapes);
+    expect(valeursDe({ nom: "Bilan", categorie: "santé", periodiciteJours: 3, etapes })).toEqual({
+      nom: "Bilan",
+      categorie: "santé",
+      periodicite: "3",
+      etapes: "Pouls\nTension | < 14",
+    });
+    expect(valeursDe({ nom: "Radio", categorie: "communication", periodiciteJours: null, etapes })).toMatchObject({ periodicite: "" });
   });
 
   it("lit un identifiant positif", () => {
@@ -74,20 +100,72 @@ describe("saisie des protocoles", () => {
   });
 });
 
+describe("modification des étapes d'un protocole", () => {
+  const existante = (id: number, libelle: string, utilisee: boolean, critere: string | null = null): EtapeExistante => ({
+    id,
+    libelle,
+    critere,
+    utilisee,
+  });
+
+  it("garde les étapes identiques, même déplacées, et crée les nouvelles", () => {
+    const plan = planifierEtapes(
+      [existante(1, "Pouls", true), existante(2, "Tension", true, "< 14")],
+      [{ libelle: "Tension", critere: "< 14" }, { libelle: "Température", critere: null }, { libelle: "Pouls", critere: null }],
+    );
+    expect(plan).toEqual({
+      etapes: [
+        { id: 2, libelle: "Tension", critere: "< 14" },
+        { id: null, libelle: "Température", critere: null },
+        { id: 1, libelle: "Pouls", critere: null },
+      ],
+      archivees: [],
+      supprimees: [],
+    });
+  });
+
+  it("archive une étape retirée ou retouchée qui a un historique, supprime celle qui n'en a pas", () => {
+    const plan = planifierEtapes(
+      [existante(1, "Pouls", true), existante(2, "Tension", true, "< 14"), existante(3, "Poids", false), existante(4, "Pouls", false)],
+      [{ libelle: "Pouls", critere: null }, { libelle: "Tension", critere: "< 15" }],
+    );
+    expect(plan.etapes.map((e) => e.id)).toEqual([1, null]);
+    expect(plan.archivees).toEqual([2]);
+    expect(plan.supprimees).toEqual([3, 4]);
+  });
+});
+
 describe("exécution d'un protocole", () => {
-  it("lit le résultat de chaque étape", () => {
-    const saisie = { "etat-0": "conforme", "etat-1": "non_conforme", "remarque-1": " 11,2 V " };
-    expect(validerExecution(saisie, 2)).toEqual([
-      { conforme: true, remarque: "" },
-      { conforme: false, remarque: "11,2 V" },
-    ]);
+  it("lit le résultat de chaque étape par son identifiant", () => {
+    const saisie = { etapes: "12,7", "etat-7": "non_conforme", "remarque-7": " 11,2 V ", "etat-12": "conforme" };
+    expect(validerExecution(saisie, [12, 7])).toEqual({
+      resultats: [
+        { etapeId: 12, conforme: true, remarque: "" },
+        { etapeId: 7, conforme: false, remarque: "11,2 V" },
+      ],
+    });
   });
 
   it("refuse une étape non cochée, une remarque trop longue ou un protocole sans étape", () => {
-    expect(validerExecution({ "etat-0": "conforme" }, 2)).toBeNull();
-    expect(validerExecution({ "etat-0": "peut-être" }, 1)).toBeNull();
-    expect(validerExecution({ "etat-0": "conforme", "remarque-0": "a".repeat(201) }, 1)).toBeNull();
-    expect(validerExecution({}, 0)).toBeNull();
+    const refus = { erreur: "execution" };
+    expect(validerExecution({ etapes: "1,2", "etat-1": "conforme" }, [1, 2])).toEqual(refus);
+    expect(validerExecution({ etapes: "1", "etat-1": "peut-être" }, [1])).toEqual(refus);
+    expect(validerExecution({ etapes: "1", "etat-1": "conforme", "remarque-1": "a".repeat(201) }, [1])).toEqual(refus);
+    expect(validerExecution({ etapes: "" }, [])).toEqual(refus);
+  });
+
+  it("refuse une exécution affichée avant une modification du protocole", () => {
+    const coche = { "etat-1": "conforme", "etat-2": "conforme", "etat-3": "conforme" };
+    const modifie = { erreur: "protocole_modifie" };
+    for (const etapes of ["1,2", "1,2,3,4", "2,1,3", "1,x,3", "", undefined]) {
+      expect(validerExecution({ ...coche, etapes }, [1, 2, 3])).toEqual(modifie);
+    }
+  });
+
+  it("donne le message d'une erreur d'exécution lue dans l'URL", () => {
+    expect(messageErreurExecution("protocole_modifie")).toBe("Le protocole a été modifié entre-temps, rouvre-le pour l'exécuter.");
+    expect(messageErreurExecution("execution")).toContain("pour chaque étape");
+    for (const inconnu of ["nom", "toString", undefined, ["execution"]]) expect(messageErreurExecution(inconnu)).toBeNull();
   });
 
   it("n'est conforme que si toutes les étapes le sont", () => {
