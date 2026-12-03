@@ -23,6 +23,7 @@ describe("TuileLien", () => {
     render(<TuileLien href="/sante" titre="Santé" icone="thermometre" onClick={clic} />);
     const lien = screen.getByRole("link", { name: "Santé" });
     expect(lien).toHaveClass("min-h-24");
+    lien.addEventListener("click", (e) => e.preventDefault(), { once: true });
     fireEvent.click(lien);
     expect(clic).toHaveBeenCalled();
   });
