@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   calculerEcheance,
   conformiteGlobale,
+  estUrgent,
   formaterDate,
   libelleEcheance,
   libellePeriodicite,
@@ -10,6 +11,7 @@ import {
   trierParEcheance,
   validerExecution,
   validerProtocole,
+  type SuiviProtocole,
 } from "./protocoles";
 
 describe("saisie des protocoles", () => {
@@ -92,33 +94,59 @@ describe("exécution d'un protocole", () => {
 
 describe("échéances des protocoles", () => {
   const maintenant = new Date("2026-12-03T21:00:00Z");
+  const suivi = (periodiciteJours: number | null, derniereExecution: string | null, autres: Partial<SuiviProtocole> = {}) => ({
+    periodiciteJours,
+    derniereExecution,
+    creeLe: "2026-11-30T10:00:00Z",
+    dernierConforme: derniereExecution === null ? null : true,
+    ...autres,
+  });
 
-  it("calcule la prochaine date due et son statut", () => {
-    expect(calculerEcheance(7, "2026-11-20T08:00:00Z", maintenant)).toEqual({ statut: "en_retard", date: "2026-11-27", jours: -6 });
-    expect(calculerEcheance(1, "2026-12-02T23:59:00Z", maintenant)).toEqual({ statut: "aujourdhui", date: "2026-12-03", jours: 0 });
-    expect(calculerEcheance(3, "2026-12-03T06:00:00Z", maintenant)).toEqual({ statut: "a_venir", date: "2026-12-06", jours: 3 });
-    expect(calculerEcheance(3, null, maintenant)).toEqual({ statut: "jamais_fait" });
-    expect(calculerEcheance(null, null, maintenant)).toEqual({ statut: "jamais_fait" });
-    expect(calculerEcheance(null, "2026-12-01T06:00:00Z", maintenant)).toEqual({ statut: "termine" });
+  it("calcule la prochaine date due après la dernière exécution", () => {
+    expect(calculerEcheance(suivi(7, "2026-11-20T08:00:00Z"), maintenant)).toEqual({ statut: "en_retard", date: "2026-11-27", jours: -6 });
+    expect(calculerEcheance(suivi(1, "2026-12-02T23:59:00Z"), maintenant)).toEqual({ statut: "aujourdhui", date: "2026-12-03", jours: 0 });
+    expect(calculerEcheance(suivi(3, "2026-12-03T06:00:00Z"), maintenant)).toEqual({ statut: "a_venir", date: "2026-12-06", jours: 3 });
+  });
+
+  it("rend dû un protocole périodique jamais exécuté le jour de sa création, en retard ensuite", () => {
+    expect(calculerEcheance(suivi(7, null, { creeLe: "2026-12-03T06:00:00Z" }), maintenant)).toEqual({
+      statut: "aujourdhui",
+      date: "2026-12-03",
+      jours: 0,
+    });
+    expect(calculerEcheance(suivi(7, null), maintenant)).toEqual({ statut: "en_retard", date: "2026-11-30", jours: -3 });
+  });
+
+  it("ne termine un protocole ponctuel que sur une exécution conforme", () => {
+    expect(calculerEcheance(suivi(null, null), maintenant)).toEqual({ statut: "jamais_fait" });
+    expect(calculerEcheance(suivi(null, "2026-12-01T06:00:00Z"), maintenant)).toEqual({ statut: "termine" });
+    const nonConforme = calculerEcheance(suivi(null, "2026-12-01T06:00:00Z", { dernierConforme: false }), maintenant);
+    expect(nonConforme).toEqual({ statut: "a_refaire" });
+    expect(estUrgent(nonConforme)).toBe(true);
+    expect(estUrgent({ statut: "jamais_fait" })).toBe(false);
   });
 
   it("met les retards en haut, les plus anciens d'abord", () => {
     const protocoles = [
-      { nom: "terminé", periodiciteJours: null, derniereExecution: "2026-12-01T06:00:00Z" },
-      { nom: "dans 5 j", periodiciteJours: 7, derniereExecution: "2026-12-01T06:00:00Z" },
-      { nom: "dans 1 j", periodiciteJours: 2, derniereExecution: "2026-12-02T06:00:00Z" },
-      { nom: "jamais", periodiciteJours: 7, derniereExecution: null },
-      { nom: "jamais ponctuel", periodiciteJours: null, derniereExecution: null },
-      { nom: "retard 1 j", periodiciteJours: 1, derniereExecution: "2026-12-01T06:00:00Z" },
-      { nom: "aujourd'hui", periodiciteJours: 1, derniereExecution: "2026-12-02T06:00:00Z" },
-      { nom: "retard 9 j", periodiciteJours: 1, derniereExecution: "2026-11-23T06:00:00Z" },
+      { nom: "terminé", ...suivi(null, "2026-12-01T06:00:00Z") },
+      { nom: "dans 5 j", ...suivi(7, "2026-12-01T06:00:00Z") },
+      { nom: "dans 1 j", ...suivi(2, "2026-12-02T06:00:00Z") },
+      { nom: "jamais ponctuel", ...suivi(null, null) },
+      { nom: "jamais ponctuel 2", ...suivi(null, null) },
+      { nom: "à refaire", ...suivi(null, "2026-12-01T06:00:00Z", { dernierConforme: false }) },
+      { nom: "retard 1 j", ...suivi(1, "2026-12-01T06:00:00Z") },
+      { nom: "aujourd'hui", ...suivi(1, "2026-12-02T06:00:00Z") },
+      { nom: "retard 9 j", ...suivi(1, "2026-11-23T06:00:00Z") },
+      { nom: "jamais périodique", ...suivi(7, null) },
     ];
     expect(trierParEcheance(protocoles, maintenant).map((p) => p.nom)).toEqual([
       "retard 9 j",
+      "jamais périodique",
       "retard 1 j",
+      "à refaire",
       "aujourd'hui",
-      "jamais",
       "jamais ponctuel",
+      "jamais ponctuel 2",
       "dans 1 j",
       "dans 5 j",
       "terminé",
@@ -128,6 +156,7 @@ describe("échéances des protocoles", () => {
   it("décrit l'échéance en clair", () => {
     expect(libelleEcheance({ statut: "jamais_fait" })).toBe("Jamais fait");
     expect(libelleEcheance({ statut: "termine" })).toBe("Fait (ponctuel)");
+    expect(libelleEcheance({ statut: "a_refaire" })).toBe("À REFAIRE : dernière exécution non conforme");
     expect(libelleEcheance({ statut: "aujourdhui", date: "2026-12-03", jours: 0 })).toBe("À faire aujourd'hui (2026-12-03)");
     expect(libelleEcheance({ statut: "en_retard", date: "2026-12-02", jours: -1 })).toBe("EN RETARD de 1 jour (dû le 2026-12-02)");
     expect(libelleEcheance({ statut: "a_venir", date: "2026-12-06", jours: 3 })).toBe("À faire dans 3 jours (le 2026-12-06)");

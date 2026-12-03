@@ -1,16 +1,12 @@
 import type { DatabaseSync } from "node:sqlite";
 import { getDb } from "@/lib/db/connexion";
-import type { Categorie, Etape, Protocole } from "@/lib/domain/protocoles";
+import type { Categorie, Etape, Protocole, SuiviProtocole } from "@/lib/domain/protocoles";
 
-export type ProtocoleResume = {
+export type ProtocoleResume = SuiviProtocole & {
   id: number;
   nom: string;
   categorie: Categorie;
-  periodiciteJours: number | null;
   nombreEtapes: number;
-  /** Horodatage ISO de la dernière exécution, null si jamais exécuté. */
-  derniereExecution: string | null;
-  dernierConforme: boolean | null;
 };
 
 export type EtapeEnregistree = Etape & { id: number };
@@ -57,7 +53,7 @@ function periodicite(v: unknown): number | null {
 export function listerProtocoles(): ProtocoleResume[] {
   const lignes = getDb()
     .prepare(
-      `SELECT p.id, p.nom, p.categorie, p.periodicite_jours,
+      `SELECT p.id, p.nom, p.categorie, p.periodicite_jours, p.cree_le,
         (SELECT COUNT(*) FROM protocole_etapes e WHERE e.protocole_id = p.id) AS nombre_etapes,
         x.date AS derniere_execution, x.conforme AS dernier_conforme
       FROM protocoles p
@@ -72,6 +68,7 @@ export function listerProtocoles(): ProtocoleResume[] {
     nom: l.nom as string,
     categorie: l.categorie as Categorie,
     periodiciteJours: periodicite(l.periodicite_jours),
+    creeLe: l.cree_le as string,
     nombreEtapes: Number(l.nombre_etapes),
     derniereExecution: l.derniere_execution as string | null,
     dernierConforme: booleen(l.dernier_conforme),
@@ -95,11 +92,12 @@ export function lireProtocole(id: number): ProtocoleEnregistre | null {
   };
 }
 
-export function ajouterProtocole(p: Protocole): number {
+/** creeLe : horodatage ISO de la création, point de départ de la première échéance. */
+export function ajouterProtocole(p: Protocole, creeLe: string): number {
   return enTransaction((db) => {
     const { lastInsertRowid } = db
-      .prepare("INSERT INTO protocoles (nom, categorie, periodicite_jours) VALUES (?, ?, ?)")
-      .run(p.nom, p.categorie, p.periodiciteJours);
+      .prepare("INSERT INTO protocoles (nom, categorie, periodicite_jours, cree_le) VALUES (?, ?, ?, ?)")
+      .run(p.nom, p.categorie, p.periodiciteJours, creeLe);
     const id = Number(lastInsertRowid);
     const etape = db.prepare("INSERT INTO protocole_etapes (protocole_id, rang, libelle, critere) VALUES (?, ?, ?, ?)");
     p.etapes.forEach((e, rang) => etape.run(id, rang, e.libelle, e.critere));

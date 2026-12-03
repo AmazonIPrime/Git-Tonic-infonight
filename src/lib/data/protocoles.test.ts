@@ -21,6 +21,8 @@ const panneaux: Protocole = {
   ],
 };
 
+const creation = "2026-11-30T10:00:00.000Z";
+
 describe("données des protocoles", () => {
   beforeEach(() => vi.stubEnv("DB_PATH", ":memory:"));
   afterEach(() => {
@@ -34,17 +36,17 @@ describe("données des protocoles", () => {
   });
 
   it("enregistre un protocole et ses étapes dans l'ordre", () => {
-    const id = ajouterProtocole(panneaux);
-    ajouterProtocole({ ...panneaux, nom: "Bilan", categorie: "santé", periodiciteJours: null });
+    const id = ajouterProtocole(panneaux, creation);
+    ajouterProtocole({ ...panneaux, nom: "Bilan", categorie: "santé", periodiciteJours: null }, creation);
     expect(lireProtocole(id)).toMatchObject({ ...panneaux, id, etapes: [{ libelle: "Nettoyer" }, { critere: "tension ≥ 12 V" }] });
     expect(listerProtocoles()).toMatchObject([
-      { nom: "Bilan", periodiciteJours: null, nombreEtapes: 2, derniereExecution: null, dernierConforme: null },
+      { nom: "Bilan", periodiciteJours: null, creeLe: creation, nombreEtapes: 2, derniereExecution: null, dernierConforme: null },
       { id, nom: "Panneaux solaires", periodiciteJours: 7 },
     ]);
   });
 
   it("garde l'historique des exécutions, la plus récente d'abord", () => {
-    const id = ajouterProtocole(panneaux);
+    const id = ajouterProtocole(panneaux, creation);
     const [nettoyer, tension] = lireProtocole(id)?.etapes ?? [];
     enregistrerExecution({
       protocoleId: id,
@@ -64,7 +66,7 @@ describe("données des protocoles", () => {
   });
 
   it("annule une exécution incohérente et supprime un protocole avec son historique", () => {
-    const id = ajouterProtocole(panneaux);
+    const id = ajouterProtocole(panneaux, creation);
     const incoherente = { protocoleId: id, date: "2026-12-03T08:00:00.000Z", conforme: true };
     expect(() => enregistrerExecution({ ...incoherente, resultats: [{ etapeId: 999, conforme: true, remarque: "" }] })).toThrow();
     expect(listerExecutions(id)).toEqual([]);

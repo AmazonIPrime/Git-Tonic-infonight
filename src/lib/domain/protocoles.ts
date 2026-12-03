@@ -99,12 +99,13 @@ export function libellePeriodicite(periodiciteJours: number | null): string {
 }
 
 /** Statuts d'échéance, du plus urgent au moins urgent : c'est l'ordre d'affichage de la liste. */
-export const STATUTS = ["en_retard", "aujourdhui", "jamais_fait", "a_venir", "termine"] as const;
+export const STATUTS = ["en_retard", "a_refaire", "aujourdhui", "jamais_fait", "a_venir", "termine"] as const;
 export type Statut = (typeof STATUTS)[number];
 
 export type Echeance =
   | { statut: "jamais_fait" }
   | { statut: "termine" }
+  | { statut: "a_refaire" }
   | { statut: "en_retard" | "aujourdhui" | "a_venir"; /** AAAA-MM-JJ */ date: string; /** Négatif en cas de retard. */ jours: number };
 
 const JOUR_MS = 86_400_000;
@@ -119,25 +120,49 @@ function statutSelon(jours: number): "en_retard" | "aujourdhui" | "a_venir" {
   return jours === 0 ? "aujourdhui" : "a_venir";
 }
 
-/** Prochaine date due = dernière exécution + périodicité, comparée au jour de « maintenant ». */
-export function calculerEcheance(periodiciteJours: number | null, derniereExecution: string | null, maintenant: Date): Echeance {
-  if (derniereExecution === null) return { statut: "jamais_fait" };
-  if (periodiciteJours === null) return { statut: "termine" };
-  const jourDu = jourUniversel(new Date(derniereExecution)) + periodiciteJours;
+/** Ce qu'il faut savoir d'un protocole pour calculer son échéance. */
+export type SuiviProtocole = {
+  periodiciteJours: number | null;
+  /** Horodatage ISO de création : échéance d'un protocole périodique jamais exécuté. */
+  creeLe: string;
+  /** Horodatage ISO de la dernière exécution, null si jamais exécuté. */
+  derniereExecution: string | null;
+  dernierConforme: boolean | null;
+};
+
+/** Un protocole ponctuel n'est terminé que si sa dernière exécution est conforme. */
+function echeancePonctuelle(p: SuiviProtocole): Echeance {
+  if (p.derniereExecution === null) return { statut: "jamais_fait" };
+  return p.dernierConforme ? { statut: "termine" } : { statut: "a_refaire" };
+}
+
+/**
+ * Périodique : dû à la dernière exécution + périodicité ; jamais exécuté, dû le jour de sa création.
+ * Le jour dû est comparé au jour de « maintenant ».
+ */
+export function calculerEcheance(p: SuiviProtocole, maintenant: Date): Echeance {
+  if (p.periodiciteJours === null) return echeancePonctuelle(p);
+  const jourDu =
+    p.derniereExecution === null
+      ? jourUniversel(new Date(p.creeLe))
+      : jourUniversel(new Date(p.derniereExecution)) + p.periodiciteJours;
   const jours = jourDu - jourUniversel(maintenant);
   return { statut: statutSelon(jours), date: new Date(jourDu * JOUR_MS).toISOString().slice(0, 10), jours };
 }
 
-type AvecEcheance = { periodiciteJours: number | null; derniereExecution: string | null };
+/** Statuts qui demandent d'agir : signalés en tête de liste. */
+export function estUrgent(e: Echeance): boolean {
+  return e.statut === "en_retard" || e.statut === "a_refaire";
+}
 
 function joursRestants(e: Echeance): number {
   return "jours" in e ? e.jours : 0;
 }
 
 /** Ajoute l'échéance à chaque protocole et trie : retards (les plus anciens d'abord) en haut, terminés en bas. */
-export function trierParEcheance<T extends AvecEcheance>(protocoles: readonly T[], maintenant: Date): (T & { echeance: Echeance })[] {
+export function trierParEcheance<T extends SuiviProtocole>(protocoles: readonly T[], maintenant: Date): (T & { echeance: Echeance })[] {
   return protocoles
-    .map((p) => ({ ...p, echeance: calculerEcheance(p.periodiciteJours, p.derniereExecution, maintenant) }))
+    .map((p) => ({ ...p, echeance: calculerEcheance(p, maintenant) }))
     .toSorted(
       (a, b) =>
         STATUTS.indexOf(a.echeance.statut) - STATUTS.indexOf(b.echeance.statut) ||
@@ -152,6 +177,7 @@ function enJours(n: number): string {
 export function libelleEcheance(e: Echeance): string {
   if (e.statut === "jamais_fait") return "Jamais fait";
   if (e.statut === "termine") return "Fait (ponctuel)";
+  if (e.statut === "a_refaire") return "À REFAIRE : dernière exécution non conforme";
   if (e.statut === "aujourdhui") return `À faire aujourd'hui (${e.date})`;
   if (e.statut === "en_retard") return `EN RETARD de ${enJours(-e.jours)} (dû le ${e.date})`;
   return `À faire dans ${enJours(e.jours)} (le ${e.date})`;

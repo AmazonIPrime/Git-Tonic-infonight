@@ -6,6 +6,7 @@ import {
   NOM_MAX,
   PERIODICITE_MAX_JOURS,
   SEPARATEUR_CRITERE,
+  estUrgent,
   libelleEcheance,
   libellePeriodicite,
   trierParEcheance,
@@ -16,6 +17,7 @@ import { BOUTON, CHAMP } from "./styles";
 
 const CADRE: Record<Statut, string> = {
   en_retard: "border-4 border-red-600",
+  a_refaire: "border-4 border-red-600",
   aujourdhui: "border-4 border-orange-500",
   jamais_fait: "border-2",
   a_venir: "border",
@@ -23,7 +25,7 @@ const CADRE: Record<Statut, string> = {
 };
 
 function dernierResultat(p: ProtocoleResume): string {
-  if (p.dernierConforme === null) return "";
+  if (p.derniereExecution === null) return " Jamais exécuté.";
   return p.dernierConforme ? " Dernière exécution conforme." : " Dernière exécution NON CONFORME.";
 }
 
@@ -32,19 +34,19 @@ export function ListeProtocoles({ protocoles, maintenant }: Readonly<{ protocole
     return <p>Aucun protocole pour l&apos;instant : crée le premier avec le formulaire ci-dessous.</p>;
   }
   const tries = trierParEcheance(protocoles, maintenant);
-  const retards = tries.filter((p) => p.echeance.statut === "en_retard").length;
+  const urgents = tries.filter((p) => estUrgent(p.echeance)).length;
   return (
     <section aria-label="Protocoles" className="flex flex-col gap-3">
-      {retards > 0 && (
+      {urgents > 0 && (
         <p role="alert" className="rounded border-4 border-red-600 p-3 text-xl font-bold">
-          {retards === 1 ? "1 protocole en retard" : `${retards} protocoles en retard`}
+          {urgents === 1 ? "1 protocole en retard ou à refaire" : `${urgents} protocoles en retard ou à refaire`}
         </p>
       )}
       <ul className="flex flex-col gap-3">
         {tries.map((p) => (
           <li key={p.id} className={`rounded p-3 ${CADRE[p.echeance.statut]}`}>
             <p className="text-lg font-bold">{p.nom}</p>
-            <p className={p.echeance.statut === "en_retard" ? "font-bold text-red-600" : ""}>{libelleEcheance(p.echeance)}</p>
+            <p className={estUrgent(p.echeance) ? "font-bold text-red-600" : ""}>{libelleEcheance(p.echeance)}</p>
             <p>
               {p.categorie}, {libellePeriodicite(p.periodiciteJours).toLowerCase()}, {p.nombreEtapes} étape(s).
               {dernierResultat(p)}

@@ -8,7 +8,7 @@ import { conformiteGlobale, lireIdentifiant, validerExecution, validerProtocole 
 export async function creer(formData: FormData) {
   const protocole = validerProtocole(Object.fromEntries(formData));
   if (!protocole) redirect("/protocoles?erreur=saisie");
-  ajouterProtocole(protocole);
+  ajouterProtocole(protocole, new Date().toISOString());
   refresh();
 }
 
