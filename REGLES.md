@@ -154,6 +154,7 @@ deploy/docker-compose.yml   déploiement (lancé par la CI uniquement)
 
 Si tu es un agent IA qui travaille dans ce dépôt :
 
+0. **Règle importante : annonce ce que tu fais** dans `ANNONCES.md` (branche `annonces`) avant de modifier un fichier, et annonce la fin. Ne touche pas à un fichier annoncé par quelqu'un d'autre. Mode d'emploi : [AGENTS.md](AGENTS.md).
 1. Lis ce fichier en entier avant ta première commande Git de la session, et `AGENTS.md` (Next.js 16 a des changements cassants : lire `node_modules/next/dist/docs/` avant d'écrire du code Next).
 2. Identifie le pôle de l'humain qui te pilote et **reste dans son périmètre** (§1).
 3. Jamais : push ou force-push sur `main`, force-push sur une branche d'autrui, merge forcé ou pipeline sautée, `git add .`, `git reset --hard` ou `git clean` sur du travail non poussé, suppression de la branche d'un autre, modification de `.github/workflows/`, intervention sur le serveur en SSH, secret en clair dans un fichier versionné, désactivation d'une règle de lint ou d'un test pour faire passer la pipeline.
@@ -171,3 +172,4 @@ Si tu es un agent IA qui travaille dans ce dépôt :
 | 2026-12-03 | Julien | Projet décrit dans `docs/SUJET.md` ; jamais de données simulées ; basique d'abord puis itérations |
 | 2026-12-03 | Julien | Squelette pur (aucune fonctionnalité, dossiers de défis vides), base SQLite, merge commit simple, HTTPS tailnet, règle du lockfile |
 | 2026-12-03 | Julien | Revue du squelette : runner `deploy` protégé seul à piloter Docker, couverture 80 %, audit prod, lint typé, garde des CI de défis, repli auto du déploiement, procédures (force-push, secret poussé, rouge sans coupable, label `toyota-ok`) |
+| 2026-12-03 | Saidi | Annonces obligatoires des agents dans `ANNONCES.md` (branche `annonces`, hors MR, conservée) |
