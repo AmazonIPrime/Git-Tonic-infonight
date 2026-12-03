@@ -5,7 +5,31 @@
 .tps:exemple:
   stage: verifier
   rules:
-    - changes: ["src/defis/tps/**/*"]
+    - changes: [".github/**/*", "vitest.config.mts", "eslint.config.mjs", "ci/defis/tps.yml"]
   allow_failure: true
   script:
     - echo "job du défi tps"
+
+# Jidoka : après chaque synchro GitHub, attend l'analyse SonarCloud du commit et affiche le Quality Gate.
+# S'active quand la variable CI SONAR_PROJECT_KEY est définie (clé du projet SonarCloud, ex. AmazonIPrime_Git-Tonic-infonight).
+tps:quality-gate:
+  stage: deployer
+  image: alpine:3
+  needs: [{ job: miroir-github, optional: true }]
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $SONAR_PROJECT_KEY
+  allow_failure: true
+  timeout: 20m
+  script:
+    - apk add --no-cache curl jq >/dev/null
+    - |
+      AUTH=""; [ -n "$SONAR_TOKEN" ] && AUTH="-u $SONAR_TOKEN:"
+      for i in $(seq 1 90); do
+        AID=$(curl -fsS $AUTH "https://sonarcloud.io/api/project_analyses/search?project=$SONAR_PROJECT_KEY&branch=main&ps=20" | jq -r --arg s "$CI_COMMIT_SHA" '.analyses[] | select(.revision==$s) | .key' | head -n1)
+        [ -n "$AID" ] && break
+        sleep 10
+      done
+      [ -n "$AID" ] || { echo "Aucune analyse SonarCloud pour $CI_COMMIT_SHA après 15 min"; exit 1; }
+      ST=$(curl -fsS $AUTH "https://sonarcloud.io/api/qualitygates/project_status?analysisId=$AID" | jq -r .projectStatus.status)
+      echo "Quality Gate SonarCloud : $ST"
+      [ "$ST" = "OK" ]

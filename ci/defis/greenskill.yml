@@ -5,7 +5,7 @@
 .greenskill:exemple:
   stage: verifier
   rules:
-    - changes: ["src/defis/greenskill/**/*"]
+    - changes: [".claude/skills/greenskill-analyser/**/*", "ci/defis/greenskill.yml"]
   allow_failure: true
   script:
     - echo "job du défi greenskill"

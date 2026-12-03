@@ -5,7 +5,7 @@
 .ia:exemple:
   stage: verifier
   rules:
-    - changes: ["src/defis/ia/**/*"]
+    - changes: ["src/defis/ia/**/*", "src/app/api/mcp/**/*"]
   allow_failure: true
   script:
     - echo "job du défi ia"

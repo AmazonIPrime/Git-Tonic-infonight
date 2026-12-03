@@ -40,8 +40,8 @@ tests:
   extends: .npm
   stage: verifier
   script:
-    # Seuil 60 % = palier qui rapporte les 10 pts couverture du défi TPS.
-    - npm test -- --coverage --coverage.reporter=text-summary --coverage.reporter=cobertura --coverage.thresholds.lines=60
+    # Seuils 80 % lignes + branches = condition couverture du Quality Gate « Sonar way » (gate vert = 20 pts TPS).
+    - npm test -- --coverage --coverage.reporter=text-summary --coverage.reporter=cobertura --coverage.thresholds.lines=80 --coverage.thresholds.branches=80
   coverage: '/Lines\s*:\s*(\d+(?:\.\d+)?)%/'
   artifacts:
     when: always
@@ -53,7 +53,32 @@ tests:
 audit:
   stage: verifier
   script:
+    # Même périmètre que l'audit Toyota : dépendances de production.
+    - npm audit --omit=dev --audit-level=high
+
+audit-complet:
+  stage: verifier
+  allow_failure: true
+  script:
     - npm audit --audit-level=high
+
+# Les fichiers ci/defis/*.yml ne doivent déclarer que des jobs préfixés par leur défi :
+# ils ne peuvent ni redéfinir un job racine (lint, tests, audit, deployer...) ni default/variables/include.
+garde-ci-defis:
+  stage: verifier
+  image: alpine:3
+  needs: []
+  script:
+    - |
+      ko=0
+      for f in ci/defis/*.yml; do
+        d=$(basename "$f" .yml)
+        if grep -nE '^[^ #]' "$f" | grep -vE "^[0-9]+:\.?$d:"; then
+          echo "$f : clé de premier niveau hors préfixe « $d: » (interdit)"
+          ko=1
+        fi
+      done
+      exit $ko
 
 # Le fichier d'appel Toyota (.github/workflows) est figé : toute modification disqualifie l'équipe.
 gel-toyota:
@@ -82,23 +107,30 @@ build:
   script:
     - npm run build
 
+# Seul job qui pilote Docker : il tourne sur le runner « deploy », protégé (refs protégées uniquement).
 deployer:
   stage: deployer
   image: docker:27-cli
+  tags: [deploy]
   resource_group: production
   interruptible: false
   rules:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
   script:
     - if [ -n "$APP_ENV_FILE" ]; then cp "$APP_ENV_FILE" deploy/.env.prod; fi
+    - docker image tag ndi-app:latest ndi-app:precedente 2>/dev/null || true
     - docker compose -f deploy/docker-compose.yml up -d --build --remove-orphans
-    - docker image prune -f
     - |
       for i in $(seq 1 30); do
-        if wget -qO- "http://172.17.0.1:3000/api/health"; then echo; echo "Déployé."; exit 0; fi
+        if wget -qO- "http://172.17.0.1:3000/api/health"; then echo; echo "Déployé."; docker image prune -f; exit 0; fi
         sleep 2
       done
       docker compose -f deploy/docker-compose.yml logs --tail 50
+      if docker image inspect ndi-app:precedente >/dev/null 2>&1; then
+        echo "Contrôle de santé en échec : retour à l'image précédente."
+        docker image tag ndi-app:precedente ndi-app:latest
+        docker compose -f deploy/docker-compose.yml up -d --no-build --remove-orphans
+      fi
       exit 1
   environment:
     name: production

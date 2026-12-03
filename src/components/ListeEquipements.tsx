@@ -1,6 +1,6 @@
 import type { Equipement } from "@/lib/domain/paquetage";
 
-export function ListeEquipements({ titre, equipements }: { titre: string; equipements: readonly Equipement[] }) {
+export function ListeEquipements({ titre, equipements }: Readonly<{ titre: string; equipements: readonly Equipement[] }>) {
   if (equipements.length === 0) return null;
   return (
     <section aria-label={titre} className="mt-4">
