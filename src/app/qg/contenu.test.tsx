@@ -10,6 +10,7 @@ vi.mock("./activite", () => ({ Activite: () => null }));
 vi.mock("./alerte-sonore", () => ({ AlerteSonore: ({ statut }: { statut: string }) => <p>alerte sonore : {statut}</p> }));
 vi.mock("./bouton-bien-etre", () => ({ BoutonBienEtre: () => <button>Je vais bien</button> }));
 vi.mock("./rafraichisseur", () => ({ Rafraichisseur: () => <p>rafraîchissement automatique</p> }));
+vi.mock("./surveillance", () => ({ Surveillance: () => <p>surveillance active</p> }));
 vi.mock("./test-vigilance", () => ({ TestVigilance: () => null }));
 
 async function afficher() {
@@ -29,6 +30,7 @@ describe("contenu de la page QG", () => {
     await afficher();
     expect(screen.getByRole("button", { name: "Je vais bien" })).toBeInTheDocument();
     expect(screen.getByText("rafraîchissement automatique")).toBeInTheDocument();
+    expect(screen.getByText("surveillance active")).toBeInTheDocument();
     expect(screen.getByText("À SURVEILLER")).toBeInTheDocument();
     expect(screen.getByText("Aucun signe de vie enregistré pour l'instant.")).toBeInTheDocument();
     expect(screen.getByText(/Aucun test passé/)).toBeInTheDocument();
