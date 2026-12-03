@@ -22,17 +22,17 @@ describe("données du QG", () => {
   it("enregistre les tests et les relit du plus récent au plus ancien", () => {
     enregistrerTest({ tempsMedianMs: 320, fauxDeparts: 0, niveau: "bonne" }, heure(20));
     enregistrerTest({ tempsMedianMs: 650, fauxDeparts: 1, niveau: "degradee" }, heure(21));
-    expect(listerTests()).toEqual([
+    expect(listerTests()).toMatchObject([
       { date: "2026-12-03T21:00:00.000Z", tempsMedianMs: 650, fauxDeparts: 1, niveau: "degradee" },
       { date: "2026-12-03T20:00:00.000Z", tempsMedianMs: 320, fauxDeparts: 0, niveau: "bonne" },
     ]);
-    expect(listerTests(1)).toHaveLength(1);
+    expect(listerTests(1)).toMatchObject([{ id: 2 }]);
   });
 
   it("enregistre les check-ins et les mouvements", () => {
     enregistrerSigneVie("checkin", null, heure(20));
     enregistrerSigneVie("mouvement", 2.4, heure(22));
-    expect(listerSignesVie()).toEqual([
+    expect(listerSignesVie()).toMatchObject([
       { date: "2026-12-03T22:00:00.000Z", type: "mouvement", intensite: 2.4 },
       { date: "2026-12-03T20:00:00.000Z", type: "checkin", intensite: null },
     ]);

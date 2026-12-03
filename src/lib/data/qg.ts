@@ -1,7 +1,8 @@
 import { getDb } from "@/lib/db/connexion";
 import type { NiveauVigilance, ResultatTest, TestEnregistre } from "@/lib/domain/qg";
 
-export type SigneEnregistre = { date: string; type: "checkin" | "mouvement"; intensite: number | null };
+export type SigneEnregistre = { id: number; date: string; type: "checkin" | "mouvement"; intensite: number | null };
+export type TestLu = TestEnregistre & { id: number };
 
 /** Nombre de lignes d'historique montrées au QG. */
 export const LIMITE_HISTORIQUE = 10;
@@ -18,9 +19,10 @@ export function enregistrerSigneVie(type: SigneEnregistre["type"], intensite: nu
     .run(date.toISOString(), type, intensite);
 }
 
-export function listerTests(limite = LIMITE_HISTORIQUE): TestEnregistre[] {
+export function listerTests(limite = LIMITE_HISTORIQUE): TestLu[] {
   const lignes = getDb().prepare("SELECT * FROM tests_vigilance ORDER BY date DESC, id DESC LIMIT ?").all(limite);
   return lignes.map((l) => ({
+    id: Number(l.id),
     date: l.date as string,
     tempsMedianMs: Number(l.temps_median_ms),
     fauxDeparts: Number(l.faux_departs),
@@ -31,6 +33,7 @@ export function listerTests(limite = LIMITE_HISTORIQUE): TestEnregistre[] {
 export function listerSignesVie(limite = LIMITE_HISTORIQUE): SigneEnregistre[] {
   const lignes = getDb().prepare("SELECT * FROM signes_vie ORDER BY date DESC, id DESC LIMIT ?").all(limite);
   return lignes.map((l) => ({
+    id: Number(l.id),
     date: l.date as string,
     type: l.type as SigneEnregistre["type"],
     intensite: l.intensite as number | null,
