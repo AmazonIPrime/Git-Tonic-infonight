@@ -1,19 +1,19 @@
 import type { HTMLAttributes } from "react";
 import { cx } from "./classes";
 
-export type TonBoite = "surface" | "creux" | "matcha" | "danger" | "prudence";
+export type TonBoite = "surface" | "creux" | "accent" | "danger" | "prudence";
 export type RembourrageBoite = "aucun" | "md" | "lg";
 
 const TONS: Record<TonBoite, string> = {
-  surface: "border-ligne bg-surface shadow-sm",
-  creux: "border-transparent bg-creux",
-  matcha: "border-matcha-100 bg-matcha-50",
-  danger: "border-danger/40 bg-danger-fond",
+  surface: "border-ligne bg-surface shadow-md",
+  creux: "border-ligne bg-creux/60",
+  accent: "border-accent-700/30 bg-linear-to-b from-accent-500/12 to-accent-500/4",
+  danger: "border-danger/35 bg-danger-fond",
   prudence: "border-prudence/50 bg-prudence-fond",
 };
-const REMBOURRAGES: Record<RembourrageBoite, string> = { aucun: "", md: "p-5", lg: "p-6 md:p-8" };
+const REMBOURRAGES: Record<RembourrageBoite, string> = { aucun: "", md: "p-4", lg: "p-5 md:p-6" };
 
-/** Boîte arrondie (nommée Boite : « Carte » désigne déjà la carte Leaflet). */
+/** Boîte façon Bertillon : section arrondie à 18 px, filet fin, ombre douce (nommée Boite : « Carte » désigne déjà la carte Leaflet). */
 export function Boite({
   as = "div",
   ton = "surface",

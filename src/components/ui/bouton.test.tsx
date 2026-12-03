@@ -23,7 +23,7 @@ describe("Bouton", () => {
     );
     const bouton = screen.getByRole("button", { name: "Me localiser" });
     expect(container.querySelector("svg")).toBeInTheDocument();
-    expect(bouton).toHaveClass("bg-matcha-800", "mt-3");
+    expect(bouton).toHaveClass("from-accent-500/20", "mt-3");
     expect(bouton).toBeDisabled();
     fireEvent.click(bouton);
     expect(clic).not.toHaveBeenCalled();
@@ -32,7 +32,7 @@ describe("Bouton", () => {
 
 describe("classesBouton", () => {
   it.each([
-    ["primaire", "bg-matcha-800"],
+    ["primaire", "text-accent-900"],
     ["secondaire", "bg-surface"],
     ["discret", "bg-transparent"],
     ["danger", "text-danger"],

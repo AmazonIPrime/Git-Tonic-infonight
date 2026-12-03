@@ -22,16 +22,24 @@ export type StyleNiveau = {
 };
 
 export const NIVEAUX: Record<Niveau, StyleNiveau> = {
-  danger: { libelle: "Danger", icone: "danger", badge: "bg-danger-aplat text-white", alerte: "bg-danger-aplat text-white", titre: "", iconeClasse: "", role: "alert" },
+  danger: { libelle: "Danger", icone: "danger", badge: "bg-danger-aplat text-white ring-1 ring-inset ring-danger-fonce", alerte: "border border-danger-fonce bg-danger-aplat text-white", titre: "", iconeClasse: "", role: "alert" },
   prudence: {
     libelle: "Prudence",
     icone: "prudence",
-    badge: "bg-prudence-fond text-prudence-texte ring-1 ring-inset ring-prudence",
+    badge: "bg-prudence-fond text-prudence-texte ring-1 ring-inset ring-prudence/60",
     alerte: "border border-prudence bg-prudence-fond text-encre",
     titre: "text-prudence-texte",
     iconeClasse: "text-prudence-texte",
     role: "alert",
   },
-  ok: { libelle: "OK", icone: "ok", badge: "bg-ok-fond text-matcha-900", alerte: "bg-ok-fond text-matcha-900", titre: "", iconeClasse: "text-matcha-700", role: "status" },
+  ok: {
+    libelle: "OK",
+    icone: "ok",
+    badge: "bg-ok-fond text-statut-ok ring-1 ring-inset ring-statut-ok/35",
+    alerte: "border border-statut-ok/30 bg-ok-fond text-encre",
+    titre: "text-statut-ok",
+    iconeClasse: "text-statut-ok",
+    role: "status",
+  },
   info: { libelle: "Info", icone: "info", badge: "bg-creux text-encre-2", alerte: "border border-ligne bg-surface text-encre-2", titre: "text-encre", iconeClasse: "", role: "status" },
 };

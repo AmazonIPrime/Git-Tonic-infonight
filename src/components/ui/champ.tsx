@@ -4,10 +4,10 @@ import { useId, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttribu
 import { cx } from "./classes";
 import { Icone } from "./icones";
 
-/** Classes d'un champ du kit (44 px minimum, contour ligne-forte à 3,60:1, focus matcha). */
+/** Classes d'un champ du kit (44 px minimum, contour ligne-forte à 3,60:1, focus accent). */
 export function classesChamp(erreur = false): string {
   return cx(
-    "block min-h-11 w-full rounded-xl border bg-surface px-3.5 py-2.5 text-base text-encre placeholder:text-encre-3 hover:border-encre-3 focus-visible:border-matcha-700",
+    "block min-h-11 w-full rounded-lg border bg-surface px-3.5 py-2.5 text-base text-encre placeholder:text-encre-3 hover:border-encre-3 focus-visible:border-accent-700",
     erreur ? "border-danger" : "border-ligne-forte",
   );
 }

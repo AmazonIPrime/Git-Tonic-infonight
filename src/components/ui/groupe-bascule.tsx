@@ -4,7 +4,7 @@ export type OptionBascule<T extends string> = { valeur: T; nom: string; icone?: 
 
 /**
  * Contrôle segmenté pleine largeur : une seule rangée de segments égaux (grille à colonnes égales), un seul choix pressé,
- * en aplat matcha pour se lire au soleil. Dans un groupe étroit (requête de conteneur, panneau latéral compris), l'icône s'efface ; un libellé trop long passe sur deux lignes
+ * façon Bertillon : piste grise et segment choisi en pastille blanche ombrée. Dans un groupe étroit (requête de conteneur, panneau latéral compris), l'icône s'efface ; un libellé trop long passe sur deux lignes
  * dans son segment, plutôt que d'empiler les segments.
  */
 export function GroupeBascule<T extends string>({
@@ -21,7 +21,7 @@ export function GroupeBascule<T extends string>({
           type="button"
           aria-pressed={o.valeur === valeur}
           onClick={() => surChoix(o.valeur)}
-          className="inline-flex min-h-11 min-w-0 items-center justify-center gap-2 rounded-lg bg-transparent px-2.5 py-1.5 text-center text-base leading-tight font-medium text-encre-2 transition-colors hover:bg-surface hover:text-encre aria-pressed:bg-matcha-800 aria-pressed:text-sur-accent @min-[24rem]:px-3.5"
+          className="inline-flex min-h-11 min-w-0 items-center justify-center gap-2 rounded-lg bg-transparent px-2.5 py-1.5 text-center text-base leading-tight font-medium text-encre-2 transition-colors hover:bg-surface hover:text-encre aria-pressed:bg-surface aria-pressed:font-semibold aria-pressed:text-encre aria-pressed:shadow-sm aria-pressed:ring-1 aria-pressed:ring-ligne @min-[24rem]:px-3.5"
         >
           {o.icone && <Icone nom={o.icone} className="hidden shrink-0 @min-[24rem]:block" />}
           {o.nom}

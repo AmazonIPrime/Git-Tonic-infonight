@@ -1,11 +1,12 @@
 @import "tailwindcss";
 
 /*
- * Thème « Avoine et matcha » (pôle UI).
- * - Clair par défaut. prefers-color-scheme n'est PAS écouté (fin de la page noire).
+ * Thème « Boîtes » (pôle UI) : le langage des boîtes de Bertillon (sections en boîte de 18 px, cartes de 14 px,
+ * filets fins, pilules d'état, ombre douce), en clair pour se lire en plein soleil, accent cobalt.
+ * - Clair par défaut. prefers-color-scheme n'est PAS écouté.
  * - Les teintes Tailwind red-100/600/700/900, orange-500, amber-500, green-600/700, neutral-400/500 et blue-700,
- *   déjà employées par les pages des chantiers, sont REMAPPÉES : terracotta (danger), ambre (prudence),
- *   matcha (OK). Dans du code neuf, écrire danger, prudence, matcha-*, jamais red/amber/green.
+ *   déjà employées par les pages des chantiers, sont REMAPPÉES : rouge (danger), ambre (prudence), vert (OK).
+ *   Dans du code neuf, écrire danger, prudence, accent-*, jamais red/amber/green.
  * - « rounded » (nu) lit --radius ; border-2/4/8 lisent --border-width-2/4/8 ; font-bold lit --font-weight-bold.
  * - Le kit src/components/ui n'emploie jamais la classe nue « rounded » : elle sert de marqueur aux
  *   boîtes des chantiers, que la couche base habille plus bas.
@@ -13,36 +14,35 @@
 
 :root {
   color-scheme: light;
-  --fond: #f5f2ea;
-  --surface: #fffdf8;
-  --creux: #ede9df;
-  --ligne: #e2dccf;
-  --ligne-forte: #8c8578;
-  --encre: #16150f;
-  --encre-2: #45413a;
-  --encre-3: #625d53;
-  --matcha-50: #edf2e4;
-  --matcha-100: #dce6cb;
-  --matcha-300: #a8be88;
-  --matcha-500: #6f8f4f;
-  --matcha-700: #38552a;
-  --matcha-800: #2e4a20;
-  --matcha-900: #1e3317;
+  --fond: #f4f5f7;
+  --surface: #ffffff;
+  --creux: #eef0f3;
+  --ligne: #e3e5ea;
+  --ligne-forte: #6b7280;
+  --encre: #0b0c0f;
+  --encre-2: #3a3f4a;
+  --encre-3: #575d69;
+  --accent-50: #eef3ff;
+  --accent-100: #dbe5ff;
+  --accent-300: #9db6ff;
+  --accent-500: #3d6bf5;
+  --accent-700: #1f4fd6;
+  --accent-800: #1a41b0;
+  --accent-900: #15348a;
   --sur-accent: #ffffff;
-  --danger: #8a2d17;
-  --danger-aplat: #8a2d17;
-  --danger-fonce: #6e2416;
-  --danger-fond: #f7e4dc;
-  --prudence: #b26f00;
-  --prudence-texte: #6e4500;
-  --prudence-fond: #faebc8;
-  --ok-fond: #e6eeda;
-  --statut-ok: #38552a;
-  /* Signal « vas-y » (bg-green-600 du test de vigilance du QG) : plus clair et plus vif que le gris d'attente
-     (neutral-500), comme le vert Tailwind d'origine (écart 1,56:1 contre 1,47:1), texte blanc gras à 3,5:1. */
-  --signal-ok: #5c9932;
-  --neutre-400: #a39d91;
-  --neutre-500: #6f6a60;
+  --danger: #b42318;
+  --danger-aplat: #b42318;
+  --danger-fonce: #912018;
+  --danger-fond: #fdeceb;
+  --prudence: #d18a00;
+  --prudence-texte: #7a4300;
+  --prudence-fond: #fff4d6;
+  --ok-fond: #e5f6ec;
+  --statut-ok: #11703f;
+  /* Signal « vas-y » (bg-green-600 du test de vigilance du QG) : plus clair et plus vif que le gris d'attente (neutral-500). */
+  --signal-ok: #1e9150;
+  --neutre-400: #9ca3af;
+  --neutre-500: #6b7280;
   --hauteur-barre: 3.5rem;
 }
 
@@ -56,8 +56,8 @@
 @custom-variant court (@media (max-height: 47.5rem));
 
 @theme inline {
-  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-titre: var(--font-fraunces), Georgia, "Times New Roman", serif;
+  --font-sans: "Inter Variable", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-titre: var(--font-sans);
 
   --color-fond: var(--fond);
   --color-surface: var(--surface);
@@ -67,13 +67,13 @@
   --color-encre: var(--encre);
   --color-encre-2: var(--encre-2);
   --color-encre-3: var(--encre-3);
-  --color-matcha-50: var(--matcha-50);
-  --color-matcha-100: var(--matcha-100);
-  --color-matcha-300: var(--matcha-300);
-  --color-matcha-500: var(--matcha-500);
-  --color-matcha-700: var(--matcha-700);
-  --color-matcha-800: var(--matcha-800);
-  --color-matcha-900: var(--matcha-900);
+  --color-accent-50: var(--accent-50);
+  --color-accent-100: var(--accent-100);
+  --color-accent-300: var(--accent-300);
+  --color-accent-500: var(--accent-500);
+  --color-accent-700: var(--accent-700);
+  --color-accent-800: var(--accent-800);
+  --color-accent-900: var(--accent-900);
   --color-sur-accent: var(--sur-accent);
   --color-danger: var(--danger);
   --color-danger-aplat: var(--danger-aplat);
@@ -83,6 +83,7 @@
   --color-prudence-texte: var(--prudence-texte);
   --color-prudence-fond: var(--prudence-fond);
   --color-ok-fond: var(--ok-fond);
+  --color-statut-ok: var(--statut-ok);
 
   --color-background: var(--surface);
   --color-foreground: var(--encre);
@@ -98,17 +99,18 @@
   --color-green-700: var(--statut-ok);
   --color-neutral-400: var(--neutre-400);
   --color-neutral-500: var(--neutre-500);
-  --color-blue-700: var(--matcha-700);
+  --color-blue-700: var(--accent-700);
 }
 
 @theme static {
+  /* Bertillon : boutons 11-12 px, cartes 14 px, sections 18 px, feuilles et menus 24 px, pilules 999 px. */
   --radius: 0.75rem;
   --radius-sm: 0.375rem;
-  --radius-md: 0.5rem;
+  --radius-md: 0.5625rem;
   --radius-lg: 0.75rem;
-  --radius-xl: 1rem;
-  --radius-2xl: 1.25rem;
-  --radius-3xl: 1.75rem;
+  --radius-xl: 0.875rem;
+  --radius-2xl: 1.125rem;
+  --radius-3xl: 1.5rem;
 
   --border-width-2: 1px;
   --border-width-4: 2px;
@@ -143,12 +145,12 @@
   --text-5xl--line-height: 1.05;
   --text-5xl--letter-spacing: -0.035em;
 
-  --shadow-xs: 0 1px 0 rgb(22 21 15 / 0.04);
-  --shadow-sm: 0 1px 2px 0 rgb(22 21 15 / 0.06);
-  --shadow-md: 0 2px 8px -2px rgb(22 21 15 / 0.08), 0 1px 2px rgb(22 21 15 / 0.05);
-  --shadow-lg: 0 8px 24px -6px rgb(22 21 15 / 0.12), 0 2px 4px rgb(22 21 15 / 0.05);
-  --shadow-xl: 0 16px 40px -8px rgb(22 21 15 / 0.16), 0 2px 6px rgb(22 21 15 / 0.06);
-  --shadow-2xl: 0 24px 60px -12px rgb(22 21 15 / 0.22);
+  --shadow-xs: 0 1px 0 rgb(11 12 15 / 0.04);
+  --shadow-sm: 0 1px 2px 0 rgb(11 12 15 / 0.06);
+  --shadow-md: 0 10px 30px -12px rgb(11 12 15 / 0.18), 0 1px 2px rgb(11 12 15 / 0.04);
+  --shadow-lg: 0 14px 36px -14px rgb(11 12 15 / 0.26), 0 2px 4px rgb(11 12 15 / 0.05);
+  --shadow-xl: 0 20px 48px -16px rgb(11 12 15 / 0.3), 0 2px 6px rgb(11 12 15 / 0.06);
+  --shadow-2xl: 0 28px 64px -18px rgb(11 12 15 / 0.36);
 
   --ease-sortie: cubic-bezier(0.2, 0, 0, 1);
   --default-transition-duration: 150ms;
@@ -177,18 +179,18 @@
     overflow: hidden;
   }
   body {
+    font-family: var(--font-sans);
     font-size: 1.0625rem;
     line-height: 1.55;
     font-variant-numeric: tabular-nums;
   }
   ::selection {
-    background-color: var(--matcha-100);
-    color: var(--matcha-900);
+    background-color: var(--accent-100);
+    color: var(--accent-900);
   }
 
   h1 {
-    font-family: var(--font-titre);
-    letter-spacing: -0.02em;
+    letter-spacing: -0.025em;
     text-wrap: balance;
   }
   h2,
@@ -212,12 +214,12 @@
   }
 
   a {
-    color: var(--matcha-700);
+    color: var(--accent-700);
     text-decoration-thickness: 1px;
     text-underline-offset: 0.22em;
     text-decoration-color: color-mix(in oklab, currentColor 45%, transparent);
   }
-  /* Lien nu dans du texte : souligné (matcha contre encre = 2,2:1, la couleur seule ne suffit pas). */
+  /* Lien nu dans du texte : souligné (accent contre encre : la couleur seule ne suffit pas). */
   a:not([class]) {
     text-decoration-line: underline;
   }
@@ -237,7 +239,7 @@
   }
 
   :focus-visible {
-    outline: 2px solid var(--matcha-700);
+    outline: 2px solid var(--accent-700);
     outline-offset: 2px;
     box-shadow: 0 0 0 4px var(--surface);
   }
@@ -265,11 +267,11 @@
   input:focus-visible,
   select:focus-visible,
   textarea:focus-visible {
-    border-color: var(--matcha-700);
+    border-color: var(--accent-700);
   }
   input[type="checkbox"],
   input[type="radio"] {
-    accent-color: var(--matcha-700);
+    accent-color: var(--accent-700);
     inline-size: 1.25rem;
     block-size: 1.25rem;
   }
@@ -280,8 +282,8 @@
     cursor: pointer;
   }
   label:has(> input[type="radio"]:checked) {
-    background-color: var(--matcha-50);
-    border-color: var(--matcha-700);
+    background-color: var(--accent-50);
+    border-color: var(--accent-700);
   }
 
   /* Boutons : pas d'épaisseur de bordure en base (les chantiers posent border, border-2 ou border-4).
@@ -300,10 +302,12 @@
   button:hover:not(:disabled, [aria-pressed="true"]) {
     background-color: var(--creux);
   }
+  /* Bouton pressé des chantiers : teinte d'accent bordée, comme les chips actives de Bertillon. */
   button[aria-pressed="true"] {
-    background-color: var(--matcha-800);
-    border-color: var(--matcha-800);
-    color: var(--sur-accent);
+    background-color: var(--accent-50);
+    border-color: var(--accent-700);
+    color: var(--accent-900);
+    font-weight: 600;
   }
   button:disabled {
     cursor: not-allowed;
@@ -317,7 +321,7 @@
     background-color: var(--danger-fond);
   }
 
-  /* Boîtes des chantiers (« rounded border p-3 », « rounded-xl border-4 p-4 », « rounded border-8 p-4 … ») : papier sur avoine. Spécificité nulle. */
+  /* Boîtes des chantiers (« rounded border p-3 », « rounded-xl border-4 p-4 », « rounded border-8 p-4 … »)  : boîte blanche sur fond gris clair. Spécificité nulle. */
   :where(:is(div, section, article, aside, li, p, form, fieldset, dl, ul, ol, details):is([class~="rounded"], [class~="rounded-sm"], [class~="rounded-md"], [class~="rounded-lg"], [class~="rounded-xl"], [class~="rounded-2xl"], [class~="rounded-3xl"]):is([class~="border"], [class~="border-2"], [class~="border-4"], [class~="border-8"])) {
     background-color: var(--surface);
     box-shadow: var(--shadow-xs);
@@ -361,7 +365,7 @@
     cursor: pointer;
   }
   summary::marker {
-    color: var(--matcha-700);
+    color: var(--accent-700);
   }
 
   :where([role="status"]:not([class])) {
@@ -396,7 +400,7 @@ html .leaflet-container {
   background-color: var(--creux);
 }
 html .leaflet-container a {
-  color: var(--matcha-700);
+  color: var(--accent-700);
 }
 html .leaflet-tooltip {
   padding: 0.25rem 0.5rem;
@@ -431,7 +435,7 @@ html .leaflet-container .leaflet-control-attribution a {
   color: inherit;
   text-decoration-line: underline;
 }
-/* Le fond OSM s'accorde à l'avoine. Les zones de chaleur (overlay pane) et les étiquettes (marker pane) ne sont pas filtrées. */
+/* Le fond OSM est un peu désaturé pour laisser parler les zones. Les zones de chaleur (overlay pane) et les étiquettes (marker pane) ne sont pas filtrées. */
 [data-fond="plan"] .leaflet-tile-pane {
   filter: saturate(0.85) sepia(0.06);
 }

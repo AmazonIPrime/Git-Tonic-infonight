@@ -7,13 +7,13 @@ describe("Boite", () => {
     render(<Boite data-testid="b">Contenu</Boite>);
     const b = screen.getByTestId("b");
     expect(b.tagName).toBe("DIV");
-    expect(b).toHaveClass("rounded-2xl", "bg-surface", "p-5");
+    expect(b).toHaveClass("rounded-2xl", "bg-surface", "shadow-md", "p-4");
     expect(b).not.toHaveClass("rounded");
   });
 
   it.each([
-    ["creux", "bg-creux"],
-    ["matcha", "bg-matcha-50"],
+    ["creux", "bg-creux/60"],
+    ["accent", "from-accent-500/12"],
     ["danger", "bg-danger-fond"],
     ["prudence", "bg-prudence-fond"],
   ] as const)("prend le ton %s", (ton, classe) => {
@@ -22,7 +22,7 @@ describe("Boite", () => {
         Contenu
       </Boite>,
     );
-    expect(screen.getByRole("region", { name: "Boîte" })).toHaveClass(classe, "p-6");
+    expect(screen.getByRole("region", { name: "Boîte" })).toHaveClass(classe, "p-5");
   });
 
   it("peut être un élément de liste sans rembourrage", () => {
@@ -34,6 +34,6 @@ describe("Boite", () => {
       </ul>,
     );
     expect(screen.getByRole("listitem")).toHaveClass("flex");
-    expect(screen.getByRole("listitem")).not.toHaveClass("p-5");
+    expect(screen.getByRole("listitem")).not.toHaveClass("p-4");
   });
 });
