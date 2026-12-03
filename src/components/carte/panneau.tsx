@@ -8,11 +8,11 @@ import { useState, type ReactNode } from "react";
  */
 export function Panneau({ titre, resume, children }: Readonly<{ titre: string; resume: ReactNode; children: ReactNode }>) {
   const [ouvert, setOuvert] = useState(true);
-  const hauteur = ouvert ? "max-h-[55%] md:bottom-3" : "md:bottom-auto";
+  const hauteur = ouvert ? "max-h-[45%] md:bottom-3" : "md:bottom-auto";
   return (
     <section
       aria-label={titre}
-      className={`absolute inset-x-0 bottom-0 z-[1000] flex flex-col rounded-t-2xl bg-background text-foreground shadow-2xl ring-1 ring-black/20 md:inset-x-auto md:left-3 md:top-3 md:max-h-none md:w-96 md:rounded-2xl ${hauteur}`}
+      className={`absolute inset-x-0 bottom-0 z-[1000] flex flex-col rounded-t-2xl border bg-background text-foreground shadow-2xl md:inset-x-auto md:left-3 md:top-3 md:max-h-none md:w-96 md:rounded-2xl ${hauteur}`}
     >
       <button type="button" aria-expanded={ouvert} onClick={() => setOuvert(!ouvert)} className="flex w-full items-center gap-3 px-4 pb-3 pt-2 text-left">
         <span className="min-w-0 flex-1">

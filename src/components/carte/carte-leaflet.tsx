@@ -7,7 +7,7 @@ import { CircleMarker, MapContainer, Polyline, TileLayer, Tooltip, useMap, useMa
 import type { Bornes, PointMeteo } from "@/lib/domain/meteo-carte";
 import type { PointGps } from "@/lib/domain/trajet";
 import { ControlesCarte } from "./controles";
-import { COUCHES, FONDS, type Couche, type Fond } from "./couches";
+import { FONDS, type Couche, type Fond } from "./couches";
 import { CouchesMeteo } from "./couches-meteo";
 import { useMeteoVue } from "./meteo-vue";
 import { Panneau } from "./panneau";
@@ -17,6 +17,9 @@ import type { ProprietesCarte } from "./types";
 /** Vue de départ (désert du Namib) tant qu'on n'a ni position GPS ni point : simple cadrage, aucune donnée. */
 const VUE_INITIALE: [number, number] = [-24.75, 15.3];
 const CONTENEUR_PAR_DEFAUT = "relative h-[60vh] w-full overflow-hidden rounded border";
+/** Sur mobile, le panneau couvre le bas de la carte : les mentions des sources passent en haut à gauche. */
+const MENTIONS_EN_HAUT =
+  "max-md:[&_.leaflet-bottom.leaflet-right]:top-0 max-md:[&_.leaflet-bottom.leaflet-right]:bottom-auto max-md:[&_.leaflet-bottom.leaflet-right]:right-auto max-md:[&_.leaflet-bottom.leaflet-right]:left-0";
 
 const COULEUR_LIEU = { camp: "#15803d", helisurface: "#1d4ed8", repere: "#7c3aed" } as const;
 
@@ -77,10 +80,9 @@ export default function CarteLeaflet({
   }, [carte, plein]);
 
   const avecPanneau = meteo || panneau !== undefined;
-  const nomCouche = COUCHES.find((c) => c.id === couche)?.nom ?? "";
 
   return (
-    <div className={plein ? "fixed inset-0 z-[1100] bg-background" : classeConteneur}>
+    <div className={`${plein ? "fixed inset-0 z-[1100] bg-background" : classeConteneur} ${MENTIONS_EN_HAUT}`}>
       <MapContainer ref={setCarte} center={VUE_INITIALE} zoom={7} zoomControl={false} className="h-full w-full" scrollWheelZoom>
         <TileLayer key={fond} attribution={tuiles.attribution} url={tuiles.url} maxNativeZoom={tuiles.maxNativeZoom} maxZoom={19} />
         <Clics surClic={surClic} />
@@ -124,7 +126,7 @@ export default function CarteLeaflet({
         surPlein={setPlein}
       />
       {avecPanneau && (
-        <Panneau titre={titrePanneau} resume={meteo ? `${resumeMeteo(donnees)} (${nomCouche})` : null}>
+        <Panneau titre={titrePanneau} resume={meteo ? resumeMeteo(donnees) : null}>
           {meteo && <PanneauMeteo meteo={donnees} choisi={choisi} />}
           {panneau}
         </Panneau>

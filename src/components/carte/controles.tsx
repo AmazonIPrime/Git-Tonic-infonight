@@ -3,10 +3,10 @@
 import { useState } from "react";
 import { COUCHES, FONDS, type Couche, type Fond } from "./couches";
 
-/** Boutons flottants : fond blanc et texte sombre explicites, lisibles sur toutes les cartes et en mode sombre. */
-const ROND = "flex h-14 w-14 items-center justify-center rounded-full bg-white text-2xl font-bold text-neutral-900 shadow-lg ring-1 ring-black/20 disabled:opacity-60";
+/** Boutons flottants ronds et ombrés façon Google Maps, aux couleurs du thème. */
+const ROND = "flex h-12 w-12 md:h-14 md:w-14 items-center justify-center rounded-full border bg-background text-2xl font-bold text-foreground shadow-lg disabled:opacity-60";
 const CHOIX = "rounded-lg border-2 px-3 py-2 text-base font-bold";
-const actif = (oui: boolean) => (oui ? "border-blue-700 bg-blue-50 text-blue-900" : "border-neutral-300 bg-white text-neutral-900");
+const actif = (oui: boolean) => (oui ? "border-blue-700 text-blue-700 underline" : "bg-background text-foreground");
 
 export type ProprietesControles = {
   fond: Fond;
@@ -44,7 +44,7 @@ function IconeLocaliser() {
 
 function MenuCouches(p: Readonly<ProprietesControles>) {
   return (
-    <div className="w-72 space-y-3 rounded-2xl bg-white p-4 text-neutral-900 shadow-xl ring-1 ring-black/20">
+    <div className="w-72 space-y-3 rounded-2xl border bg-background p-4 text-foreground shadow-xl">
       <fieldset>
         <legend className="mb-2 font-bold">Fond de carte</legend>
         <div className="flex flex-wrap gap-2">
@@ -79,9 +79,14 @@ function MenuCouches(p: Readonly<ProprietesControles>) {
 export function ControlesCarte(p: Readonly<ProprietesControles>) {
   const [menu, setMenu] = useState(false);
   return (
-    <div className="pointer-events-none absolute right-3 top-3 z-[1000] flex flex-col items-end gap-3">
-      <div className="pointer-events-auto flex items-start gap-3">
-        {menu && <MenuCouches {...p} />}
+    <div className="pointer-events-none absolute right-3 top-10 z-[1000] md:top-3 flex flex-col items-end gap-3">
+      <div className="pointer-events-auto relative">
+        {/* Le menu s'ouvre à gauche du bouton sans repousser les autres contrôles. */}
+        {menu && (
+          <div className="absolute right-full top-0 mr-3">
+            <MenuCouches {...p} />
+          </div>
+        )}
         <button type="button" className={ROND} aria-label="Couches de la carte" aria-expanded={menu} onClick={() => setMenu(!menu)}>
           <IconeCouches />
         </button>
@@ -95,11 +100,12 @@ export function ControlesCarte(p: Readonly<ProprietesControles>) {
           <IconeLocaliser />
         </button>
       )}
-      <div className="pointer-events-auto flex flex-col overflow-hidden rounded-full bg-white shadow-lg ring-1 ring-black/20">
-        <button type="button" className="h-14 w-14 text-3xl font-bold text-neutral-900" aria-label="Zoomer" onClick={() => p.surZoom(1)}>
+      {/* Sur mobile on zoome avec deux doigts : les boutons laissent la place au panneau. */}
+      <div className="pointer-events-auto hidden flex-col overflow-hidden rounded-full border bg-background text-foreground shadow-lg md:flex">
+        <button type="button" className="h-14 w-14 text-3xl font-bold" aria-label="Zoomer" onClick={() => p.surZoom(1)}>
           +
         </button>
-        <button type="button" className="h-14 w-14 border-t text-3xl font-bold text-neutral-900" aria-label="Dézoomer" onClick={() => p.surZoom(-1)}>
+        <button type="button" className="h-14 w-14 border-t text-3xl font-bold" aria-label="Dézoomer" onClick={() => p.surZoom(-1)}>
           −
         </button>
       </div>
