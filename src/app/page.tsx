@@ -1,19 +1,21 @@
 import Link from "next/link";
-import { SlotCasino } from "@/defis/ux";
+import { CHANTIERS } from "@/components/navigation";
 
 const AXES = [
   {
     titre: "Cockpit numérique portable",
     description: "Position, itinéraire, météo en temps réel et prévisionnelle, alertes (orage, serpent...).",
+    routes: ["/cockpit", "/sante"],
   },
   {
     titre: "Check-list, planification, suivi",
     description: "Protocoles, maintenance, et paquetage de sortie vérifié avant de quitter le camp.",
-    lien: { href: "/sortie", texte: "Préparer une sortie" },
+    routes: ["/protocoles", "/sortie"],
   },
   {
     titre: "Télé-assistance vie",
     description: "Vigilance et activité de l'explorateur suivies automatiquement, remontées au QG.",
+    routes: ["/qg"],
   },
 ] as const;
 
@@ -27,15 +29,18 @@ export default function PageAccueil() {
           <li key={axe.titre}>
             <h2 className="font-semibold">{axe.titre}</h2>
             <p>{axe.description}</p>
-            {"lien" in axe && (
-              <Link href={axe.lien.href} className="underline">
-                {axe.lien.texte}
-              </Link>
-            )}
+            <ul className="flex gap-4">
+              {CHANTIERS.filter((c) => (axe.routes as readonly string[]).includes(c.href)).map((c) => (
+                <li key={c.href}>
+                  <Link href={c.href} className="underline">
+                    {c.titre}
+                  </Link>
+                </li>
+              ))}
+            </ul>
           </li>
         ))}
       </ul>
-      <SlotCasino contexte="accueil" />
     </div>
   );
 }
