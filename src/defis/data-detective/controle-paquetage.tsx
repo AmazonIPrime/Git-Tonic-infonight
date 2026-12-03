@@ -4,6 +4,7 @@ import { lireSortie } from "@/lib/domain/sortie";
 import { CarteAnomalie } from "./anomalie";
 import { listerDecisions } from "./decisions";
 import { detecterDoublons } from "./doublons";
+import { Historique } from "./historique";
 import { Sources } from "./sources";
 
 type Parametres = Promise<Record<string, string | string[] | undefined>>;
@@ -44,6 +45,7 @@ export async function ControlePaquetage({ searchParams }: Readonly<{ searchParam
           />
         );
       })}
+      <Historique decisions={decisions} />
     </section>
   );
 }
