@@ -1,19 +1,16 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { fermerDb, getDb } from "@/lib/db/connexion";
-import { dateDernierMouvement, elargirSignesVie, enregistrerSigneVie, enregistrerTest, listerSignesVie, listerTests } from "./qg";
-
-/** signes_vie telle que créée en prod par !17 : le CHECK ne connaît pas « relance_sans_reponse ». */
-function ancienneTable(check = "CHECK (type IN ('checkin', 'mouvement'))") {
-  const db = getDb();
-  db.exec(`DROP TABLE signes_vie;
-CREATE TABLE signes_vie (id INTEGER PRIMARY KEY AUTOINCREMENT, date TEXT NOT NULL, type TEXT NOT NULL ${check}, intensite REAL);`);
-  return db;
-}
-
-function definitionActuelle(): string {
-  return String(getDb().prepare("SELECT sql FROM sqlite_schema WHERE name = 'signes_vie'").get()?.sql);
-}
+import { fermerDb } from "@/lib/db/connexion";
+import {
+  dateDernierMouvement,
+  derniersSignesParType,
+  enregistrerRelance,
+  enregistrerSigneVie,
+  enregistrerTest,
+  listerRelances,
+  listerSignesVie,
+  listerTests,
+} from "./qg";
 
 const heure = (h: number) => new Date(Date.UTC(2026, 11, 3, h));
 
@@ -30,6 +27,8 @@ describe("données du QG", () => {
     expect(listerTests()).toEqual([]);
     expect(listerSignesVie()).toEqual([]);
     expect(dateDernierMouvement()).toBeNull();
+    expect(derniersSignesParType()).toEqual([]);
+    expect(listerRelances()).toEqual([]);
   });
 
   it("enregistre les tests et les relit du plus récent au plus ancien", () => {
@@ -54,33 +53,26 @@ describe("données du QG", () => {
     expect(dateDernierMouvement()).toBe("2026-12-03T22:00:00.000Z");
   });
 
-  it("enregistre une relance restée sans réponse", () => {
-    enregistrerSigneVie("relance_sans_reponse", null, heure(23));
-    expect(listerSignesVie()).toMatchObject([{ type: "relance_sans_reponse", intensite: null }]);
+  it("garde le dernier check-in visible derrière une longue suite de mouvements", () => {
+    enregistrerSigneVie("checkin", null, heure(1));
+    for (let h = 2; h < 20; h++) enregistrerSigneVie("mouvement", 2, heure(h));
+    expect(listerSignesVie().map((s) => s.type)).not.toContain("checkin");
+    expect(derniersSignesParType()).toEqual(
+      expect.arrayContaining([
+        { type: "checkin", date: "2026-12-03T01:00:00.000Z" },
+        { type: "mouvement", date: "2026-12-03T19:00:00.000Z" },
+      ]),
+    );
   });
 
-  it("élargit une fois la table de prod sans perdre une ligne, et garde la numérotation", () => {
-    const db = ancienneTable();
-    db.prepare("INSERT INTO signes_vie (id, date, type, intensite) VALUES (7, ?, 'mouvement', 2.5)").run(heure(20).toISOString());
-    enregistrerSigneVie("relance_sans_reponse", null, heure(21));
-    expect(listerSignesVie()).toEqual([
-      { id: 8, date: "2026-12-03T21:00:00.000Z", type: "relance_sans_reponse", intensite: null },
-      { id: 7, date: "2026-12-03T20:00:00.000Z", type: "mouvement", intensite: 2.5 },
+  it("enregistre les relances sans réponse à part, sans toucher aux signes de vie", () => {
+    enregistrerRelance(heure(20));
+    enregistrerRelance(heure(21));
+    expect(listerRelances()).toEqual([
+      { id: 2, date: "2026-12-03T21:00:00.000Z" },
+      { id: 1, date: "2026-12-03T20:00:00.000Z" },
     ]);
-    const apres = definitionActuelle();
-    elargirSignesVie(db);
-    expect(definitionActuelle()).toBe(apres);
-    expect(listerSignesVie()).toHaveLength(2);
-    expect(() => db.exec("INSERT INTO signes_vie (date, type) VALUES ('x', 'inconnu')")).toThrow();
-  });
-
-  it("annule tout si la reconstruction échoue", () => {
-    const db = ancienneTable("");
-    db.exec("INSERT INTO signes_vie (date, type) VALUES ('2026-12-03T20:00:00.000Z', 'inconnu')");
-    expect(() => elargirSignesVie(db)).toThrow();
-    expect(definitionActuelle()).not.toContain("relance_sans_reponse");
-    expect(db.prepare("SELECT COUNT(*) AS n FROM signes_vie").get()?.n).toBe(1);
-    expect(db.prepare("SELECT name FROM sqlite_schema WHERE name = 'signes_vie_elargie'").get()).toBeUndefined();
-    expect(db.isTransaction).toBe(false);
+    expect(listerRelances(1)).toHaveLength(1);
+    expect(listerSignesVie()).toEqual([]);
   });
 });

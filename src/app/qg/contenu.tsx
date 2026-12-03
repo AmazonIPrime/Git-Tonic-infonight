@@ -1,12 +1,20 @@
 import { connection } from "next/server";
-import { listerSignesVie, listerTests, type SigneEnregistre, type TestLu } from "@/lib/data/qg";
+import {
+  derniersSignesParType,
+  listerRelances,
+  listerSignesVie,
+  listerTests,
+  type RelanceLue,
+  type SigneEnregistre,
+  type TestLu,
+} from "@/lib/data/qg";
 import {
   INACTIVITE_MAX_MINUTES,
   LIBELLES_NIVEAU,
   evaluerEtat,
   type EtatExplorateur,
   type Statut,
-  type TypeEvenement,
+  type TypeSigne,
 } from "@/lib/domain/qg";
 import { Activite } from "./activite";
 import { AlerteSonore } from "./alerte-sonore";
@@ -21,11 +29,10 @@ const STATUTS: Record<Statut, { libelle: string; bordure: string }> = {
   surveiller: { libelle: "À SURVEILLER", bordure: "border-amber-500" },
   alerte: { libelle: "ALERTE", bordure: "border-red-600" },
 };
-const SIGNES: Record<TypeEvenement, string> = {
+const SIGNES: Record<TypeSigne, string> = {
   checkin: "« Je vais bien »",
   mouvement: "mouvement détecté",
   test: "test de vigilance",
-  relance_sans_reponse: "pas de réponse à « Tout va bien ? »",
 };
 
 function EtatQg({ etat }: Readonly<{ etat: EtatExplorateur }>) {
@@ -52,7 +59,9 @@ function EtatQg({ etat }: Readonly<{ etat: EtatExplorateur }>) {
   );
 }
 
-function Historique({ tests, signes }: Readonly<{ tests: TestLu[]; signes: SigneEnregistre[] }>) {
+type ProprietesHistorique = { tests: TestLu[]; signes: SigneEnregistre[]; relances: RelanceLue[] };
+
+function Historique({ tests, signes, relances }: Readonly<ProprietesHistorique>) {
   return (
     <>
       <h3 className="text-lg font-bold">Derniers tests de vigilance</h3>
@@ -64,7 +73,7 @@ function Historique({ tests, signes }: Readonly<{ tests: TestLu[]; signes: Signe
           </li>
         ))}
       </ul>
-      <h3 className="text-lg font-bold">Derniers check-ins, mouvements et relances</h3>
+      <h3 className="text-lg font-bold">Derniers check-ins et mouvements</h3>
       {signes.length === 0 && <p>Aucun check-in ni mouvement enregistré : touche « Je vais bien ».</p>}
       <ul>
         {signes.map((s) => (
@@ -74,6 +83,18 @@ function Historique({ tests, signes }: Readonly<{ tests: TestLu[]; signes: Signe
           </li>
         ))}
       </ul>
+      {relances.length > 0 && (
+        <>
+          <h3 className="text-lg font-bold">Relances « Tout va bien ? » restées sans réponse</h3>
+          <ul>
+            {relances.map((r) => (
+              <li key={r.id} className="border-b py-1">
+                <Horodatage date={r.date} /> : pas de réponse
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
     </>
   );
 }
@@ -82,7 +103,8 @@ export async function ContenuQg() {
   await connection();
   const tests = listerTests();
   const signes = listerSignesVie();
-  const etat = evaluerEtat(tests, signes, new Date());
+  const relances = listerRelances();
+  const etat = evaluerEtat(tests, derniersSignesParType(), new Date(), relances);
   return (
     <div className="mt-4 flex max-w-md flex-col gap-8">
       <Rafraichisseur />
@@ -94,7 +116,7 @@ export async function ContenuQg() {
         <h2 className="text-xl font-bold">QG « Star Command »</h2>
         <EtatQg etat={etat} />
         <AlerteSonore statut={etat.statut} />
-        <Historique tests={tests} signes={signes} />
+        <Historique tests={tests} signes={signes} relances={relances} />
       </section>
     </div>
   );

@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { refresh } from "next/cache";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { listerSignesVie, listerTests } from "@/lib/data/qg";
+import { listerRelances, listerSignesVie, listerTests } from "@/lib/data/qg";
 import { fermerDb } from "@/lib/db/connexion";
 import { ECART_RELEVES_MOUVEMENT_MS, INTENSITE_MAX } from "@/lib/domain/qg";
 import { envoyerTestVigilance, signalerBienEtre, signalerMouvement, signalerRelanceSansReponse } from "./actions";
@@ -61,18 +61,24 @@ describe("actions du QG", () => {
     expect(listerSignesVie()).toMatchObject([{ type: "mouvement", intensite: INTENSITE_MAX }]);
   });
 
-  it("signale une relance sans réponse une seule fois, jusqu'au prochain signe de vie", async () => {
+  it("signale une relance sans réponse une seule fois, jusqu'au prochain check-in, mouvements ou pas", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date("2026-12-03T22:00:00Z"));
+    const a = (hhmmss: string) => vi.setSystemTime(new Date(`2026-12-03T${hhmmss}Z`));
+    a("22:00:00");
     await signalerRelanceSansReponse();
-    vi.setSystemTime(new Date("2026-12-03T22:00:10Z"));
+    a("22:00:10");
     await signalerRelanceSansReponse();
-    expect(listerSignesVie().map((s) => s.type)).toEqual(["relance_sans_reponse"]);
-    vi.setSystemTime(new Date("2026-12-03T22:01:00Z"));
+    expect(listerRelances()).toHaveLength(1);
+    a("22:00:20");
+    await signalerMouvement(3);
+    await signalerRelanceSansReponse();
+    expect(listerRelances()).toHaveLength(1);
+    a("22:01:00");
     await signalerBienEtre();
-    vi.setSystemTime(new Date("2026-12-03T22:30:00Z"));
+    a("22:30:00");
     await signalerRelanceSansReponse();
-    expect(listerSignesVie().map((s) => s.type)).toEqual(["relance_sans_reponse", "checkin", "relance_sans_reponse"]);
-    expect(refresh).toHaveBeenCalledTimes(4);
+    expect(listerRelances().map((r) => r.date)).toEqual(["2026-12-03T22:30:00.000Z", "2026-12-03T22:00:00.000Z"]);
+    expect(listerSignesVie().map((s) => s.type)).toEqual(["checkin", "mouvement"]);
+    expect(refresh).toHaveBeenCalledTimes(6);
   });
 });

@@ -17,7 +17,7 @@ vi.mock("./audio", async (original) => ({ ...(await original<typeof import("./au
 const MINUTE = 60_000;
 /** Heure HH:MM du téléphone qui fait tourner les tests, pour une heure UTC du 03/12. */
 const ici = (hhmm: string) => formaterHorodatage(`2026-12-03T${hhmm}:00.000Z`, { jour: false });
-const AVANT_2225 = () => `Sans réponse avant ${ici("22:25")}, le QG sera alerté.`;
+const avant = (hhmm: string) => `Sans réponse avant ${ici(hhmm)}, le QG sera alerté.`;
 const vibrate = vi.fn();
 let visibilite: DocumentVisibilityState = "visible";
 
@@ -48,12 +48,16 @@ async function bouger(x: number) {
   });
 }
 
+async function changerVisibilite(etat: DocumentVisibilityState) {
+  visibilite = etat;
+  await act(async () => document.dispatchEvent(new Event("visibilitychange")));
+}
+
 /** Écran verrouillé : les minuteurs ne tournent plus, seule l'horloge avance ; puis retour sur l'appli. */
 async function veillePuisRetour(ms: number) {
   visibilite = "hidden";
   vi.setSystemTime(Date.now() + ms);
-  visibilite = "visible";
-  await act(async () => document.dispatchEvent(new Event("visibilitychange")));
+  await changerVisibilite("visible");
 }
 
 describe("surveillance active sur le téléphone de l'explorateur", () => {
@@ -88,7 +92,7 @@ describe("surveillance active sur le téléphone de l'explorateur", () => {
     expect(relance()).toBeNull();
     expect(vibrate).not.toHaveBeenCalled();
     await patienter(RAPPEL_RELANCE_MS);
-    expect(relance()).toHaveAccessibleDescription(AVANT_2225());
+    expect(relance()).toHaveAccessibleDescription(avant("22:25"));
     expect(screen.getByText(`Aucun mouvement ni toucher depuis ${ici("22:00")}.`)).toBeInTheDocument();
     expect(vibrate).toHaveBeenCalledExactlyOnceWith(MOTIF_VIBRATION_ALERTE);
     expect(bipSiPret).toHaveBeenCalledOnce();
@@ -181,17 +185,43 @@ describe("surveillance active sur le téléphone de l'explorateur", () => {
     expect(signalerRelanceSansReponse).toHaveBeenCalledTimes(2);
   });
 
-  it("rattrape au retour sur l'appli le temps passé écran verrouillé", async () => {
+  it("au déverrouillage après plus de 25 min, affiche la relance et relance le délai au lieu d'alerter le QG", async () => {
     await activer();
-    await veillePuisRetour((RELANCE_INACTIVITE_MIN + 1) * MINUTE);
-    expect(relance()).toHaveAccessibleDescription(AVANT_2225());
-    await cliquer("Oui, je vais bien");
-    await veillePuisRetour(3 * 60 * MINUTE);
+    await veillePuisRetour((RELANCE_INACTIVITE_MIN + DELAI_REPONSE_MIN + 5) * MINUTE);
+    expect(relance()).toHaveAccessibleDescription(avant("22:35"));
+    expect(signalerRelanceSansReponse).not.toHaveBeenCalled();
+    await patienter(DELAI_REPONSE_MIN * MINUTE - RAPPEL_RELANCE_MS);
+    expect(signalerRelanceSansReponse).not.toHaveBeenCalled();
+    await patienter(RAPPEL_RELANCE_MS);
     expect(signalerRelanceSansReponse).toHaveBeenCalledOnce();
-    expect(relance()).not.toBeNull();
-    visibilite = "hidden";
-    await act(async () => document.dispatchEvent(new Event("visibilitychange")));
-    expect(signalerRelanceSansReponse).toHaveBeenCalledOnce();
+  });
+
+  it("refait courir le délai de réponse à chaque retour, même pour une relance déjà vue", async () => {
+    await activer();
+    await patienter(RELANCE_INACTIVITE_MIN * MINUTE);
+    expect(relance()).toHaveAccessibleDescription(avant("22:25"));
+    await veillePuisRetour(10 * MINUTE);
+    expect(relance()).toHaveAccessibleDescription(avant("22:35"));
+    expect(signalerRelanceSansReponse).not.toHaveBeenCalled();
+  });
+
+  it("ne prévient jamais le QG tant que la page est cachée (autre onglet), même si les minuteurs tournent", async () => {
+    await activer();
+    await changerVisibilite("hidden");
+    await patienter(3 * 60 * MINUTE);
+    expect(signalerRelanceSansReponse).not.toHaveBeenCalled();
+    expect(relance()).toHaveAccessibleDescription("Réponds dès que tu vois ce message.");
+    await changerVisibilite("visible");
+    expect(relance()).toHaveAccessibleDescription(avant("01:05"));
+    expect(signalerRelanceSansReponse).not.toHaveBeenCalled();
+  });
+
+  it("ne prévient pas le QG si la page se cache pendant la relance vue", async () => {
+    await activer();
+    await patienter(RELANCE_INACTIVITE_MIN * MINUTE);
+    await changerVisibilite("hidden");
+    await patienter(DELAI_REPONSE_MIN * MINUTE * 3);
+    expect(signalerRelanceSansReponse).not.toHaveBeenCalled();
   });
 
   it("reprend toute seule après un rechargement, et s'arrête sur demande", async () => {

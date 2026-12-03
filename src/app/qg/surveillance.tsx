@@ -7,12 +7,13 @@ import {
   RAPPEL_RELANCE_MS,
   RELANCE_INACTIVITE_MIN,
   SEUIL_MOUVEMENT,
-  absenceADeclarer,
-  evaluerRelance,
+  avancerRelance,
   formaterHorodatage,
   intensiteMouvement,
-  signeLocalPrisEnCompte,
+  relanceDue,
+  suiviDepuis,
   type EtatRelance,
+  type SuiviRelance,
 } from "@/lib/domain/qg";
 import { signalerBienEtre, signalerRelanceSansReponse } from "./actions";
 import { bipSiPret, useAudioDebloque, vibrer, type EtatSon } from "./audio";
@@ -39,8 +40,12 @@ const MESSAGES_SON: Record<EtatSon, string> = {
 
 const heure = (ms: number) => formaterHorodatage(new Date(ms), { jour: false });
 
-function detailRelance(relance: EtatRelance, messageQg: string): string {
-  if (relance.phase === "relance") return `Sans réponse avant ${heure(relance.limiteReponseMs)}, le QG sera alerté.`;
+/** Relance affichée : son état, et le dernier signe de vie local qu'elle rappelle. */
+type RelanceAffichee = { etat: EtatRelance; dernierSigneMs: number };
+
+function detailRelance(etat: EtatRelance, messageQg: string): string {
+  if (etat.limiteReponseMs === null) return "Réponds dès que tu vois ce message.";
+  if (etat.phase === "relance") return `Sans réponse avant ${heure(etat.limiteReponseMs)}, le QG sera alerté.`;
   return messageQg || "Pas de réponse : alerte en cours d'envoi au QG…";
 }
 
@@ -48,8 +53,7 @@ function FenetreRelance({
   relance,
   messageQg,
   repondre,
-}: Readonly<{ relance: EtatRelance; messageQg: string; repondre: () => void }>) {
-  const depuis = heure(relance.relanceMs - RELANCE_INACTIVITE_MIN * 60_000);
+}: Readonly<{ relance: RelanceAffichee; messageQg: string; repondre: () => void }>) {
   return (
     <div
       role="alertdialog"
@@ -61,7 +65,7 @@ function FenetreRelance({
       <h2 id="titre-relance" className="text-5xl font-bold">
         Tout va bien ?
       </h2>
-      <p className="text-xl">Aucun mouvement ni toucher depuis {depuis}.</p>
+      <p className="text-xl">Aucun mouvement ni toucher depuis {heure(relance.dernierSigneMs)}.</p>
       <button
         type="button"
         onClick={repondre}
@@ -70,26 +74,30 @@ function FenetreRelance({
         Oui, je vais bien
       </button>
       <p id="detail-relance" className="text-xl font-bold">
-        {detailRelance(relance, messageQg)}
+        {detailRelance(relance.etat, messageQg)}
       </p>
     </div>
   );
 }
 
+function estVisible(): boolean {
+  return document.visibilityState === "visible";
+}
+
 /**
  * Surveillance active, sur le téléphone de l'explorateur : sans signe de vie local (mouvement, toucher, check-in,
  * test) depuis RELANCE_INACTIVITE_MIN, demande « Tout va bien ? » en plein écran, vibre et bipe toutes les
- * RAPPEL_RELANCE_MS. Sans réponse après DELAI_REPONSE_MIN, prévient le QG. Tout se recalcule depuis les horodatages :
- * minuteurs ralentis en arrière-plan ou écran verrouillé, on rattrape au retour (visibilitychange).
+ * RAPPEL_RELANCE_MS. Sans réponse DELAI_REPONSE_MIN après l'avoir vue, prévient le QG. Tout se recalcule depuis les
+ * horodatages (avancerRelance) : minuteurs ralentis en arrière-plan ou écran verrouillé, on rattrape au retour
+ * (visibilitychange), qui affiche la relance et relance le délai de réponse au lieu d'alerter le QG.
  */
 export function Surveillance() {
   const active = useChoixMemorise(choixSurveillance);
   const { son, contexte, debloquer, fermer } = useAudioDebloque(active);
   const verrou = useVerrouEcran(active);
-  const dernierSigneMs = useRef(0);
-  const absenceDeclaree = useRef(false);
+  const suivi = useRef<SuiviRelance>(suiviDepuis(0));
   const declarationEnCours = useRef(false);
-  const [relance, setRelance] = useState<EtatRelance | null>(null);
+  const [relance, setRelance] = useState<RelanceAffichee | null>(null);
   const [messageQg, setMessageQg] = useState("");
   const [message, setMessage] = useState("");
   const [reponseEnCours, demarrerReponse] = useTransition();
@@ -97,12 +105,12 @@ export function Surveillance() {
   const declarerAbsence = useEffectEvent(() => {
     if (declarationEnCours.current) return;
     declarationEnCours.current = true;
-    const signe = dernierSigneMs.current;
+    const signe = suivi.current.dernierSigneMs;
     startTransition(async () => {
       try {
         await signalerRelanceSansReponse();
         // L'explorateur a pu répondre pendant l'envoi : cette relance est close, la suivante sera signalée.
-        if (dernierSigneMs.current === signe) absenceDeclaree.current = true;
+        if (suivi.current.dernierSigneMs === signe) suivi.current = { ...suivi.current, declaree: true };
         setMessageQg("Pas de réponse : le QG est alerté. Touche le bouton pour le rassurer.");
       } catch {
         setMessageQg(`QG pas encore prévenu (pas de réseau) : nouvel essai dans ${RAPPEL_RELANCE_MS / 1000} s.`);
@@ -112,30 +120,32 @@ export function Surveillance() {
     });
   });
 
-  const verifier = useEffectEvent(() => {
-    const etat = evaluerRelance(dernierSigneMs.current, Date.now());
-    if (etat.phase === "calme") {
+  const verifier = useEffectEvent((retourVisible: boolean) => {
+    const pas = avancerRelance(suivi.current, { maintenantMs: Date.now(), visible: estVisible(), retourVisible });
+    suivi.current = pas.suivi;
+    if (pas.etat.phase === "calme") {
       setRelance(null);
       return;
     }
-    setRelance(etat);
+    setRelance({ etat: pas.etat, dernierSigneMs: pas.suivi.dernierSigneMs });
     vibrer([...MOTIF_VIBRATION_ALERTE]);
     bipSiPret(contexte);
-    if (absenceADeclarer(etat, absenceDeclaree.current)) declarerAbsence();
+    if (pas.etat.declarer) declarerAbsence();
   });
 
+  // Un mouvement ou un toucher remet le compteur à zéro tant que la relance n'est pas due. Ensuite, seul
+  // « Oui, je vais bien » y répond : un téléphone secoué dans un sac ne prouve pas que l'explorateur est conscient.
   const noterSigne = useEffectEvent(() => {
     const maintenant = Date.now();
-    if (signeLocalPrisEnCompte(dernierSigneMs.current, maintenant)) dernierSigneMs.current = maintenant;
-    else if (relance === null) verifier();
+    if (!relanceDue(suivi.current.dernierSigneMs, maintenant)) suivi.current = suiviDepuis(maintenant);
+    else if (relance === null) verifier(false);
   });
 
   useEffect(() => {
     if (!active) return;
-    dernierSigneMs.current = Date.now();
-    absenceDeclaree.current = false;
+    suivi.current = suiviDepuis(Date.now());
     function surVisibilite() {
-      if (document.visibilityState === "visible") verifier();
+      if (estVisible()) verifier(true);
     }
     function surGeste() {
       noterSigne();
@@ -144,7 +154,7 @@ export function Surveillance() {
       const intensite = intensiteMouvement(evenement.acceleration, evenement.accelerationIncludingGravity);
       if (intensite !== null && intensite >= SEUIL_MOUVEMENT) noterSigne();
     }
-    const intervalle = setInterval(() => verifier(), RAPPEL_RELANCE_MS);
+    const intervalle = setInterval(() => verifier(false), RAPPEL_RELANCE_MS);
     document.addEventListener("visibilitychange", surVisibilite);
     document.addEventListener("pointerdown", surGeste);
     document.addEventListener("keydown", surGeste);
@@ -171,8 +181,7 @@ export function Surveillance() {
   }
 
   function repondre() {
-    dernierSigneMs.current = Date.now();
-    absenceDeclaree.current = false;
+    suivi.current = suiviDepuis(Date.now());
     setRelance(null);
     setMessageQg("");
     vibrer(0);

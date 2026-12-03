@@ -10,12 +10,12 @@ import {
   ECART_RELEVES_MOUVEMENT_MS,
   INTENSITE_MAX,
   RAPPEL_ALERTE_MS,
-  absenceADeclarer,
+  avancerRelance,
+  relanceDue,
   classerVigilance,
   delaiAleatoire,
   envoiMouvementPossible,
   evaluerEtat,
-  evaluerRelance,
   formaterHorodatage,
   intensiteMouvement,
   mediane,
@@ -25,7 +25,7 @@ import {
   planifierSonnerie,
   prochainEnvoiMouvement,
   relanceSansReponseEnCours,
-  signeLocalPrisEnCompte,
+  suiviDepuis,
   validerIntensite,
   validerTest,
   type TestEnregistre,
@@ -241,12 +241,14 @@ describe("état de l'explorateur pour le QG", () => {
   });
 });
 
+
 describe("relance sans réponse vue du QG", () => {
-  const relance = (minutes: number) => ({ type: "relance_sans_reponse" as const, date: ilYa(minutes) });
+  const relance = (minutes: number) => ({ date: ilYa(minutes) });
   const checkin = (minutes: number) => ({ type: "checkin" as const, date: ilYa(minutes) });
+  const mouvement = (minutes: number) => ({ type: "mouvement" as const, date: ilYa(minutes) });
 
   it("passe en ALERTE tout de suite, bien avant le seuil d'inactivité", () => {
-    const etat = evaluerEtat([test(25, "bonne")], [relance(0), checkin(25)], maintenant);
+    const etat = evaluerEtat([test(25, "bonne")], [checkin(25)], maintenant, [relance(0)]);
     expect(etat).toEqual({
       statut: "alerte",
       dernierSigne: { type: "checkin", date: ilYa(25) },
@@ -257,61 +259,86 @@ describe("relance sans réponse vue du QG", () => {
   });
 
   it("ne compte jamais la relance comme un signe de vie", () => {
-    expect(evaluerEtat([], [relance(3)], maintenant)).toMatchObject({
+    expect(evaluerEtat([], [], maintenant, [relance(3)])).toMatchObject({
       statut: "alerte",
       dernierSigne: null,
       alertes: ["L'explorateur ne répond pas à la relance « Tout va bien ? » (signalé il y a 3 min).", "Aucun signe de vie enregistré pour l'instant."],
     });
   });
 
-  it("repasse à OK dès qu'un check-in, un mouvement ou un test suit la relance", () => {
-    expect(evaluerEtat([], [checkin(1), relance(2)], maintenant)).toMatchObject({ statut: "ok", alertes: [] });
-    expect(evaluerEtat([test(1, "bonne")], [relance(2)], maintenant).statut).toBe("ok");
-    expect(evaluerEtat([], [{ type: "mouvement", date: ilYa(1) }, relance(2)], maintenant).statut).toBe("ok");
+  it("reste en ALERTE quand le téléphone, secoué dans un sac, enregistre un mouvement après la relance", () => {
+    // Explorateur inconscient, téléphone ballotté : la relance reste sans réponse, seuls des mouvements arrivent.
+    const etat = evaluerEtat([test(60, "bonne")], [checkin(40), mouvement(1)], maintenant, [relance(2)]);
+    expect(etat.statut).toBe("alerte");
+    expect(etat.dernierSigne).toEqual(mouvement(1));
+    expect(etat.alertes).toEqual(["L'explorateur ne répond pas à la relance « Tout va bien ? » (signalé il y a 2 min)."]);
+  });
+
+  it("repasse à OK dès qu'un check-in ou un test de vigilance suit la relance", () => {
+    expect(evaluerEtat([], [checkin(1)], maintenant, [relance(2)])).toMatchObject({ statut: "ok", alertes: [] });
+    expect(evaluerEtat([test(1, "bonne")], [], maintenant, [relance(2)]).statut).toBe("ok");
   });
 
   it("retient la dernière relance restée sans réponse", () => {
-    expect(relanceSansReponseEnCours([], [])).toBeNull();
-    expect(relanceSansReponseEnCours([], [relance(40), checkin(30), relance(5)])).toEqual(relance(5));
-    expect(relanceSansReponseEnCours([test(4, "bonne")], [relance(5)])).toBeNull();
-    expect(relanceSansReponseEnCours([], [relance(5), checkin(5)])).toBeNull();
+    expect(relanceSansReponseEnCours([], [], [])).toBeNull();
+    expect(relanceSansReponseEnCours([], [checkin(30)], [relance(40), relance(5)])).toEqual(relance(5));
+    expect(relanceSansReponseEnCours([test(4, "bonne")], [], [relance(5)])).toBeNull();
+    expect(relanceSansReponseEnCours([], [checkin(5)], [relance(5)])).toBeNull();
+    expect(relanceSansReponseEnCours([], [mouvement(0)], [relance(5)])).toEqual(relance(5));
   });
 });
 
 describe("relance « Tout va bien ? » sur le téléphone", () => {
   const minute = 60_000;
   const signe = Date.parse("2026-12-03T21:00:00Z");
-  const relanceMs = signe + RELANCE_INACTIVITE_MIN * minute;
-  const limiteReponseMs = relanceMs + DELAI_REPONSE_MIN * minute;
+  const due = signe + RELANCE_INACTIVITE_MIN * minute;
+  const visible = (maintenantMs: number, retourVisible = false) => ({ maintenantMs, visible: true, retourVisible });
+  const cache = (maintenantMs: number) => ({ maintenantMs, visible: false });
 
   it("relance avant le seuil d'alerte du QG", () => {
     expect(RELANCE_INACTIVITE_MIN + DELAI_REPONSE_MIN).toBeLessThan(INACTIVITE_MAX_MINUTES);
   });
 
   it("reste calme avant le délai d'inactivité, même si l'horloge recule", () => {
-    expect(evaluerRelance(signe, relanceMs - 1)).toEqual({ phase: "calme", relanceMs, limiteReponseMs, depuisMs: 0 });
-    expect(evaluerRelance(signe, signe - 5 * minute).phase).toBe("calme");
+    expect(relanceDue(signe, due - 1)).toBe(false);
+    expect(relanceDue(signe, signe - 5 * minute)).toBe(false);
+    const { suivi, etat } = avancerRelance(suiviDepuis(signe), visible(due - 1));
+    expect(etat).toEqual({ phase: "calme", limiteReponseMs: null, declarer: false });
+    expect(suivi).toEqual(suiviDepuis(signe));
   });
 
-  it("relance pile au délai et dit depuis quand", () => {
-    expect(evaluerRelance(signe, relanceMs).phase).toBe("relance");
-    expect(evaluerRelance(signe, relanceMs + 90_000)).toEqual({ phase: "relance", relanceMs, limiteReponseMs, depuisMs: 90_000 });
+  it("relance pile au délai, écran visible, et fait partir le délai de réponse de cet affichage", () => {
+    expect(relanceDue(signe, due)).toBe(true);
+    const { suivi, etat } = avancerRelance(suiviDepuis(signe), visible(due));
+    expect(etat).toEqual({ phase: "relance", limiteReponseMs: due + DELAI_REPONSE_MIN * minute, declarer: false });
+    expect(suivi.afficheeMs).toBe(due);
+    expect(avancerRelance(suivi, visible(due + minute)).suivi.afficheeMs).toBe(due);
   });
 
-  it("déclare l'absence de réponse une seule fois, au délai de réponse", () => {
-    expect(absenceADeclarer(evaluerRelance(signe, limiteReponseMs - 1), false)).toBe(false);
-    const sansReponse = evaluerRelance(signe, limiteReponseMs);
-    expect(sansReponse.phase).toBe("sans_reponse");
-    expect(absenceADeclarer(sansReponse, false)).toBe(true);
-    expect(absenceADeclarer(sansReponse, true)).toBe(false);
+  it("déclare l'absence de réponse une seule fois, écran visible, au délai de réponse", () => {
+    const vue = avancerRelance(suiviDepuis(signe), visible(due)).suivi;
+    const limite = due + DELAI_REPONSE_MIN * minute;
+    expect(avancerRelance(vue, visible(limite - 1)).etat.declarer).toBe(false);
+    expect(avancerRelance(vue, visible(limite)).etat).toMatchObject({ phase: "sans_reponse", declarer: true });
+    expect(avancerRelance({ ...vue, declaree: true }, visible(limite)).etat).toMatchObject({ phase: "sans_reponse", declarer: false });
   });
 
-  it("recalcule depuis les horodatages après une longue mise en veille", () => {
-    expect(evaluerRelance(signe, signe + 3 * 60 * minute)).toMatchObject({ phase: "sans_reponse", depuisMs: (3 * 60 - RELANCE_INACTIVITE_MIN) * minute });
+  it("ne déclare jamais page cachée : écran verrouillé ou autre onglet", () => {
+    const tard = due + 3 * 60 * minute;
+    const { suivi, etat } = avancerRelance(suiviDepuis(signe), cache(tard));
+    expect(etat).toEqual({ phase: "relance", limiteReponseMs: null, declarer: false });
+    expect(suivi.afficheeMs).toBeNull();
+    const vue = avancerRelance(suiviDepuis(signe), visible(due)).suivi;
+    expect(avancerRelance(vue, cache(tard)).etat).toMatchObject({ phase: "sans_reponse", declarer: false });
   });
 
-  it("ne laisse plus un mouvement ou un toucher répondre une fois la relance affichée", () => {
-    expect(signeLocalPrisEnCompte(signe, relanceMs - 1)).toBe(true);
-    expect(signeLocalPrisEnCompte(signe, relanceMs)).toBe(false);
+  it("au retour sur la page, affiche la relance et fait repartir le délai, sans déclarer", () => {
+    const retour = due + 3 * 60 * minute;
+    const jamaisVue = avancerRelance(suiviDepuis(signe), visible(retour, true));
+    expect(jamaisVue.etat).toEqual({ phase: "relance", limiteReponseMs: retour + DELAI_REPONSE_MIN * minute, declarer: false });
+    const dejaVue = avancerRelance(suiviDepuis(signe), visible(due)).suivi;
+    const rendue = avancerRelance(dejaVue, visible(retour, true));
+    expect(rendue.etat).toMatchObject({ phase: "relance", declarer: false });
+    expect(rendue.suivi.afficheeMs).toBe(retour);
   });
 });
