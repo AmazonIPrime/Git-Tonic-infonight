@@ -123,7 +123,7 @@ describe("resumerVue", () => {
   it("trouve la maille la plus chaude, les points chauds et les maxima", () => {
     const chaud = pointMeteo(1, 1, { temperature: 44, ressenti: 42, rafales: 70, uv: 12 });
     const r = resumerVue([pointMeteo(0, 0), chaud, pointMeteo(2, 2, { temperature: 41, precipitation: 1.2 })]);
-    expect(r).toMatchObject({ points: 3, pointsChauds: 2, plusChaud: chaud, niveauChaleurMax: 3, rafalesMax: 70, uvMax: 12, precipitationMax: 1.2 });
+    expect(r).toMatchObject({ points: 3, pointsChauds: 2, plusChaud: chaud, niveauChaleurMax: 3, temperatureMax: 44, rafalesMax: 70, uvMax: 12, precipitationMax: 1.2 });
   });
 
   it("reste vide sans point", () => {

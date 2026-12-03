@@ -224,6 +224,7 @@ export type ResumeVue = {
   pointsChauds: number;
   plusChaud: PointMeteo | null;
   niveauChaleurMax: number;
+  temperatureMax: number;
   ventMax: number;
   rafalesMax: number;
   uvMax: number;
@@ -242,6 +243,7 @@ export function resumerVue(points: readonly PointMeteo[]): ResumeVue {
     pointsChauds: points.filter((p) => niveauChaleur(p) >= NIVEAU_POINT_CHAUD).length,
     plusChaud,
     niveauChaleurMax: plusChaud ? niveauChaleur(plusChaud) : 0,
+    temperatureMax: max((p) => p.temperature),
     ventMax: max((p) => p.vent),
     rafalesMax: max((p) => p.rafales),
     uvMax: max((p) => p.uv),
