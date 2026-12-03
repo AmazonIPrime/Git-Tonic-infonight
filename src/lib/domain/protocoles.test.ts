@@ -188,7 +188,7 @@ describe("échéances des protocoles", () => {
 
   it("calcule la prochaine date due après la dernière exécution", () => {
     expect(calculerEcheance(suivi(7, "2026-11-20T08:00:00Z"), maintenant)).toEqual({ statut: "en_retard", date: "2026-11-27", jours: -6 });
-    expect(calculerEcheance(suivi(1, "2026-12-02T23:59:00Z"), maintenant)).toEqual({ statut: "aujourdhui", date: "2026-12-03", jours: 0 });
+    expect(calculerEcheance(suivi(1, "2026-12-02T21:59:00Z"), maintenant)).toEqual({ statut: "aujourdhui", date: "2026-12-03", jours: 0 });
     expect(calculerEcheance(suivi(3, "2026-12-03T06:00:00Z"), maintenant)).toEqual({ statut: "a_venir", date: "2026-12-06", jours: 3 });
   });
 
@@ -199,6 +199,20 @@ describe("échéances des protocoles", () => {
       jours: 0,
     });
     expect(calculerEcheance(suivi(7, null), maintenant)).toEqual({ statut: "en_retard", date: "2026-11-30", jours: -3 });
+  });
+
+  it("compte les jours à l'heure du Namib (UTC+2), pas en temps universel", () => {
+    // 23 h 30 UTC le 3 = 1 h 30 le 4 à Windhoek : le protocole quotidien fait cette nuit compte pour le 4.
+    const faitCetteNuit = suivi(1, "2026-12-03T23:30:00Z");
+    expect(calculerEcheance(faitCetteNuit, new Date("2026-12-04T06:00:00Z"))).toEqual({ statut: "a_venir", date: "2026-12-05", jours: 1 });
+    // Fait le 3 au soir, il est dû dès minuit heure locale, deux heures avant le changement de jour universel.
+    const faitHierSoir = suivi(1, "2026-12-03T18:00:00Z");
+    expect(calculerEcheance(faitHierSoir, new Date("2026-12-03T22:30:00Z"))).toEqual({ statut: "aujourdhui", date: "2026-12-04", jours: 0 });
+    expect(calculerEcheance(suivi(7, null, { creeLe: "2026-12-03T23:00:00Z" }), new Date("2026-12-04T10:00:00Z"))).toEqual({
+      statut: "aujourdhui",
+      date: "2026-12-04",
+      jours: 0,
+    });
   });
 
   it("ne termine un protocole ponctuel que sur une exécution conforme", () => {
@@ -247,6 +261,7 @@ describe("échéances des protocoles", () => {
   });
 
   it("formate un horodatage", () => {
-    expect(formaterDate("2026-12-03T21:05:42.123Z")).toBe("2026-12-03 21:05 UTC");
+    expect(formaterDate("2026-12-03T21:05:42.123Z")).toBe("2026-12-03 23:05 (heure du Namib)");
+    expect(formaterDate("2026-12-31T22:00:00.000Z")).toBe("2027-01-01 00:00 (heure du Namib)");
   });
 });

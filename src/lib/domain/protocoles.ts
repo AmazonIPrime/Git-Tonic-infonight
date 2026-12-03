@@ -212,9 +212,29 @@ export type Echeance =
 
 const JOUR_MS = 86_400_000;
 
-/** Jours entiers depuis l'origine, en temps universel : la base horaire de toutes les échéances. */
-function jourUniversel(d: Date): number {
-  return Math.floor(d.getTime() / JOUR_MS);
+/** Fuseau de la mission : les journées des échéances et les heures affichées sont celles de l'explorateur. */
+export const FUSEAU_MISSION = "Africa/Windhoek";
+
+const HORLOGE_MISSION = new Intl.DateTimeFormat("fr-FR", {
+  timeZone: FUSEAU_MISSION,
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
+/** Date (AAAA-MM-JJ) et heure (HH:MM) d'un instant, lues dans le fuseau de la mission. */
+function heureMission(d: Date): { date: string; heure: string } {
+  const parties = HORLOGE_MISSION.formatToParts(d);
+  const valeur = (type: Intl.DateTimeFormatPartTypes) => parties.find((p) => p.type === type)?.value ?? "";
+  return { date: `${valeur("year")}-${valeur("month")}-${valeur("day")}`, heure: `${valeur("hour")}:${valeur("minute")}` };
+}
+
+/** Numéro du jour (depuis l'origine) dans le fuseau de la mission : la base de toutes les échéances. */
+function jourMission(d: Date): number {
+  return Date.parse(heureMission(d).date) / JOUR_MS;
 }
 
 function statutSelon(jours: number): "en_retard" | "aujourdhui" | "a_venir" {
@@ -240,15 +260,15 @@ function echeancePonctuelle(p: SuiviProtocole): Echeance {
 
 /**
  * Périodique : dû à la dernière exécution + périodicité ; jamais exécuté, dû le jour de sa création.
- * Le jour dû est comparé au jour de « maintenant ».
+ * Le jour dû est comparé au jour de « maintenant », les deux dans le fuseau de la mission (voir FUSEAU_MISSION).
  */
 export function calculerEcheance(p: SuiviProtocole, maintenant: Date): Echeance {
   if (p.periodiciteJours === null) return echeancePonctuelle(p);
   const jourDu =
     p.derniereExecution === null
-      ? jourUniversel(new Date(p.creeLe))
-      : jourUniversel(new Date(p.derniereExecution)) + p.periodiciteJours;
-  const jours = jourDu - jourUniversel(maintenant);
+      ? jourMission(new Date(p.creeLe))
+      : jourMission(new Date(p.derniereExecution)) + p.periodiciteJours;
+  const jours = jourDu - jourMission(maintenant);
   return { statut: statutSelon(jours), date: new Date(jourDu * JOUR_MS).toISOString().slice(0, 10), jours };
 }
 
@@ -285,7 +305,8 @@ export function libelleEcheance(e: Echeance): string {
   return `À faire dans ${enJours(e.jours)} (le ${e.date})`;
 }
 
-/** Date et heure universelles lisibles d'un horodatage ISO enregistré. */
+/** Date et heure lisibles, à l'heure de la mission, d'un horodatage ISO enregistré (en temps universel). */
 export function formaterDate(iso: string): string {
-  return `${iso.slice(0, 10)} ${iso.slice(11, 16)} UTC`;
+  const { date, heure } = heureMission(new Date(iso));
+  return `${date} ${heure} (heure du Namib)`;
 }
