@@ -34,9 +34,23 @@ export function detecterDoublons(equipements: readonly EquipementEnregistre[]): 
     .filter((groupe) => groupe.length > 1)
     .map((groupe) => {
       const lignes = groupe.toSorted((a, b) => a.id - b.id);
-      const [conservee, ...retirees] = lignes;
+      // Faute de modification en place, la ligne saisie en dernier est la plus à jour.
+      const retirees = lignes.slice(0, -1);
+      const conservee = lignes[retirees.length];
       return { signature: lignes.map((l) => l.id).join("-"), lignes, conservee, retirees };
     });
+}
+
+const COMPARES = [
+  ["quantité", "quantite"],
+  ["état", "operationnel"],
+  ["batterie", "batterie"],
+  ["autonomie", "autonomie"],
+] as const;
+
+/** Ce qui diffère entre les lignes d'un doublon : la correction ne garde que les valeurs d'une seule. */
+export function ecarts({ lignes, conservee }: Anomalie): string[] {
+  return COMPARES.filter(([, champ]) => lignes.some((l) => l[champ] !== conservee[champ])).map(([libelle]) => libelle);
 }
 
 export function sansDoublon(equipements: readonly EquipementEnregistre[], anomalie: Anomalie) {

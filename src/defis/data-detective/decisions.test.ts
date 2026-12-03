@@ -33,9 +33,10 @@ describe("journal des décisions", () => {
   it("applique la correction et conserve les lignes retirées", () => {
     const avant = paquetage.listerEquipements();
     expect(appliquerDecision({ signature: signature(), choix: "corrigee", motif: "saisie double" }, SORTIE)).toBe(true);
-    expect(paquetage.listerEquipements()).toEqual([avant[0]]);
+    expect(paquetage.listerEquipements()).toEqual([avant[1]]);
     const [{ details }] = listerDecisions();
     expect(details.lignes).toEqual(avant);
+    expect(details.conservee).toBe(avant[1].id);
     expect(details.sortie).toEqual(SORTIE);
     expect([details.avant.eauLitres, details.apres.eauLitres]).toEqual([3, 1.5]);
   });

@@ -58,6 +58,14 @@ describe("contrôle du paquetage", () => {
     expect(carte.getByRole("button", { name: "Laisser à vérifier" })).toHaveAttribute("value", "a_verifier");
   });
 
+  it("prévient quand les lignes d'un doublon diffèrent", async () => {
+    vi.mocked(listerEquipements).mockReturnValue([gourde(1), { ...gourde(2), quantite: 0.5 }]);
+    await afficher();
+    const carte = screen.getByRole("article", { name: /Doublon probable/ });
+    expect(carte).toHaveTextContent("Ces lignes diffèrent (quantité). La correction ne garde que la ligne n° 2, la plus récente");
+    expect(carte).toHaveTextContent("garder la ligne n° 2 et retirer la ligne n° 1");
+  });
+
   it("rappelle le motif d'une anomalie laissée à vérifier", async () => {
     const equipements = [gourde(1), gourde(2)];
     const [anomalie] = detecterDoublons(equipements);

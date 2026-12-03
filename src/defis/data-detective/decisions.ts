@@ -17,6 +17,8 @@ CREATE TABLE IF NOT EXISTS controle_decisions (
 export type Details = Rejeu & {
   signature: string;
   lignes: EquipementEnregistre[];
+  /** Numéro de la ligne gardée par la correction ; absent des décisions prises quand c'était la plus ancienne. */
+  conservee?: number;
   sortie: Sortie | null;
 };
 
@@ -54,7 +56,8 @@ export function appliquerDecision({ signature, choix, motif }: Demande, sortie: 
     const equipements = listerEquipements();
     const anomalie = detecterDoublons(equipements).find((a) => a.signature === signature);
     if (anomalie) {
-      const details: Details = { signature, lignes: anomalie.lignes, sortie, ...rejouer(equipements, anomalie, sortie) };
+      const { lignes, conservee } = anomalie;
+      const details: Details = { signature, lignes, conservee: conservee.id, sortie, ...rejouer(equipements, anomalie, sortie) };
       db.prepare("INSERT INTO controle_decisions (choix, motif, details) VALUES (?, ?, ?)").run(
         choix,
         motif,

@@ -44,4 +44,10 @@ describe("historique des décisions", () => {
     expect(screen.getByRole("table", { name: "Lignes avant correction (seule la n° 4 a été gardée)" })).toHaveTextContent("80 %");
     expect(screen.getAllByRole("row", { name: /Verdict PAS PRÊT PAS PRÊT/ })).toHaveLength(1);
   });
+
+  it("nomme la ligne réellement gardée par la décision", () => {
+    const recente = decision(3, "corrigee", null);
+    render(<Historique decisions={[{ ...recente, details: { ...recente.details, conservee: 5 } }]} />);
+    expect(screen.getByRole("table", { name: "Lignes avant correction (seule la n° 5 a été gardée)" })).toBeInTheDocument();
+  });
 });
