@@ -30,17 +30,20 @@ Remplir « Qui » avec les prénoms.
 - l'**approbation** se fait par un commentaire `OK <prénom>` d'une AUTRE personne sur la MR (le bouton « Approuver » ne prouve rien avec un compte partagé) ;
 - on ne ferme pas, ne merge pas, ne rebase pas la MR d'un autre sans lui demander.
 
-**Chacun possède son périmètre.** Les défis ne sont PAS posés à côté de l'appli : le jury de 3 défis sur 5 sanctionne une démo isolée. Ils s'intègrent par des **points d'accroche** (voir §2). Toucher un fichier hors de son périmètre (une page, la logique métier, la CI racine) = **petite MR séparée**, approuvée par quelqu'un qui possède ce périmètre. On ne glisse jamais ce changement dans la MR de son défi.
+**Chacun possède son périmètre.** Les défis ne sont PAS posés à côté de l'appli : le jury de 3 défis sur 5 sanctionne une démo isolée. Ils s'intègrent dans les pages de l'appli (voir §2). Toucher un fichier hors de son périmètre (une page, la logique métier, la CI racine) = **petite MR séparée**, approuvée par quelqu'un qui possède ce périmètre. On ne glisse jamais ce changement dans la MR de son défi.
 
 ## 2. Arborescence et intégration des défis
 
 ```
 src/app/                    pages et routes Next.js (pôle Cœur)
 src/app/api/mcp/            endpoint MCP (défi IA)
-src/lib/domain/             logique métier pure et testée : LA source de vérité
-src/lib/data/               accès aux données
+src/lib/domain/<chantier>   logique métier pure et testée : LA source de vérité (un fichier ou dossier par chantier)
+src/lib/data/<chantier>     accès aux données (requêtes SQL du chantier)
+src/lib/db/connexion.ts     base SQLite unique (getDb), ouverte à la demande
+src/lib/db/schemas/<c>.ts   tables d'un chantier : chacun n'édite que le sien
+src/components/navigation.ts  menu : les 5 routes des chantiers, déjà posées
 src/components/             composants partagés
-src/defis/<defi>/           code d'un défi
+src/defis/<defi>/           code d'un défi (dossiers vides au départ)
 ci/defis/<defi>.yml         jobs CI propres à un défi (inclus automatiquement)
 .claude/skills/greenskill-analyser/   livrable du défi GreenSkill
 .github/workflows/          fichier d'appel Toyota (figé)
@@ -49,22 +52,18 @@ deploy/docker-compose.yml   déploiement (lancé par la CI uniquement)
 
 **Contraintes de l'usine Toyota** (elle parcourt tout le dépôt, `.claude/` compris) : un seul `package.json`, à la racine. Aucun sous-paquet npm (ni dans `.claude/skills/`, ni dans `src/defis/ia/`, ni pour le serveur MCP, qui vit dans le projet Next.js racine). Aucun fichier `test_*.py` ou `*_test.py` (Toyota lancerait pytest dessus et la run deviendrait rouge) : nommer les scripts Python autrement, par ex. `mesure_*.py`.
 
-**Points d'accroche déjà posés** (le défi remplace le contenu, le pôle Cœur a placé l'appel) :
+**Le squelette ne contient aucune fonctionnalité** : 5 pages vides (une par chantier, déjà dans le menu), une base SQLite vide, un dossier vide par défi. Chaque chantier et chaque défi construit le sien.
 
-| Défi | Composant | Où il est rendu |
-|---|---|---|
-| Data Detective | `SlotDataDetective` (`src/defis/data-detective`) | à côté du résumé « x/y équipements prêts » de `/sortie` |
-| UX casino | `SlotCasino` (`src/defis/ux`) | accueil `/` et `/sortie` |
-| IA / MCP | `src/defis/ia` (liste `outilsMcpPrevus`) ; `src/app/api/mcp/route.ts` **à créer par le défi IA** | les tools appellent `src/lib/domain` |
+**Brancher un défi dans une page** : le défi écrit son composant dans `src/defis/<defi>/`, puis une **petite MR** (approuvée par le responsable de la page) ajoute l'appel de ce composant dans la page du chantier concerné. Le serveur MCP du défi IA vit dans `src/defis/ia/` + `src/app/api/mcp/route.ts`.
 
-Besoin d'un nouveau point d'accroche ? Issue ou petite MR au pôle Cœur. **Les défis appellent `src/lib/domain`, ils ne recopient jamais la logique.** Aucun défi n'importe le code interne d'un autre défi.
+**Pages et base** : une page qui lit la base est dynamique. Lire dans un composant `async` qui commence par `await connection()` (`import { connection } from "next/server"`), placé dans un `<Suspense>`. Écrire par une Server Action (`"use server"`) qui appelle `refresh()` (`next/cache`). Tests de la base : `// @vitest-environment node` en tête du fichier et `DB_PATH=":memory:"`. **Les défis appellent `src/lib/domain`, ils ne recopient jamais la logique.** Aucun défi n'importe le code interne d'un autre défi.
 
 ## 3. Branches propres
 
 - `main` = ce qui tourne en prod. **Protégée**.
 - Une branche = un sujet = une MR. Courte : quelques heures maximum, mergée ou supprimée avant de partir sur autre chose.
 - Nom : `<préfixe>/<type>-<sujet-court>` en minuscules et tirets.
-  Exemples : `ia/feat-tool-evaluer-paquetage`, `coeur/fix-menu-mobile`, `green/feat-catalogue-boucles`, `data/feat-rejeu-doublon`.
+  Exemples : `ia/feat-tool-consulter-meteo`, `coeur/fix-menu-mobile`, `green/feat-catalogue-boucles`, `data/feat-rejeu-doublon`.
   `<type>` : `feat`, `fix`, `test`, `refactor`, `ci`, `docs`, `chore`.
 - Toujours partir d'un `main` à jour :
   ```
@@ -82,7 +81,7 @@ Besoin d'un nouveau point d'accroche ? Issue ou petite MR au pôle Cœur. **Les 
 ## 4. Commits
 
 - **Petits et réguliers** : un commit par étape qui compile et passe les tests. Le défi TPS note la **régularité des commits sur toute la nuit** (minimum 20) et la **progression** : pas de gros commit à 6 h du matin.
-- Message : `<préfixe du pôle>: <ce qui change, au présent>` , ex. `data: affiche les sources du résumé paquetage`. Pour un changement transverse de CI ou de doc, `ci:` ou `docs:` sont acceptés.
+- Message : `<préfixe du pôle>: <ce qui change, au présent>` , ex. `data: affiche la règle de calcul du résultat contrôlé`. Pour un changement transverse de CI ou de doc, `ci:` ou `docs:` sont acceptés.
 - `git add` **par nom de fichier**. Jamais `git add .` ni `git add -A`.
 - **Identité Git** : on est tous root sur le serveur. Avant de committer où que ce soit, chacun règle SON identité dans le dépôt, avec l'e-mail lié à son compte GitHub (sinon le défi TPS ne nous compte pas) :
   ```
@@ -91,7 +90,8 @@ Besoin d'un nouveau point d'accroche ? Issue ou petite MR au pôle Cœur. **Les 
   ```
 - **Aucun secret dans Git** (clés API, tokens, mots de passe) : variables CI/CD GitLab masquées, ou `.env.local` non versionné. Modèle dans `.env.example`.
 - **Secret poussé par erreur** (même sur une branche, même retiré au commit suivant) : on le **révoque et on le régénère tout de suite chez le fournisseur**, puis on prévient le pôle Cœur. Pas de squash et `main` part telle quelle sur le GitHub public : un commit de suppression laisse le secret dans l'historique.
-- Rien de généré : `node_modules/`, `.next/`, `coverage/`.
+- Rien de généré : `node_modules/`, `.next/`, `coverage/`, `data/` (base locale).
+- **Conflit sur `package-lock.json`** au rebase : ne jamais le fusionner à la main. Prendre celui de `main` (`git checkout --theirs package-lock.json` pendant un rebase), relancer `npm install`, puis `git add package-lock.json` et `git rebase --continue`.
 
 ## 5. Merge Request
 
@@ -160,7 +160,7 @@ Si tu es un agent IA qui travaille dans ce dépôt :
 4. Avant de proposer un merge, vérifie : pipeline verte, tests ajoutés, pas de fichier hors périmètre (`git diff --stat origin/main...HEAD`), historique propre (`git log --oneline origin/main..HEAD`).
 5. Règle pas claire ou tâche qui oblige à sortir du périmètre : **arrête-toi et demande** à l'humain.
 6. **Jamais de données simulées, fictives ou « de démo »** (pas de mock dans le code de l'appli, pas de valeurs inventées, pas de faux capteurs) : on n'a qu'une nuit, on ne les remplacerait jamais. Sources réelles uniquement : API publiques, capteurs du téléphone, saisie de l'utilisateur enregistrée en base. Les données factices sont autorisées **dans les tests seulement**. Le projet, ses chantiers et les défis sont décrits dans `docs/SUJET.md`.
-7. Si tu changes une façon de travailler (nouveau job, nouveau dossier, nouveau point d'accroche), mets ce fichier à jour **dans la même MR**.
+7. Si tu changes une façon de travailler (nouveau job, nouveau dossier, nouvelle intégration d'un défi), mets ce fichier à jour **dans la même MR**.
 
 ## 10. Journal des changements de règles
 
@@ -169,4 +169,5 @@ Si tu es un agent IA qui travaille dans ce dépôt :
 | 2026-12-03 | Julien | Création : branches, MR sans squash, CI, contraintes TPS, déploiement par pipeline |
 | 2026-12-03 | Julien | Compte GitLab root partagé (approbation par commentaire `OK <prénom>`), synchro GitHub par le job `miroir-github` |
 | 2026-12-03 | Julien | Projet décrit dans `docs/SUJET.md` ; jamais de données simulées ; basique d'abord puis itérations |
+| 2026-12-03 | Julien | Squelette pur (aucune fonctionnalité, dossiers de défis vides), base SQLite, merge commit simple, HTTPS tailnet, règle du lockfile |
 | 2026-12-03 | Julien | Revue du squelette : runner `deploy` protégé seul à piloter Docker, couverture 80 %, audit prod, lint typé, garde des CI de défis, repli auto du déploiement, procédures (force-push, secret poussé, rouge sans coupable, label `toyota-ok`) |
