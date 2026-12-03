@@ -1,0 +1,95 @@
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import { CHANTIERS } from "@/components/navigation";
+import { MenuRapide } from "./menu-rapide";
+
+let chemin = "/trajet";
+vi.mock("next/navigation", () => ({ usePathname: () => chemin }));
+
+beforeAll(() => {
+  // jsdom n'implémente ni showModal ni close : comportement minimal du dialog natif.
+  HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
+    this.setAttribute("open", "");
+  };
+  HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
+    if (!this.open) return;
+    this.removeAttribute("open");
+    this.dispatchEvent(new Event("close"));
+  };
+});
+
+const boutonMenu = () => screen.getByRole("button", { name: "Menu" });
+const dialogue = () => document.getElementById("menu-rapide") as HTMLDialogElement;
+/** Clic sur un lien sans laisser jsdom tenter une vraie navigation. */
+const toucher = (el: HTMLElement) => el.addEventListener("click", (e) => e.preventDefault(), { once: true });
+
+function ouvrir() {
+  fireEvent.click(boutonMenu());
+  expect(dialogue().open).toBe(true);
+}
+
+describe("MenuRapide", () => {
+  it("s'ouvre sur toutes les pages, la page courante en évidence et sous le focus", () => {
+    chemin = "/trajet";
+    render(<MenuRapide />);
+    expect(boutonMenu()).toHaveAttribute("aria-expanded", "false");
+    expect(dialogue().open).toBe(false);
+    ouvrir();
+    expect(boutonMenu()).toHaveAttribute("aria-expanded", "true");
+    const liens = screen.getAllByRole("link");
+    expect(liens.map((l) => l.getAttribute("href"))).toEqual(["/", ...CHANTIERS.map((c) => c.href)]);
+    const courant = screen.getByRole("link", { name: /Planifier un trajet/ });
+    expect(courant).toHaveAttribute("aria-current", "page");
+    expect(courant).toHaveFocus();
+    expect(liens.filter((l) => l.hasAttribute("aria-current"))).toHaveLength(1);
+  });
+
+  it("reste ouvert au clic dans le contenu et se ferme au clic sur le fond", () => {
+    render(<MenuRapide />);
+    ouvrir();
+    fireEvent.click(screen.getByRole("heading", { name: "Aller à" }));
+    expect(dialogue().open).toBe(true);
+    fireEvent.click(dialogue());
+    expect(dialogue().open).toBe(false);
+    expect(boutonMenu()).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("se ferme par son bouton, par Échap et après le choix d'une tuile", () => {
+    render(<MenuRapide />);
+    ouvrir();
+    fireEvent.click(screen.getByRole("button", { name: "Fermer le menu" }));
+    expect(dialogue().open).toBe(false);
+
+    ouvrir();
+    // Échap : le navigateur ferme lui-même le dialog modal (cancel puis close), ce que jsdom ne fait pas.
+    fireEvent.keyDown(dialogue(), { key: "Escape" });
+    act(() => dialogue().close());
+    expect(dialogue().open).toBe(false);
+    expect(boutonMenu()).toHaveAttribute("aria-expanded", "false");
+
+    ouvrir();
+    const qg = screen.getByRole("link", { name: /Télé-assistance et QG/ });
+    toucher(qg);
+    fireEvent.click(qg);
+    expect(dialogue().open).toBe(false);
+  });
+
+  it("se ferme quand la page change, et met l'accueil en évidence à la racine", () => {
+    chemin = "/";
+    const { rerender } = render(<MenuRapide />);
+    ouvrir();
+    expect(screen.getByRole("link", { name: /Accueil/ })).toHaveAttribute("aria-current", "page");
+    chemin = "/qg";
+    rerender(<MenuRapide />);
+    expect(dialogue().open).toBe(false);
+    expect(boutonMenu()).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("ne fait rien si on le ferme déjà fermé", () => {
+    render(<MenuRapide />);
+    const fermeture = vi.fn();
+    dialogue().addEventListener("close", fermeture);
+    fireEvent.click(dialogue());
+    expect(fermeture).not.toHaveBeenCalled();
+  });
+});
