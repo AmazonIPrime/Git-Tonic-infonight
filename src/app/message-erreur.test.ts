@@ -2,6 +2,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   digestErreur,
   estEnLigne,
+  LIBELLE_ATTENTE_RESEAU,
+  LIBELLE_REESSAYER,
+  libelleRelance,
   MESSAGE_HORS_LIGNE,
   MESSAGE_PAR_DEFAUT,
   messageErreur,
@@ -14,6 +17,11 @@ describe("message d'erreur", () => {
   it("choisit le message selon le réseau", () => {
     expect(messageErreur(true)).toBe(MESSAGE_PAR_DEFAUT);
     expect(messageErreur(false)).toBe(MESSAGE_HORS_LIGNE);
+  });
+
+  it("annonce une relance différée tant qu'il n'y a pas de réseau", () => {
+    expect(libelleRelance(true)).toBe(LIBELLE_REESSAYER);
+    expect(libelleRelance(false)).toBe(LIBELLE_ATTENTE_RESEAU);
   });
 
   it("ne lit le digest que sur une erreur qui en porte un", () => {
