@@ -18,11 +18,14 @@ describe("TuileLien", () => {
     expect(screen.queryByText("Tu es ici")).toBeNull();
   });
 
-  it("est une tuile par défaut et prévient au clic", () => {
+  it("est une tuile par défaut, rangée de 56 px sur téléphone, et prévient au clic", () => {
     const clic = vi.fn();
-    render(<TuileLien href="/sante" titre="Santé" icone="thermometre" onClick={clic} />);
-    const lien = screen.getByRole("link", { name: "Santé" });
-    expect(lien).toHaveClass("min-h-24");
+    const { container } = render(<TuileLien href="/sante" titre="Santé" resume="Chaleur et constantes" icone="thermometre" onClick={clic} />);
+    const lien = screen.getByRole("link", { name: /Santé/ });
+    expect(lien).toHaveClass("min-h-14", "sm:min-h-24", "sm:flex-col");
+    // Sur téléphone, le titre seul : le résumé n'apparaît que sur un écran large et haut ; un chevron termine la rangée.
+    expect(screen.getByText("Chaleur et constantes")).toHaveClass("hidden", "spacieux:block");
+    expect(container.querySelectorAll("svg")).toHaveLength(2);
     lien.addEventListener("click", (e) => e.preventDefault(), { once: true });
     fireEvent.click(lien);
     expect(clic).toHaveBeenCalled();

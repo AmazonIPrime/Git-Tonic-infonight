@@ -9,7 +9,12 @@ export type OptionsBouton = { variante?: VarianteBouton; taille?: TailleBouton; 
 /** Bouton façon Bertillon : rayon 12 px, filet fin, demi-gras ; le principal est une teinte d'accent bordée, pas un aplat. */
 const SOCLE =
   "inline-flex items-center justify-center gap-2 rounded-lg border font-semibold no-underline transition-colors select-none disabled:cursor-not-allowed disabled:opacity-45";
-const TAILLES: Record<TailleBouton, string> = { md: "min-h-11 px-4 text-base", lg: "min-h-14 px-5 text-lg", icone: "size-11 px-0" };
+/** 44 px partout (cible du pouce) ; sur téléphone, le grand bouton se resserre (48 px, texte de base) pour laisser la place à la carte. */
+const TAILLES: Record<TailleBouton, string> = {
+  md: "min-h-11 px-3.5 text-base sm:px-4",
+  lg: "min-h-12 px-4 text-base sm:min-h-14 sm:px-5 sm:text-lg",
+  icone: "size-11 px-0",
+};
 const VARIANTES: Record<VarianteBouton, string> = {
   primaire: "border-accent-700/45 bg-linear-to-b from-accent-500/20 to-accent-500/8 text-accent-900 shadow-xs hover:from-accent-500/28 hover:to-accent-500/12",
   secondaire: "border-ligne bg-surface text-encre-2 shadow-xs hover:border-ligne-forte/40 hover:text-encre",

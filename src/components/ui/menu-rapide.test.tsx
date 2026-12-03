@@ -44,6 +44,19 @@ describe("MenuRapide", () => {
     expect(liens.filter((l) => l.hasAttribute("aria-current"))).toHaveLength(1);
   });
 
+  it("offre la bascule du mode sombre en haut du panneau, sans fermer le menu", () => {
+    chemin = "/trajet";
+    render(<MenuRapide />);
+    ouvrir();
+    const bascule = screen.getByRole("button", { name: "Mode sombre" });
+    expect(dialogue()).toContainElement(bascule);
+    fireEvent.click(bascule);
+    expect(document.documentElement).toHaveClass("sombre");
+    expect(dialogue().open).toBe(true);
+    fireEvent.click(bascule);
+    expect(document.documentElement).not.toHaveClass("sombre");
+  });
+
   it("reste ouvert au clic dans le contenu et se ferme au clic sur le fond", () => {
     render(<MenuRapide />);
     ouvrir();

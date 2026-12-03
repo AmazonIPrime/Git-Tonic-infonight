@@ -42,10 +42,14 @@ describe("classesBouton", () => {
 
   it.each([
     ["md", "min-h-11"],
-    ["lg", "min-h-14"],
+    ["lg", "sm:min-h-14"],
     ["icone", "size-11"],
   ] as const)("dimensionne la taille %s", (taille, classe) => {
     expect(classesBouton({ taille }).split(" ")).toContain(classe);
+  });
+
+  it("garde 44 px au moins sur téléphone, grand bouton compris", () => {
+    expect(classesBouton({ taille: "lg" }).split(" ")).toEqual(expect.arrayContaining(["min-h-12", "text-base", "sm:text-lg"]));
   });
 
   it("est secondaire et moyen par défaut, en pleine largeur sur demande, sans la classe nue rounded", () => {

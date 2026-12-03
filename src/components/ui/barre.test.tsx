@@ -16,6 +16,12 @@ describe("Barre", () => {
     expect(container.querySelector("header")).toHaveClass("fixed");
   });
 
+  it("pose le script du thème sur toutes les pages", () => {
+    chemin = "/qg";
+    const { container } = render(<Barre />);
+    expect(container.querySelector("script")?.innerHTML).toContain("sombre");
+  });
+
   it("rappelle la page courante", () => {
     chemin = "/sante";
     const { container } = render(<Barre />);

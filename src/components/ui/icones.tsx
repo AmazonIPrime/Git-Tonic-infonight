@@ -25,7 +25,8 @@ export type NomIcone =
   | "prudence"
   | "ok"
   | "info"
-  | "lune";
+  | "lune"
+  | "soleil";
 
 /** Point plein (cercles marqués « point » dans le dessin) : rempli, sans trait. */
 function Point({ cx: x, cy: y, r = 0.9 }: Readonly<{ cx: number; cy: number; r?: number }>) {
@@ -139,6 +140,12 @@ const CHEMINS: Record<NomIcone, ReactNode> = {
     </>
   ),
   lune: <path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" />,
+  soleil: (
+    <>
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.28 5.28l1.41 1.41M17.31 17.31l1.41 1.41M5.28 18.72l1.41-1.41M17.31 6.69l1.41-1.41" />
+    </>
+  ),
 };
 
 export const NOMS_ICONES = Object.keys(CHEMINS) as NomIcone[];

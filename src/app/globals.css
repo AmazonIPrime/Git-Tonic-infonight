@@ -3,7 +3,8 @@
 /*
  * Thème « Boîtes » (pôle UI) : le langage des boîtes de Bertillon (sections en boîte de 18 px, cartes de 14 px,
  * filets fins, pilules d'état, ombre douce), en clair pour se lire en plein soleil, accent cobalt.
- * - Clair par défaut. prefers-color-scheme n'est PAS écouté.
+ * - Clair par défaut ; sombre quand <html> porte la classe « sombre » (bascule du menu, mémorisée : src/components/ui/theme.tsx).
+ *   prefers-color-scheme n'est PAS écouté : le choix reste celui de l'explorateur.
  * - Les teintes Tailwind red-100/600/700/900, orange-500, amber-500, green-600/700, neutral-400/500 et blue-700,
  *   déjà employées par les pages des chantiers, sont REMAPPÉES : rouge (danger), ambre (prudence), vert (OK).
  *   Dans du code neuf, écrire danger, prudence, accent-*, jamais red/amber/green.
@@ -43,7 +44,64 @@
   --signal-ok: #1e9150;
   --neutre-400: #9ca3af;
   --neutre-500: #6b7280;
+  /* Texte rouge sur teinte danger (text-red-900 sur bg-red-100 des chantiers) : égal à danger-fonce en clair, éclairci en sombre. */
+  --danger-encre: #912018;
+  /* Voile derrière une feuille modale (menu rapide). */
+  --voile: rgb(11 12 15 / 0.25);
+  /* Segment choisi posé sur une piste creux (GroupeBascule) : pastille blanche bordée d'un filet en clair. */
+  --releve: #ffffff;
+  --releve-filet: #e3e5ea;
   --hauteur-barre: 3.5rem;
+}
+
+/*
+ * Mode sombre : graphite neutre (ni noir pur, ni bleu nuit). Contrastes WCAG calculés :
+ * encre 15,86 sur surface ; encre-2 10,49 ; encre-3 6,69 sur surface, 6,06 sur creux ; ligne-forte 4,07 sur surface, 3,69 sur creux ;
+ * accent-700 8,86 sur surface ; accent-900 11,29 sur accent-50 ; danger 7,72 sur surface, 6,86 sur danger-fond ;
+ * danger-encre 9,23 sur danger-fond ; prudence 8,16 sur surface ; prudence-texte 10,28 sur prudence-fond ; statut-ok 8,26 sur ok-fond.
+ * Les APLATS gardent leur couleur claire (texte blanc dessus) : blanc sur danger-aplat 5,77, sur danger-fonce 7,4,
+ * sur signal-ok 4,02 (gros texte gras du test de vigilance, seuil 3), sur neutre-500 4,83.
+ * L'échelle d'accent s'inverse : 50/100 deviennent des teintes sombres (fonds), 700/800/900 des bleus clairs (texte, filets).
+ */
+:root.sombre {
+  color-scheme: dark;
+  --fond: #0f1012;
+  --surface: #17191c;
+  --creux: #1f2226;
+  --ligne: #2b2f35;
+  --ligne-forte: #737a85;
+  --encre: #f2f3f5;
+  --encre-2: #c4c8cf;
+  --encre-3: #9aa0a9;
+  --accent-50: #202a44;
+  --accent-100: #263559;
+  --accent-300: #4a68c4;
+  --accent-500: #6f93ff;
+  --accent-700: #9db6ff;
+  --accent-800: #b7c9ff;
+  --accent-900: #dbe5ff;
+  --sur-accent: #0f1012;
+  --danger: #ff8a80;
+  --danger-aplat: #c22a1c;
+  --danger-fonce: #a3241a;
+  --danger-fond: #3a1a17;
+  --danger-encre: #ffb4ab;
+  --prudence: #e8a33a;
+  --prudence-texte: #ffd08a;
+  --prudence-fond: #33260f;
+  --ok-fond: #12291c;
+  --statut-ok: #5fd394;
+  --signal-ok: #1e9150;
+  --neutre-400: #7a818c;
+  --neutre-500: #6b7280;
+  --voile: rgb(0 0 0 / 0.55);
+  /* Segment choisi : plus clair que la piste (1,51:1), filet à 4,29:1 sur creux, texte encre 9,56. */
+  --releve: #3a3f46;
+  --releve-filet: #7d8591;
+  /* Ombres lues par var() (boîtes des chantiers, bulles de carte). Les utilitaires shadow-* recopient leur valeur claire :
+     sur fond sombre, ce sont les filets (--ligne) qui détachent les boîtes. */
+  --shadow-xs: 0 1px 0 rgb(0 0 0 / 0.3);
+  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.4);
 }
 
 @media (width >= 48rem) {
@@ -54,6 +112,8 @@
 
 /* Écran bas (téléphone de 640 à 760 px de haut, paysage) : le menu rapide se resserre pour tenir sans défiler. */
 @custom-variant court (@media (max-height: 47.5rem));
+/* Écran large ET haut : seul cas où les tuiles affichent leur résumé (sur téléphone, le titre suffit). */
+@custom-variant spacieux (@media (width >= 40rem) and (height > 47.5rem));
 
 @theme inline {
   --font-sans: "Inter Variable", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -84,6 +144,10 @@
   --color-prudence-fond: var(--prudence-fond);
   --color-ok-fond: var(--ok-fond);
   --color-statut-ok: var(--statut-ok);
+  --color-danger-encre: var(--danger-encre);
+  --color-voile: var(--voile);
+  --color-releve: var(--releve);
+  --color-releve-filet: var(--releve-filet);
 
   --color-background: var(--surface);
   --color-foreground: var(--encre);
@@ -92,7 +156,8 @@
   --color-red-100: var(--danger-fond);
   --color-red-600: var(--danger);
   --color-red-700: var(--danger-fonce);
-  --color-red-900: var(--danger-fonce);
+  /* red-700 sert d'aplat sous du blanc (relance du QG) : il reste foncé. red-900 sert de texte sur red-100 : il suit danger-encre. */
+  --color-red-900: var(--danger-encre);
   --color-orange-500: var(--prudence);
   --color-amber-500: var(--prudence);
   --color-green-600: var(--signal-ok);
@@ -254,6 +319,8 @@
     border-radius: var(--radius);
     min-block-size: 2.75rem;
     padding: 0.5rem 0.75rem;
+    /* 16 px au moins, même dans un parent en petit texte : en dessous, iOS zoome la page au focus. */
+    font-size: max(1rem, 1em);
   }
   ::placeholder {
     color: var(--encre-3);
@@ -438,6 +505,52 @@ html .leaflet-container .leaflet-control-attribution a {
 /* Le fond OSM est un peu désaturé pour laisser parler les zones. Les zones de chaleur (overlay pane) et les étiquettes (marker pane) ne sont pas filtrées. */
 [data-fond="plan"] .leaflet-tile-pane {
   filter: saturate(0.85) sepia(0.06);
+}
+
+/* MapLibre : même situation que Leaflet (CSS non stratifiée, chargée après), d'où les mêmes règles hors couche préfixées par html.
+   Mentions, groupes de contrôles et bulles suivent le thème ; en sombre, les icônes noires dessinées par MapLibre sont inversées. */
+html .maplibregl-map {
+  font-family: inherit;
+}
+html .maplibregl-ctrl.maplibregl-ctrl-attrib {
+  background-color: color-mix(in oklab, var(--surface) 90%, transparent);
+  color: var(--encre-2);
+  font-size: 0.75rem;
+}
+html .maplibregl-ctrl-attrib a {
+  color: inherit;
+  text-decoration-line: underline;
+}
+html .maplibregl-ctrl-group {
+  background-color: var(--surface);
+  box-shadow: 0 0 0 1px var(--ligne);
+}
+html .maplibregl-ctrl-group button + button {
+  border-top-color: var(--ligne);
+}
+html.sombre .maplibregl-ctrl-attrib-button,
+html.sombre .maplibregl-ctrl-icon {
+  filter: invert(1);
+}
+html .maplibregl-popup-content {
+  border: 1px solid var(--ligne);
+  border-radius: var(--radius-sm);
+  background-color: var(--surface);
+  color: var(--encre);
+  font: 500 0.875rem/1.3 var(--font-sans);
+  box-shadow: var(--shadow-sm);
+}
+html .maplibregl-popup-anchor-top .maplibregl-popup-tip {
+  border-bottom-color: var(--surface);
+}
+html .maplibregl-popup-anchor-bottom .maplibregl-popup-tip {
+  border-top-color: var(--surface);
+}
+html .maplibregl-popup-anchor-left .maplibregl-popup-tip {
+  border-right-color: var(--surface);
+}
+html .maplibregl-popup-anchor-right .maplibregl-popup-tip {
+  border-left-color: var(--surface);
 }
 
 @media (prefers-reduced-motion: reduce) {

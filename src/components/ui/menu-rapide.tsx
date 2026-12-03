@@ -5,12 +5,14 @@ import { useEffect, useRef, useState } from "react";
 import { ACCUEIL, CHANTIERS, chantierCourant } from "@/components/navigation";
 import { Bouton } from "./bouton";
 import { Icone } from "./icones";
+import { BoutonTheme } from "./theme";
 import { TuileLien } from "./tuile-lien";
 
 const FEUILLE = [
-  // Mobile : boîte flottante en bas, à portée du pouce, détachée des bords comme les feuilles de la carte.
-  "fixed inset-x-2 top-auto bottom-[max(0.5rem,env(safe-area-inset-bottom))] m-0 max-h-[88dvh] w-auto max-w-none overflow-y-auto",
-  "rounded-3xl border border-ligne bg-surface p-0 text-encre shadow-2xl backdrop:bg-encre/25 backdrop:backdrop-blur-[2px]",
+  // Mobile : boîte flottante en bas, à portée du pouce, détachée des bords et des zones sûres (encoche, barre d'accueil).
+  "fixed top-auto right-[max(0.5rem,env(safe-area-inset-right))] bottom-[max(0.5rem,env(safe-area-inset-bottom))] left-[max(0.5rem,env(safe-area-inset-left))]",
+  "m-0 max-h-[88dvh] w-auto max-w-none overflow-y-auto",
+  "rounded-3xl border border-ligne bg-surface p-0 text-encre shadow-2xl backdrop:bg-voile backdrop:backdrop-blur-[2px]",
   // Grand écran : panneau ancré sous la barre, aligné sur le bouton Menu.
   "md:left-auto md:right-[max(2rem,calc((100vw-72rem)/2+2rem))] md:top-[calc(var(--hauteur-barre)+0.5rem)] md:bottom-auto md:w-[26rem] md:rounded-2xl md:border",
   // Entrée douce (coupée par prefers-reduced-motion).
@@ -69,19 +71,21 @@ export function MenuRapide() {
         }}
         className={FEUILLE}
       >
-        <div className="p-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:p-5">
+        <div className="p-3 sm:p-4 md:p-5">
           <span aria-hidden="true" className="mx-auto mb-3 block h-1 w-10 rounded-full bg-ligne-forte court:mb-2 md:hidden" />
-          <div className="mb-4 flex items-center justify-between gap-3 court:mb-3">
-            <h2 id="menu-rapide-titre" className="text-lg font-semibold tracking-[-0.01em]">
+          <div className="mb-3 flex items-center gap-2 sm:mb-4 court:mb-2">
+            <h2 id="menu-rapide-titre" className="mr-auto text-lg font-semibold tracking-[-0.01em]">
               Aller à
             </h2>
+            <BoutonTheme />
             <Bouton variante="discret" taille="icone" aria-label="Fermer le menu" onClick={fermer}>
               <Icone nom="fermer" taille={22} />
             </Bouton>
           </div>
           <nav aria-label="Navigation principale">
-            <ul className="grid grid-cols-2 gap-2">
-              <li className="col-span-2">
+            {/* Téléphone : une colonne de rangées de 56 px, titre seul (tient sans défiler à 390 × 844). Plus large : grille de tuiles. */}
+            <ul className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 sm:gap-2">
+              <li className="sm:col-span-2">
                 <TuileLien variante="ligne" {...ACCUEIL} actif={courante === "/"} onClick={fermer} />
               </li>
               {CHANTIERS.map((c) => (
