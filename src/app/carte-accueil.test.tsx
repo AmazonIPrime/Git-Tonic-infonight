@@ -18,7 +18,7 @@ describe("carte d'accueil", () => {
   it("affiche la carte plein écran avec la météo, les lieux, les tracés et la localisation", () => {
     gps.position = { lat: -24.7, lon: 15.3 };
     render(<CarteAccueil lieux={[]} traces={[{ id: 1, points: [] }]} />);
-    expect(recues).toMatchObject({ classeConteneur: "fixed inset-0 z-0", meteo: true, position: gps.position, centrerSur: gps.position, titrePanneau: "Autour de moi" });
+    expect(recues).toMatchObject({ classeConteneur: "relative h-full w-full", meteo: true, position: gps.position, centrerSur: gps.position, titrePanneau: "Autour de moi" });
     expect(recues?.traces).toHaveLength(1);
     recues?.surLocaliser?.();
     expect(gps.localiser).toHaveBeenCalled();

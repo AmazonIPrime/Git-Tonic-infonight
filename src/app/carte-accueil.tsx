@@ -38,9 +38,9 @@ export function Raccourcis() {
 export function CarteAccueil({ lieux, traces }: Readonly<{ lieux: readonly Lieu[]; traces: readonly TraceCarte[] }>) {
   const gps = usePosition();
   return (
-    <div style={SOUS_LA_BARRE}>
+    <div style={SOUS_LA_BARRE} className="fixed inset-0 z-0">
       <Carte
-        classeConteneur="fixed inset-0 z-0"
+        classeConteneur="relative h-full w-full"
         position={gps.position}
         centrerSur={gps.position}
         lieux={lieux}
