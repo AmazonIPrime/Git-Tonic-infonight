@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { formaterHorodatage } from "@/lib/domain/qg";
 import {
   CLE_CONTACTS,
   ajouterContactUrgence,
@@ -78,7 +79,8 @@ describe("contacts d'urgence sur le téléphone", () => {
       latitude: -22.56789,
       longitude: 17.1234,
     });
-    expect(avecPosition).toContain("depuis le 03/12 à 22:00");
+    // Heure du téléphone qui compose le SMS : on la calcule comme lui, quel que soit le fuseau de la machine de test.
+    expect(avecPosition).toContain(`depuis le ${formaterHorodatage(new Date("2026-12-03T22:00:00Z"))}`);
     expect(avecPosition).toContain("Ma position : -22.5679, 17.1234.");
     const sansPosition = composerMessageUrgence(Date.parse("2026-12-03T22:00:00Z"), null);
     expect(sansPosition).toContain("préviens les secours.");

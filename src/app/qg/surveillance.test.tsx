@@ -9,8 +9,12 @@ import {
 } from "@/lib/domain/qg";
 import { signalerBienEtre, signalerRelanceSansReponse } from "./actions";
 import { bipSiPret } from "./audio";
+import { ajouterContactUrgence } from "./contacts-urgence";
+import { CLE_CONTACTS_ACTIFS } from "./gestion-contacts-urgence";
 import { CLE_SURVEILLANCE, Surveillance } from "./surveillance";
 
+const etatChemin = vi.hoisted(() => ({ chemin: "/qg" }));
+vi.mock("next/navigation", () => ({ usePathname: () => etatChemin.chemin }));
 vi.mock("./actions", () => ({ signalerBienEtre: vi.fn(), signalerRelanceSansReponse: vi.fn() }));
 vi.mock("./audio", async (original) => ({ ...(await original<typeof import("./audio")>()), bipSiPret: vi.fn() }));
 
@@ -65,6 +69,7 @@ describe("surveillance active sur le téléphone de l'explorateur", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-12-03T22:00:00Z"));
     visibilite = "visible";
+    etatChemin.chemin = "/qg";
     vi.spyOn(document, "visibilityState", "get").mockImplementation(() => visibilite);
     vi.stubGlobal("navigator", { vibrate });
     vi.mocked(signalerBienEtre).mockResolvedValue(undefined);
@@ -84,12 +89,12 @@ describe("surveillance active sur le téléphone de l'explorateur", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Surveillance en marche.");
     expect(screen.getByText(/seule la vibration te relancera/)).toBeInTheDocument();
     expect(screen.getByText(/ne sait pas garder l'écran allumé/)).toBeInTheDocument();
-    expect(screen.getByText("La surveillance ne fonctionne que tant que cette page reste ouverte.")).toBeInTheDocument();
+    expect(screen.getByText("La surveillance te suit sur toutes les pages de l'appli, même hors du QG.")).toBeInTheDocument();
   });
 
   it("prévient, avant activation, qu'elle ne marche que page ouverte", () => {
     render(<Surveillance />);
-    expect(screen.getByText("La surveillance ne fonctionne que tant que cette page reste ouverte.")).toBeInTheDocument();
+    expect(screen.getByText("La surveillance te suit sur toutes les pages de l'appli, même hors du QG.")).toBeInTheDocument();
   });
 
   it("demande « Tout va bien ? » en plein écran après l'inactivité, et vibre et bipe toutes les 10 s", async () => {
@@ -254,6 +259,65 @@ describe("surveillance active sur le téléphone de l'explorateur", () => {
     render(<Surveillance />);
     expect(screen.getByRole("alert")).toHaveTextContent("Touche l'écran pour réarmer le son et la vibration de la surveillance");
     expect(screen.queryByText(/seule la vibration/)).not.toBeInTheDocument();
+  });
+
+  it("hors de /qg, inactive, n'affiche rien", () => {
+    etatChemin.chemin = "/cockpit";
+    render(<Surveillance />);
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.queryByRole("region", { name: "Surveillance active" })).toBeNull();
+  });
+
+  it("hors de /qg, la relance plein écran survit et s'y répond", async () => {
+    etatChemin.chemin = "/cockpit";
+    localStorage.setItem(CLE_SURVEILLANCE, "oui");
+    render(<Surveillance />);
+    expect(screen.queryByRole("status")).toBeNull();
+    await patienter(RELANCE_INACTIVITE_MIN * MINUTE);
+    expect(relance()).not.toBeNull();
+    expect(screen.queryByRole("button", { name: "Arrêter la surveillance" })).toBeNull();
+    await cliquer("Oui, je vais bien");
+    expect(signalerBienEtre).toHaveBeenCalledOnce();
+    expect(relance()).toBeNull();
+  });
+
+  it("propose un SMS tout prêt aux contacts d'urgence sur l'écran d'alerte", async () => {
+    ajouterContactUrgence("Sarah", "+267 12 345 678");
+    localStorage.setItem(CLE_CONTACTS_ACTIFS, "oui");
+    await activer();
+    expect(screen.queryByRole("link", { name: "SMS à Sarah" })).toBeNull();
+    await patienter(RELANCE_INACTIVITE_MIN * MINUTE);
+    const lien = screen.getByRole("link", { name: "SMS à Sarah" });
+    expect(lien.getAttribute("href")).toContain("sms:+26712345678?body=");
+    expect(lien.getAttribute("href")).toContain(encodeURIComponent("Si tu reçois ce message, préviens les secours."));
+    await cliquer("Oui, je vais bien");
+    expect(screen.queryByRole("link", { name: "SMS à Sarah" })).toBeNull();
+  });
+
+  it("sans l'option activée, aucun SMS d'urgence n'est proposé", async () => {
+    ajouterContactUrgence("Sarah", "+267 12 345 678");
+    await activer();
+    await patienter(RELANCE_INACTIVITE_MIN * MINUTE);
+    expect(screen.queryByRole("link", { name: "SMS à Sarah" })).toBeNull();
+  });
+
+  it("joint la position du téléphone au SMS d'urgence quand elle est disponible", async () => {
+    vi.stubGlobal("navigator", {
+      vibrate,
+      geolocation: {
+        getCurrentPosition: (reussite: (position: { coords: { latitude: number; longitude: number } }) => void) =>
+          reussite({ coords: { latitude: -22.56789, longitude: 17.1234 } }),
+      },
+    });
+    ajouterContactUrgence("Sarah", "+267 12 345 678");
+    localStorage.setItem(CLE_CONTACTS_ACTIFS, "oui");
+    localStorage.setItem(CLE_SURVEILLANCE, "oui");
+    etatChemin.chemin = "/cockpit";
+    render(<Surveillance />);
+    await patienter(RELANCE_INACTIVITE_MIN * MINUTE);
+    const lien = screen.getByRole("link", { name: "SMS à Sarah" });
+    expect(lien.getAttribute("href")).toContain(encodeURIComponent("Ma position : -22.5679, 17.1234."));
+    await cliquer("Oui, je vais bien");
   });
 });
 

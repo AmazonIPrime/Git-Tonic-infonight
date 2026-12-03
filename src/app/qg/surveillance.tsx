@@ -1,6 +1,7 @@
 "use client";
 
 import { startTransition, useEffect, useEffectEvent, useRef, useState, useTransition } from "react";
+import { usePathname } from "next/navigation";
 import {
   DELAI_REPONSE_MIN,
   MOTIF_VIBRATION_ALERTE,
@@ -18,6 +19,8 @@ import {
 import { signalerBienEtre, signalerRelanceSansReponse } from "./actions";
 import { bipSiPret, useAudioDebloque, vibrer, type EtatSon } from "./audio";
 import { creerChoixMemorise, useChoixMemorise } from "./choix-memorise";
+import { composerMessageUrgence, lienSms, type ContactUrgence, type PositionAlerte } from "./contacts-urgence";
+import { GestionContactsUrgence, useContactsUrgencePourAlerte } from "./gestion-contacts-urgence";
 import { useVerrouEcran, type EtatVerrou } from "./verrou-ecran";
 
 /** Choix mémorisé sur le téléphone de l'explorateur : « oui » quand la surveillance active est en marche. */
@@ -39,8 +42,8 @@ const MESSAGES_SON: Record<Exclude<EtatSon, "bloque">, string> = {
 
 /** Après un rechargement, le navigateur attend un geste avant de laisser sonner et vibrer : on le demande en grand. */
 const REARMER = "Touche l'écran pour réarmer le son et la vibration de la surveillance";
-/** Le composant n'existe que sur /qg : la surveillance s'arrête dès qu'on quitte la page. */
-const PAGE_OUVERTE = "La surveillance ne fonctionne que tant que cette page reste ouverte.";
+/** La surveillance vit dans le layout : elle continue sur toutes les pages, pas seulement le QG. */
+const PARTOUT = "La surveillance te suit sur toutes les pages de l'appli, même hors du QG.";
 
 const heure = (ms: number) => formaterHorodatage(new Date(ms), { jour: false });
 
@@ -57,7 +60,16 @@ function FenetreRelance({
   relance,
   messageQg,
   repondre,
-}: Readonly<{ relance: RelanceAffichee; messageQg: string; repondre: () => void }>) {
+  contacts,
+  position,
+}: Readonly<{
+  relance: RelanceAffichee;
+  messageQg: string;
+  repondre: () => void;
+  contacts: ContactUrgence[];
+  position: PositionAlerte | null;
+}>) {
+  const messageUrgence = composerMessageUrgence(relance.dernierSigneMs, position);
   return (
     <div
       role="alertdialog"
@@ -77,6 +89,20 @@ function FenetreRelance({
       >
         Oui, je vais bien
       </button>
+      {contacts.length > 0 && (
+        <div className="flex w-full flex-col gap-3">
+          <p className="text-xl font-bold">Besoin d&apos;aide ou pas de réseau ? Préviens :</p>
+          {contacts.map((contact) => (
+            <a
+              key={`${contact.nom}-${contact.telephone}`}
+              href={lienSms(contact, messageUrgence)}
+              className="rounded border-4 border-white px-4 py-6 text-2xl font-bold"
+            >
+              SMS à {contact.nom}
+            </a>
+          ))}
+        </div>
+      )}
       <p id="detail-relance" className="text-xl font-bold">
         {detailRelance(relance.etat, messageQg)}
       </p>
@@ -96,11 +122,15 @@ function estVisible(): boolean {
  * (visibilitychange), qui affiche la relance et relance le délai de réponse au lieu d'alerter le QG.
  */
 export function Surveillance() {
+  const surPageQg = usePathname() === "/qg";
   const active = useChoixMemorise(choixSurveillance);
+  const contacts = useContactsUrgencePourAlerte();
   const { son, contexte, debloquer, fermer } = useAudioDebloque(active);
   const verrou = useVerrouEcran(active);
   const suivi = useRef<SuiviRelance>(suiviDepuis(0));
   const declarationEnCours = useRef(false);
+  const positionDemandee = useRef(false);
+  const [position, setPosition] = useState<PositionAlerte | null>(null);
   const [relance, setRelance] = useState<RelanceAffichee | null>(null);
   const [messageQg, setMessageQg] = useState("");
   const [message, setMessage] = useState("");
@@ -124,6 +154,17 @@ export function Surveillance() {
     });
   });
 
+  // La position sert au SMS d'urgence : on la demande une fois par relance, au mieux, sans bloquer l'alerte.
+  const demanderPosition = useEffectEvent(() => {
+    if (positionDemandee.current) return;
+    positionDemandee.current = true;
+    navigator.geolocation?.getCurrentPosition(
+      ({ coords }) => setPosition({ latitude: coords.latitude, longitude: coords.longitude }),
+      () => undefined,
+      { timeout: 15_000, maximumAge: 60_000 },
+    );
+  });
+
   const verifier = useEffectEvent((retourVisible: boolean) => {
     const pas = avancerRelance(suivi.current, { maintenantMs: Date.now(), visible: estVisible(), retourVisible });
     suivi.current = pas.suivi;
@@ -132,6 +173,7 @@ export function Surveillance() {
       return;
     }
     setRelance({ etat: pas.etat, dernierSigneMs: pas.suivi.dernierSigneMs });
+    demanderPosition();
     vibrer([...MOTIF_VIBRATION_ALERTE]);
     bipSiPret(contexte);
     if (pas.etat.declarer) declarerAbsence();
@@ -186,6 +228,7 @@ export function Surveillance() {
 
   function repondre() {
     suivi.current = suiviDepuis(Date.now());
+    positionDemandee.current = false;
     setRelance(null);
     setMessageQg("");
     vibrer(0);
@@ -200,6 +243,7 @@ export function Surveillance() {
   }
 
   if (!active) {
+    if (!surPageQg) return null;
     return (
       <section aria-label="Surveillance active" className="flex flex-col gap-3">
         <h2 className="text-xl font-bold">Surveillance active</h2>
@@ -209,9 +253,17 @@ export function Surveillance() {
         <p>
           Sans mouvement ni toucher pendant {RELANCE_INACTIVITE_MIN} min, le téléphone te demandera « Tout va bien ? ».
         </p>
-        <p className="font-bold">{PAGE_OUVERTE}</p>
+        <p className="font-bold">{PARTOUT}</p>
+        <GestionContactsUrgence />
       </section>
     );
+  }
+
+  // Hors du QG, seule l'alerte plein écran existe : pas de commande, la surveillance reste active partout.
+  if (!surPageQg) {
+    return relance ? (
+      <FenetreRelance relance={relance} messageQg={messageQg} repondre={repondre} contacts={contacts} position={position} />
+    ) : null;
   }
 
   return (
@@ -229,7 +281,7 @@ export function Surveillance() {
         Sans mouvement ni toucher pendant {RELANCE_INACTIVITE_MIN} min, le téléphone te demande « Tout va bien ? ». Sans
         réponse en {DELAI_REPONSE_MIN} min, le QG est alerté.
       </p>
-      <p className="font-bold">{PAGE_OUVERTE}</p>
+      <p className="font-bold">{PARTOUT}</p>
       {[MESSAGES_VERROU[verrou], son === "bloque" ? "" : MESSAGES_SON[son], message]
         .filter((texte) => texte !== "")
         .map((texte) => (
@@ -238,7 +290,10 @@ export function Surveillance() {
       <button type="button" onClick={arreter} className="w-full rounded border-4 px-4 py-4 text-xl font-bold">
         Arrêter la surveillance
       </button>
-      {relance && <FenetreRelance relance={relance} messageQg={messageQg} repondre={repondre} />}
+      {relance && (
+        <FenetreRelance relance={relance} messageQg={messageQg} repondre={repondre} contacts={contacts} position={position} />
+      )}
+      <GestionContactsUrgence />
     </section>
   );
 }

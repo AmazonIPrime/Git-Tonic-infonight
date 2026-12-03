@@ -21,7 +21,6 @@ import { AlerteSonore } from "./alerte-sonore";
 import { BoutonBienEtre } from "./bouton-bien-etre";
 import { Horodatage } from "./horodatage";
 import { Rafraichisseur } from "./rafraichisseur";
-import { Surveillance } from "./surveillance";
 import { TestVigilance } from "./test-vigilance";
 
 const STATUTS: Record<Statut, { libelle: string; bordure: string }> = {
@@ -109,7 +108,6 @@ export async function ContenuQg() {
     <div className="mt-4 flex max-w-md flex-col gap-8">
       <Rafraichisseur />
       <BoutonBienEtre />
-      <Surveillance />
       <TestVigilance />
       <Activite />
       <section className="flex flex-col gap-3">
