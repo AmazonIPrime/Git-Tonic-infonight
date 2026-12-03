@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ajouterProtocole, listerExecutions, listerProtocoles } from "@/lib/data/protocoles";
 import { fermerDb } from "@/lib/db/connexion";
+import { VALEURS_VIDES } from "@/lib/domain/protocoles";
 import { creer, executer, supprimer } from "./actions";
 
 vi.mock("next/cache", () => ({ refresh: vi.fn() }));
@@ -19,6 +20,7 @@ const formulaire = (champs: Record<string, string>) =>
   }, new FormData());
 
 const creation = "2026-12-03T08:00:00.000Z";
+const etatInitial = { erreur: null, valeurs: VALEURS_VIDES };
 
 /** redirect() lève une exception de contrôle : on vérifie l'URL exacte de destination. */
 async function redirigeVers(action: Promise<unknown>, url: string) {
@@ -33,16 +35,18 @@ describe("actions des protocoles", () => {
   });
 
   it("crée un protocole saisi puis revient à la liste sans message d'erreur", async () => {
-    await redirigeVers(creer(formulaire({ nom: "Bilan", categorie: "santé", periodicite: "1", etapes: "Pouls\nTension | < 14" })), "/protocoles");
+    const saisie = formulaire({ nom: "Bilan", categorie: "santé", periodicite: "1", etapes: "Pouls\nTension | < 14" });
+    await redirigeVers(creer(etatInitial, saisie), "/protocoles");
     const [bilan] = listerProtocoles();
     expect(bilan).toMatchObject({ nom: "Bilan", periodiciteJours: 1, nombreEtapes: 2 });
     expect(Date.now() - Date.parse(bilan.creeLe)).toBeLessThan(60_000);
   });
 
-  it("renvoie vers le message qui nomme la limite dépassée", async () => {
-    const tropDEtapes = "Pouls\n".repeat(31);
-    await redirigeVers(creer(formulaire({ nom: "Bilan", categorie: "santé", etapes: tropDEtapes })), "/protocoles?erreur=trop_etapes");
-    await redirigeVers(creer(formulaire({ nom: "Bilan", categorie: "santé", periodicite: "400", etapes: "Pouls" })), "/protocoles?erreur=periodicite");
+  it("refuse une saisie en renvoyant la raison et le texte tapé", async () => {
+    const tropDEtapes = { nom: " Bilan ", categorie: "santé", periodicite: "", etapes: "Pouls\n".repeat(31) };
+    expect(await creer(etatInitial, formulaire(tropDEtapes))).toEqual({ erreur: "trop_etapes", valeurs: tropDEtapes });
+    const tropEspace = { nom: "Bilan", categorie: "santé", periodicite: "400", etapes: "Pouls" };
+    expect(await creer(etatInitial, formulaire(tropEspace))).toEqual({ erreur: "periodicite", valeurs: tropEspace });
     expect(listerProtocoles()).toEqual([]);
   });
 

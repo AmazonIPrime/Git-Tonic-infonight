@@ -1,20 +1,7 @@
 import Link from "next/link";
 import type { ProtocoleResume } from "@/lib/data/protocoles";
-import {
-  CATEGORIES,
-  ETAPES_MAX,
-  NOM_MAX,
-  PERIODICITE_MAX_JOURS,
-  SEPARATEUR_CRITERE,
-  estUrgent,
-  libelleEcheance,
-  libellePeriodicite,
-  trierParEcheance,
-  type Statut,
-} from "@/lib/domain/protocoles";
-import { creer } from "./actions";
-import { BoutonEnvoi } from "./bouton-envoi";
-import { BOUTON, CHAMP } from "./styles";
+import { estUrgent, libelleEcheance, libellePeriodicite, trierParEcheance, type Statut } from "@/lib/domain/protocoles";
+import { BOUTON } from "./styles";
 
 const CADRE: Record<Statut, string> = {
   en_retard: "border-4 border-red-600",
@@ -59,36 +46,5 @@ export function ListeProtocoles({ protocoles, maintenant }: Readonly<{ protocole
         ))}
       </ul>
     </section>
-  );
-}
-
-/** erreur : message de refus de la saisie précédente, ou null. */
-export function FormulaireProtocole({ erreur }: Readonly<{ erreur: string | null }>) {
-  return (
-    <form action={creer} className="flex flex-col gap-3">
-      <h2 className="text-xl font-bold">Nouveau protocole</h2>
-      {erreur && <p role="alert">Protocole non créé. {erreur}</p>}
-      <label>
-        Nom
-        <input className={CHAMP} name="nom" required maxLength={NOM_MAX} />
-      </label>
-      <label>
-        Catégorie
-        <select className={CHAMP} name="categorie">
-          {CATEGORIES.map((c) => (
-            <option key={c}>{c}</option>
-          ))}
-        </select>
-      </label>
-      <label>
-        Tous les combien de jours ? (vide si ponctuel)
-        <input className={CHAMP} name="periodicite" type="number" min="1" max={PERIODICITE_MAX_JOURS} step="1" />
-      </label>
-      <label>
-        Étapes : une par ligne, {ETAPES_MAX} au plus. Critère de conformité facultatif après « {SEPARATEUR_CRITERE} ».
-        <textarea className={CHAMP} name="etapes" rows={6} required placeholder={`Mesurer la tension ${SEPARATEUR_CRITERE} tension ≥ 12 V`} />
-      </label>
-      <BoutonEnvoi enCours="Création…">Créer le protocole</BoutonEnvoi>
-    </form>
   );
 }

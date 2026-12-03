@@ -1,9 +1,7 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import type { ProtocoleResume } from "@/lib/data/protocoles";
-import { FormulaireProtocole, ListeProtocoles } from "./liste";
-
-vi.mock("./actions", () => ({ creer: vi.fn() }));
+import { ListeProtocoles } from "./liste";
 
 const maintenant = new Date("2026-12-03T21:00:00Z");
 const resume: ProtocoleResume = {
@@ -58,13 +56,5 @@ describe("liste des protocoles", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("2 protocoles en retard ou à refaire");
     expect(screen.getByText("EN RETARD de 13 jours (dû le 2026-11-20)")).toBeInTheDocument();
     expect(screen.getByText("À REFAIRE : dernière exécution non conforme")).toBeInTheDocument();
-  });
-
-  it("propose le formulaire de création et signale une saisie refusée", () => {
-    const { rerender } = render(<FormulaireProtocole erreur={null} />);
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    rerender(<FormulaireProtocole erreur="30 étapes au plus." />);
-    expect(screen.getByRole("alert")).toHaveTextContent("Protocole non créé. 30 étapes au plus.");
-    expect(screen.getByRole("button", { name: "Créer le protocole" })).toBeInTheDocument();
   });
 });

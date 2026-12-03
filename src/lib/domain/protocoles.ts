@@ -92,11 +92,6 @@ export function validerProtocole(saisie: Record<string, unknown>): { protocole: 
   return { protocole: { nom, categorie, periodiciteJours, etapes } };
 }
 
-/** Message d'une erreur de saisie lue dans l'URL ; null si le code est inconnu. */
-export function messageErreurSaisie(code: unknown): string | null {
-  return typeof code === "string" && Object.hasOwn(ERREURS_SAISIE, code) ? ERREURS_SAISIE[code as ErreurSaisie] : null;
-}
-
 /** Texte tel que tapé dans le formulaire d'un protocole : réaffiché tel quel si la saisie est refusée. */
 export type ValeursSaisie = { nom: string; categorie: string; periodicite: string; etapes: string };
 

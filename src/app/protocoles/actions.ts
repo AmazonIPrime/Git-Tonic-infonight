@@ -3,13 +3,27 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { ajouterProtocole, enregistrerExecution, lireProtocole, supprimerProtocole } from "@/lib/data/protocoles";
-import { conformiteGlobale, lireIdentifiant, validerExecution, validerProtocole } from "@/lib/domain/protocoles";
+import {
+  conformiteGlobale,
+  lireIdentifiant,
+  lireValeursSaisie,
+  validerExecution,
+  validerProtocole,
+  type ErreurSaisie,
+  type EtatSaisie,
+} from "@/lib/domain/protocoles";
 
-/** Après une réussite, on revient sur une URL propre : plus de message d'erreur, rien à renvoyer par erreur. */
-export async function creer(formData: FormData) {
-  const saisie = validerProtocole(Object.fromEntries(formData));
-  if ("erreur" in saisie) redirect(`/protocoles?erreur=${saisie.erreur}`);
-  ajouterProtocole(saisie.protocole, new Date().toISOString());
+/** Refus : la raison et le texte tapé, pour réafficher le formulaire tel quel (useActionState). */
+function refus(erreur: ErreurSaisie, saisie: Record<string, unknown>): EtatSaisie {
+  return { erreur, valeurs: lireValeursSaisie(saisie) };
+}
+
+/** Après une réussite, on revient sur une URL propre : rien à renvoyer par erreur. */
+export async function creer(_etat: EtatSaisie, formData: FormData): Promise<EtatSaisie> {
+  const saisie = Object.fromEntries(formData);
+  const resultat = validerProtocole(saisie);
+  if ("erreur" in resultat) return refus(resultat.erreur, saisie);
+  ajouterProtocole(resultat.protocole, new Date().toISOString());
   refresh();
   redirect("/protocoles");
 }

@@ -16,10 +16,11 @@ async function afficher(params: Record<string, string>) {
 }
 
 describe("contenu de la page protocoles", () => {
-  it("démarre vide avec une invite et le formulaire", async () => {
+  it("démarre vide avec une invite et le formulaire, sans message", async () => {
     await afficher({ erreur: "trop_etapes" });
     expect(screen.getByText(/Aucun protocole pour l'instant/)).toBeInTheDocument();
-    expect(screen.getByRole("alert")).toHaveTextContent("30 étapes au plus.");
+    expect(screen.getByRole("button", { name: "Créer le protocole" })).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("signale un protocole introuvable", async () => {
