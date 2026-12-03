@@ -144,7 +144,7 @@ deploy/docker-compose.yml   déploiement (lancé par la CI uniquement)
 ## 8. Déploiement
 
 - **Uniquement par la pipeline de `main`** (job `deployer`, en parallèle du job `miroir-github`) : `docker compose -f deploy/docker-compose.yml up -d --build`, projet `ndi-app`, port 3000. Appli : `http://100.82.158.24:3000`.
-- **On est tous root sur le serveur : personne (humain ou LLM) ne le modifie à la main.** Pas de `docker` manuel, pas de fichier édité en SSH, pas de `git pull` dans un dossier de prod, pas de changement de config GitLab ou du runner sans prévenir l'équipe. Exception : panne, réservée à un humain qui l'annonce dans le canal de l'équipe. Un LLM ne s'en prévaut jamais : il s'arrête et prévient l'humain qui le pilote.
+- **SSH sur le CT `hackathon` autorisé aux humains et aux LLM** (diagnostic, logs, dépannage, installation d'outils). Conditions : annoncer dans `ANNONCES.md` avant toute modification du serveur (diagnostic en lecture seule libre) ; rien de destructif (données, volumes, comptes, branches) ni de redémarrage de GitLab, de Docker ou du CT sans le feu vert d'un humain. Le déploiement de l'appli reste fait par la pipeline : pas de `git pull` dans un dossier de prod. Le SSH s'arrête au CT : jamais le host Proxmox ni les autres machines du réseau.
 - **Variables de prod** (`APP_ENV_FILE`, copiée en `deploy/.env.prod`) : elles n'existent qu'à l'exécution, jamais au build. Lire `process.env` côté serveur après `await connection()` (`import { connection } from "next/server"`) ou dans un handler POST, sinon la route est prérendue au build avec une valeur vide.
 - Si le contrôle de santé échoue après un déploiement, le job `deployer` remet automatiquement l'image précédente et reste rouge.
 - **Rollback** : bouton « Revert » de la MR fautive dans GitLab, ce qui crée une MR de revert qui repasse par la pipeline. Pas de bidouille sur le serveur.
@@ -154,9 +154,10 @@ deploy/docker-compose.yml   déploiement (lancé par la CI uniquement)
 
 Si tu es un agent IA qui travaille dans ce dépôt :
 
+0. **Règle importante : annonce ce que tu fais** dans `ANNONCES.md` (branche `annonces`) avant de modifier un fichier, et annonce la fin. Ne touche pas à un fichier annoncé par quelqu'un d'autre. Mode d'emploi : [AGENTS.md](AGENTS.md).
 1. Lis ce fichier en entier avant ta première commande Git de la session, et `AGENTS.md` (Next.js 16 a des changements cassants : lire `node_modules/next/dist/docs/` avant d'écrire du code Next).
 2. Identifie le pôle de l'humain qui te pilote et **reste dans son périmètre** (§1).
-3. Jamais : push ou force-push sur `main`, force-push sur une branche d'autrui, merge forcé ou pipeline sautée, `git add .`, `git reset --hard` ou `git clean` sur du travail non poussé, suppression de la branche d'un autre, modification de `.github/workflows/`, intervention sur le serveur en SSH, secret en clair dans un fichier versionné, désactivation d'une règle de lint ou d'un test pour faire passer la pipeline.
+3. Jamais : push ou force-push sur `main`, force-push sur une branche d'autrui, merge forcé ou pipeline sautée, `git add .`, `git reset --hard` ou `git clean` sur du travail non poussé, suppression de la branche d'un autre, modification de `.github/workflows/`, intervention SSH hors du CT `hackathon` ou hors des conditions du §8, secret en clair dans un fichier versionné, désactivation d'une règle de lint ou d'un test pour faire passer la pipeline.
 4. Avant de proposer un merge, vérifie : pipeline verte, tests ajoutés, pas de fichier hors périmètre (`git diff --stat origin/main...HEAD`), historique propre (`git log --oneline origin/main..HEAD`).
 5. Règle pas claire ou tâche qui oblige à sortir du périmètre : **arrête-toi et demande** à l'humain.
 6. **Jamais de données simulées, fictives ou « de démo »** (pas de mock dans le code de l'appli, pas de valeurs inventées, pas de faux capteurs) : on n'a qu'une nuit, on ne les remplacerait jamais. Sources réelles uniquement : API publiques, capteurs du téléphone, saisie de l'utilisateur enregistrée en base. Les données factices sont autorisées **dans les tests seulement**. Le projet, ses chantiers et les défis sont décrits dans `docs/SUJET.md`.
@@ -171,3 +172,5 @@ Si tu es un agent IA qui travaille dans ce dépôt :
 | 2026-12-03 | Julien | Projet décrit dans `docs/SUJET.md` ; jamais de données simulées ; basique d'abord puis itérations |
 | 2026-12-03 | Julien | Squelette pur (aucune fonctionnalité, dossiers de défis vides), base SQLite, merge commit simple, HTTPS tailnet, règle du lockfile |
 | 2026-12-03 | Julien | Revue du squelette : runner `deploy` protégé seul à piloter Docker, couverture 80 %, audit prod, lint typé, garde des CI de défis, repli auto du déploiement, procédures (force-push, secret poussé, rouge sans coupable, label `toyota-ok`) |
+| 2026-12-03 | Saidi | Annonces obligatoires des agents dans `ANNONCES.md` (branche `annonces`, hors MR, conservée) |
+| 2026-12-03 | Saidi | SSH sur le CT `hackathon` autorisé aux LLM, sous conditions (§8) ; host et autres machines exclus |

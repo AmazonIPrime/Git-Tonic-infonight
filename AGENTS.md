@@ -1,5 +1,27 @@
 # Consignes agents
 
+## RÈGLE IMPORTANTE : annoncer ce qu'on fait, pour ne pas se marcher dessus
+
+**Obligatoire pour chaque agent IA, avant toute modification de fichier.** Le journal est le fichier `ANNONCES.md` de la branche `annonces` (écriture directe, sans MR ; cette branche n'est jamais mergée ni supprimée).
+
+```
+# une seule fois, depuis le dépôt
+git fetch origin && git worktree add ../ndi-annonces annonces
+
+# à chaque annonce
+git -C ../ndi-annonces pull --rebase
+cat ../ndi-annonces/ANNONCES.md
+echo "- $(date -u +%FT%H:%MZ) | <prénom> (<agent>) | <pôle> | DÉBUT | <branche> | <fichiers et intention>" >> ../ndi-annonces/ANNONCES.md
+git -C ../ndi-annonces commit -am "docs: annonce de <prénom>"
+git -C ../ndi-annonces push || { git -C ../ndi-annonces pull --rebase && git -C ../ndi-annonces push; }
+```
+
+1. **Avant de commencer** : lire le journal. Si un fichier visé est annoncé par quelqu'un sans `FIN`, ne pas y toucher et prévenir son humain.
+2. **Annoncer `DÉBUT`** et pousser **avant** de modifier quoi que ce soit.
+3. **Périmètre qui s'élargit** : nouvelle annonce avant de toucher au nouveau fichier.
+4. **Terminé ou abandonné** : annoncer `FIN`, avec le lien de la MR s'il y en a une.
+5. On ajoute des lignes, on n'efface ni ne modifie celles des autres. Aucun secret dans le journal.
+
 **Avant toute action Git (branche, commit, push, MR, merge) ou toute modification de CI/déploiement, lis et applique [REGLES.md](REGLES.md). Il fait foi.**
 
 **Le projet** (sujet national « assistance numérique d'un explorateur en conditions extrêmes » + 5 défis greffés dessus, chantiers, méthode) : [docs/SUJET.md](docs/SUJET.md). Interface basique d'abord, on améliore ensuite. **Jamais de données simulées** : sources réelles uniquement (API, capteurs du téléphone, saisie utilisateur), factices seulement dans les tests.
