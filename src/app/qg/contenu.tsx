@@ -1,5 +1,13 @@
 import { connection } from "next/server";
-import { listerSignesVie, listerTests, type SigneEnregistre, type TestLu } from "@/lib/data/qg";
+import {
+  derniersSignesParType,
+  listerRelances,
+  listerSignesVie,
+  listerTests,
+  type RelanceLue,
+  type SigneEnregistre,
+  type TestLu,
+} from "@/lib/data/qg";
 import {
   INACTIVITE_MAX_MINUTES,
   LIBELLES_NIVEAU,
@@ -13,6 +21,7 @@ import { AlerteSonore } from "./alerte-sonore";
 import { BoutonBienEtre } from "./bouton-bien-etre";
 import { Horodatage } from "./horodatage";
 import { Rafraichisseur } from "./rafraichisseur";
+import { Surveillance } from "./surveillance";
 import { TestVigilance } from "./test-vigilance";
 
 const STATUTS: Record<Statut, { libelle: string; bordure: string }> = {
@@ -44,12 +53,15 @@ function EtatQg({ etat }: Readonly<{ etat: EtatExplorateur }>) {
           </li>
         ))}
       </ul>
-      <p className="mt-2 text-sm">Alerte si aucun signe de vie depuis {INACTIVITE_MAX_MINUTES} min ou si la vigilance est dégradée.</p>
+      <p className="mt-2 text-sm">Alerte si aucun signe de vie depuis {INACTIVITE_MAX_MINUTES} min, si l&apos;explorateur ne répond pas à la relance
+        « Tout va bien ? » ou si la vigilance est dégradée.</p>
     </section>
   );
 }
 
-function Historique({ tests, signes }: Readonly<{ tests: TestLu[]; signes: SigneEnregistre[] }>) {
+type ProprietesHistorique = { tests: TestLu[]; signes: SigneEnregistre[]; relances: RelanceLue[] };
+
+function Historique({ tests, signes, relances }: Readonly<ProprietesHistorique>) {
   return (
     <>
       <h3 className="text-lg font-bold">Derniers tests de vigilance</h3>
@@ -71,6 +83,18 @@ function Historique({ tests, signes }: Readonly<{ tests: TestLu[]; signes: Signe
           </li>
         ))}
       </ul>
+      {relances.length > 0 && (
+        <>
+          <h3 className="text-lg font-bold">Relances « Tout va bien ? » restées sans réponse</h3>
+          <ul>
+            {relances.map((r) => (
+              <li key={r.id} className="border-b py-1">
+                <Horodatage date={r.date} /> : pas de réponse
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
     </>
   );
 }
@@ -79,18 +103,20 @@ export async function ContenuQg() {
   await connection();
   const tests = listerTests();
   const signes = listerSignesVie();
-  const etat = evaluerEtat(tests, signes, new Date());
+  const relances = listerRelances();
+  const etat = evaluerEtat(tests, derniersSignesParType(), new Date(), relances);
   return (
     <div className="mt-4 flex max-w-md flex-col gap-8">
       <Rafraichisseur />
       <BoutonBienEtre />
+      <Surveillance />
       <TestVigilance />
       <Activite />
       <section className="flex flex-col gap-3">
         <h2 className="text-xl font-bold">QG « Star Command »</h2>
         <EtatQg etat={etat} />
         <AlerteSonore statut={etat.statut} />
-        <Historique tests={tests} signes={signes} />
+        <Historique tests={tests} signes={signes} relances={relances} />
       </section>
     </div>
   );

@@ -1,8 +1,9 @@
 import { getDb } from "@/lib/db/connexion";
-import type { NiveauVigilance, ResultatTest, TestEnregistre } from "@/lib/domain/qg";
+import type { NiveauVigilance, RelanceSansReponse, ResultatTest, SigneDeVie, TestEnregistre } from "@/lib/domain/qg";
 
 export type SigneEnregistre = { id: number; date: string; type: "checkin" | "mouvement"; intensite: number | null };
 export type TestLu = TestEnregistre & { id: number };
+export type RelanceLue = RelanceSansReponse & { id: number };
 
 /** Nombre de lignes d'historique montrées au QG. */
 export const LIMITE_HISTORIQUE = 10;
@@ -44,4 +45,23 @@ export function listerSignesVie(limite = LIMITE_HISTORIQUE): SigneEnregistre[] {
 export function dateDernierMouvement(): string | null {
   const ligne = getDb().prepare("SELECT MAX(date) AS date FROM signes_vie WHERE type = 'mouvement'").get();
   return (ligne?.date as string | null | undefined) ?? null;
+}
+
+/**
+ * Dernier signe de chaque type (au plus un check-in et un mouvement), pour évaluer l'état : un check-in qui lève une
+ * relance reste vu même quand de nombreux mouvements l'ont suivi.
+ */
+export function derniersSignesParType(): SigneDeVie[] {
+  const lignes = getDb().prepare("SELECT type, MAX(date) AS date FROM signes_vie GROUP BY type").all();
+  return lignes.map((l) => ({ type: l.type as SigneEnregistre["type"], date: l.date as string }));
+}
+
+/** Relance « Tout va bien ? » restée sans réponse, signalée par le téléphone de l'explorateur. */
+export function enregistrerRelance(date: Date): void {
+  getDb().prepare("INSERT INTO relances_qg (date) VALUES (?)").run(date.toISOString());
+}
+
+export function listerRelances(limite = LIMITE_HISTORIQUE): RelanceLue[] {
+  const lignes = getDb().prepare("SELECT * FROM relances_qg ORDER BY date DESC, id DESC LIMIT ?").all(limite);
+  return lignes.map((l) => ({ id: Number(l.id), date: l.date as string }));
 }

@@ -13,4 +13,10 @@ CREATE TABLE IF NOT EXISTS signes_vie (
   type TEXT NOT NULL CHECK (type IN ('checkin', 'mouvement')),
   intensite REAL
 );
+-- Relances « Tout va bien ? » restées sans réponse. Table à part : ce ne sont pas des signes de vie, et
+-- signes_vie (avec son CHECK) reste telle quelle. Levée par le check-in ou le test qui suit.
+CREATE TABLE IF NOT EXISTS relances_qg (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  date TEXT NOT NULL
+);
 `;

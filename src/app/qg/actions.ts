@@ -1,8 +1,16 @@
 "use server";
 
 import { refresh } from "next/cache";
-import { dateDernierMouvement, enregistrerSigneVie, enregistrerTest } from "@/lib/data/qg";
-import { mouvementAEnregistrer, validerIntensite, validerTest } from "@/lib/domain/qg";
+import {
+  dateDernierMouvement,
+  derniersSignesParType,
+  enregistrerRelance,
+  enregistrerSigneVie,
+  enregistrerTest,
+  listerRelances,
+  listerTests,
+} from "@/lib/data/qg";
+import { mouvementAEnregistrer, relanceSansReponseEnCours, validerIntensite, validerTest } from "@/lib/domain/qg";
 
 /** Check-in manuel « Je vais bien ». */
 export async function signalerBienEtre() {
@@ -32,4 +40,15 @@ export async function signalerMouvement(intensite: unknown): Promise<boolean> {
   enregistrerSigneVie("mouvement", valeur, maintenant);
   refresh();
   return true;
+}
+
+/**
+ * Le téléphone de l'explorateur n'a pas eu de réponse à « Tout va bien ? » : le QG passe en ALERTE.
+ * Un renvoi (réponse réseau perdue, nouvel essai) n'ajoute pas de ligne tant qu'aucun check-in ni test n'a suivi.
+ */
+export async function signalerRelanceSansReponse() {
+  if (relanceSansReponseEnCours(listerTests(1), derniersSignesParType(), listerRelances(1)) === null) {
+    enregistrerRelance(new Date());
+  }
+  refresh();
 }
