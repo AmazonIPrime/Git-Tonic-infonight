@@ -15,7 +15,8 @@
 
 | Pôle | Qui | Périmètre possédé | Préfixe de branche |
 |---|---|---|---|
-| Cœur de l'appli (5) | à remplir | `src/app/` (pages), `src/lib/`, `src/components/`, `deploy/`, `Dockerfile`, `.gitlab-ci.yml`, configs racine | `coeur` |
+| Cœur de l'appli (5) | à remplir | `src/app/` (pages), `src/lib/`, `src/components/` (hors UI), `deploy/`, `Dockerfile`, `.gitlab-ci.yml`, configs racine | `coeur` |
+| UI / design (thème, navigation, composants) | Julien | `src/app/globals.css`, `src/app/layout.tsx`, `src/app/page.tsx` (accueil), `src/components/navigation.ts`, `src/components/ui/`, `src/components/carte/` ; le style des pages de chantier passe par ces composants | `coeur` (sujet `ui-…`, ex. `coeur/feat-ui-menu`) |
 | Défi « All in sur l'expérience utilisateur » (casino + IA) | à remplir | `src/defis/ux/` | `ux` |
 | Défi « Data Detective » | à remplir | `src/defis/data-detective/` | `data` |
 | Défi « Développez façon TPS » | à remplir | `.github/`, `vitest.config.mts`, règles ESLint qualité, `ci/defis/tps.yml`, SonarCloud | `tps` |
@@ -170,6 +171,7 @@ Si tu es un agent IA qui travaille dans ce dépôt :
 | 2026-12-03 | Julien | Création : branches, MR sans squash, CI, contraintes TPS, déploiement par pipeline |
 | 2026-12-03 | Julien | Compte GitLab root partagé (approbation par commentaire `OK <prénom>`), synchro GitHub par le job `miroir-github` |
 | 2026-12-03 | Julien | Projet décrit dans `docs/SUJET.md` ; jamais de données simulées ; basique d'abord puis itérations |
+| 2026-12-03 | Julien | Pôle UI / design réservé à Julien (§1) : thème, layout, navigation, `src/components/ui/`, carte |
 | 2026-12-03 | Julien | Squelette pur (aucune fonctionnalité, dossiers de défis vides), base SQLite, merge commit simple, HTTPS tailnet, règle du lockfile |
 | 2026-12-03 | Julien | Revue du squelette : runner `deploy` protégé seul à piloter Docker, couverture 80 %, audit prod, lint typé, garde des CI de défis, repli auto du déploiement, procédures (force-push, secret poussé, rouge sans coupable, label `toyota-ok`) |
 | 2026-12-03 | Saidi | Annonces obligatoires des agents dans `ANNONCES.md` (branche `annonces`, hors MR, conservée) |
