@@ -21,6 +21,15 @@ Point d'entrée : `POST <URL_DU_SITE>/api/mcp` (transport « Streamable HTTP » 
 Exemples de demandes : « Mon paquetage suffit-il pour 6 h en difficulté modérée ? », « Y a-t-il une alerte météo à -24.73, 15.34 ? »,
 « Ajoute 3 litres d'eau au paquetage ».
 
+## Prompt
+
+| Prompt | Rôle | Arguments |
+|---|---|---|
+| `bilan_avant_sortie` | Enchaîne risque de chaleur, météo, paquetage, alertes robots et protocoles en retard, puis conclut « PARTIR » ou « NE PAS PARTIR » | `heures`, `difficulte`, `lat` et `lon` (optionnels, ensemble) |
+
+Dans Claude Code : `/mcp__explorateur__bilan_avant_sortie 6 moderee`. Les arguments sont contrôlés puis normalisés avant d'entrer
+dans le texte du prompt : une valeur refusée (texte libre, durée hors bornes...) renvoie une erreur au lieu d'être recopiée.
+
 ## 1. Définir le jeton
 
 Sans `MCP_TOKEN` (au moins 16 caractères), le serveur refuse tout (HTTP 503). Générer un jeton : `openssl rand -hex 32`.
