@@ -30,9 +30,27 @@ export function origineAcceptee(origine: string | null): boolean {
   return origine !== "" && autorisees.includes(origine);
 }
 
-/** Lie une confirmation à l'aperçu exact qui l'a précédée, sans rien garder en mémoire. */
-export function codeConfirmation(action: unknown, jeton: string): string {
-  return createHmac("sha256", jeton).update(JSON.stringify(action)).digest("hex").slice(0, 16);
+/** Un code de confirmation vaut pour la fenêtre de son aperçu et la suivante : de 5 à 10 minutes. */
+export const FENETRE_CONFIRMATION_MS = 5 * 60_000;
+
+function fenetre(instant: number): number {
+  return Math.floor(instant / FENETRE_CONFIRMATION_MS);
+}
+
+function signer(action: unknown, jeton: string, numeroFenetre: number): string {
+  return createHmac("sha256", jeton).update(JSON.stringify([numeroFenetre, action])).digest("hex").slice(0, 16);
+}
+
+/** Lie une confirmation à l'aperçu exact qui l'a précédée et à son heure, sans rien garder en mémoire. */
+export function codeConfirmation(action: unknown, jeton: string, instant: number = Date.now()): string {
+  return signer(action, jeton, fenetre(instant));
+}
+
+/** Vrai si le code a été donné pour cette action exacte il y a 10 minutes au plus (comparaison à temps constant). */
+export function confirmationValide(code: unknown, action: unknown, jeton: string, instant: number = Date.now()): boolean {
+  if (typeof code !== "string") return false;
+  const actuelle = fenetre(instant);
+  return [actuelle, actuelle - 1].some((numero) => egalConstant(code, signer(action, jeton, numero)));
 }
 
 /** Fenêtre fixe en mémoire : au plus `maximum` passages par période. */
