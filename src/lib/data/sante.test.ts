@@ -59,7 +59,7 @@ describe("données de santé", () => {
     expect(await obtenirConditions(ici)).toMatchObject({ enDirect: true, position: ici, conditions: { decalageSecondes: 7200 } });
     expect(String(appel.mock.calls[0][0])).toContain("latitude=1&longitude=2&daily=temperature_2m_max");
     expect(String(appel.mock.calls[0][0])).toContain("past_days=3");
-    expect(await obtenirConditions({ lat: 9, lon: 9 })).toMatchObject({ enDirect: false, position: ici });
+    expect(await obtenirConditions({ lat: 9, lon: 9 })).toMatchObject({ enDirect: false, position: ici, positionDemandee: { lat: 9, lon: 9 } });
   });
 
   it("reprend la dernière position du cockpit", async () => {

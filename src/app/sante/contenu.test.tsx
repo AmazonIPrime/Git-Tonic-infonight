@@ -10,6 +10,7 @@ vi.mock("./actions", () => ({ enregistrer: vi.fn() }));
 const jour = { temperatureMin: 18, temperatureMax: 43, humiditeMin: 10, humiditeMax: 40, ventMax: 30 };
 const meteo: ConditionsRecues = {
   position: { lat: -24.7, lon: 15.4 },
+  positionDemandee: null,
   recu: "2026-12-03T10:00:00.000Z",
   enDirect: true,
   conditions: { decalageSecondes: 7200, jours: [{ date: "2026-12-02", ...jour }, { date: "2026-12-03", ...jour }] },
@@ -62,10 +63,11 @@ describe("contenu de la page santé", () => {
   });
 
   it("affiche le dernier relevé réel avec son heure quand la source tombe", async () => {
-    vi.mocked(obtenirConditions).mockResolvedValue({ ...meteo, enDirect: false });
+    vi.mocked(obtenirConditions).mockResolvedValue({ ...meteo, enDirect: false, positionDemandee: { lat: -22.6, lon: 14.5 } });
     vi.mocked(listerConstantes).mockReturnValue([{ ...saisie, symptomes: [] }]);
     await afficher();
     expect(screen.getByRole("alert")).toHaveTextContent("dernier relevé reçu le 2026-12-03 10:00 UTC");
+    expect(screen.getByText("Météo d'un relevé antérieur (2026-12-03 10:00 UTC, position -24.7, 15.4).")).toBeInTheDocument();
     expect(screen.getByText(/1 L d'eau$/)).toBeInTheDocument();
   });
 });

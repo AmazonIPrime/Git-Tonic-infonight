@@ -7,6 +7,7 @@ import {
   type Conditions,
   type Constantes,
   type ConstantesDatees,
+  type ReleveSante,
 } from "@/lib/domain/sante";
 
 /** Dernières saisies, la plus récente d'abord. */
@@ -27,7 +28,8 @@ export function enregistrerConstantes(c: Constantes, saisie: string): void {
     .run(saisie, c.frequenceCardiaque, c.eauLitres, c.symptomes.join(","));
 }
 
-export type ConditionsRecues = { position: Position; recu: string; conditions: Conditions; enDirect: boolean };
+/** positionDemandee : celle de la page ou, à défaut, celle du cockpit ; elle peut différer du relevé hors ligne. */
+export type ConditionsRecues = ReleveSante & { conditions: Conditions };
 
 const URL_PAR_DEFAUT = "https://api.open-meteo.com/v1/forecast";
 
@@ -55,11 +57,12 @@ function positionDuCockpit(): Position | null {
   return l ? { lat: Number(l.lat), lon: Number(l.lon) } : null;
 }
 
-function conditionsEnregistrees(): ConditionsRecues | null {
+function conditionsEnregistrees(positionDemandee: Position | null): ConditionsRecues | null {
   const l = getDb().prepare("SELECT * FROM conditions_sante WHERE id = 1").get();
   if (!l) return null;
   const conditions = JSON.parse(l.conditions as string) as Conditions;
-  return { position: { lat: Number(l.lat), lon: Number(l.lon) }, recu: l.recu as string, conditions, enDirect: false };
+  const position = { lat: Number(l.lat), lon: Number(l.lon) };
+  return { position, positionDemandee, recu: l.recu as string, conditions, enDirect: false };
 }
 
 /**
@@ -69,10 +72,10 @@ function conditionsEnregistrees(): ConditionsRecues | null {
 export async function obtenirConditions(position: Position | null): Promise<ConditionsRecues | null> {
   const ici = position ?? positionDuCockpit();
   const conditions = ici ? await interroger(ici) : null;
-  if (!ici || !conditions) return conditionsEnregistrees();
+  if (!ici || !conditions) return conditionsEnregistrees(ici);
   const recu = new Date().toISOString();
   getDb()
     .prepare("INSERT OR REPLACE INTO conditions_sante (id, lat, lon, recu, conditions) VALUES (1, ?, ?, ?, ?)")
     .run(ici.lat, ici.lon, recu, JSON.stringify(conditions));
-  return { position: ici, recu, conditions, enDirect: true };
+  return { position: ici, positionDemandee: ici, recu, conditions, enDirect: true };
 }

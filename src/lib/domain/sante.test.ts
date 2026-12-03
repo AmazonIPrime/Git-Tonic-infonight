@@ -4,8 +4,10 @@ import {
   evaluerRisque,
   indiceChaleur,
   jourDuDepart,
+  distanceKm,
   lireConditions,
   paliers,
+  remarquesReleve,
   validerConstantes,
   type Constantes,
   type Jour,
@@ -153,5 +155,28 @@ describe("santé : risque de coup de chaleur", () => {
     expect(sansMeteo).toMatchObject({ niveau: null, titre: "Risque non évaluable : météo indisponible" });
     expect(sansMeteo.facteurs[1]).toMatchObject({ valeur: "2 L pour 2.5 L nécessaires (80 %)", points: 0 });
     expect(sansMeteo.manquantes[1]).toBe("Météo d'un relevé antérieur.");
+  });
+});
+
+describe("santé : relevé hors ligne", () => {
+  const camp = { lat: -24.71, lon: 15.43 };
+  const releve = { position: camp, positionDemandee: camp, recu: "2026-12-03T10:00:00.000Z", enDirect: false };
+  const midi = new Date("2026-12-03T12:00:00Z");
+
+  it("mesure les distances courtes", () => {
+    expect(distanceKm(camp, { lat: -24.71, lon: 15.43 })).toBe(0);
+    expect(distanceKm(camp, { lat: -24.62, lon: 15.43 })).toBeCloseTo(10, 0);
+  });
+
+  it("ne dit rien d'un relevé en direct ou récent au même endroit", () => {
+    expect(remarquesReleve({ ...releve, enDirect: true, positionDemandee: null }, midi)).toEqual([]);
+    expect(remarquesReleve(releve, midi)).toEqual([]);
+    expect(remarquesReleve({ ...releve, positionDemandee: null }, midi)).toEqual([]);
+  });
+
+  it("signale un relevé ancien ou pris ailleurs", () => {
+    const attendu = ["Météo d'un relevé antérieur (2026-12-03 10:00 UTC, position -24.71, 15.43)."];
+    expect(remarquesReleve(releve, new Date("2026-12-03T17:00:00Z"))).toEqual(attendu);
+    expect(remarquesReleve({ ...releve, positionDemandee: { lat: -22.6, lon: 14.5 } }, midi)).toEqual(attendu);
   });
 });

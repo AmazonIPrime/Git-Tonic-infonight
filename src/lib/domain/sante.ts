@@ -3,6 +3,8 @@
  * La règle est exposée (REGLE + liste des facteurs) pour que le défi Data Detective puisse l'expliquer.
  */
 
+import type { Position } from "./cockpit";
+
 export const SYMPTOMES = ["maux_de_tete", "nausee", "crampes", "confusion"] as const;
 export type Symptome = (typeof SYMPTOMES)[number];
 export const LIBELLES_SYMPTOMES: Record<Symptome, string> = {
@@ -24,6 +26,8 @@ export type Jour = {
 export type Conditions = { decalageSecondes: number; jours: Jour[] };
 export type Constantes = { frequenceCardiaque: number; eauLitres: number; symptomes: Symptome[] };
 export type ConstantesDatees = Constantes & { id: number; saisie: string };
+/** Origine d'un relevé météo : position et heure de réception, en direct ou repris de la base. */
+export type ReleveSante = { position: Position; positionDemandee: Position | null; recu: string; enDirect: boolean };
 
 export const NIVEAUX = ["faible", "modéré", "élevé", "critique"] as const;
 export type Niveau = (typeof NIVEAUX)[number];
@@ -54,6 +58,9 @@ export const REGLE = {
   /** Indice de chaleur NOAA « danger » (°C) : niveau élevé au minimum, même sans autre facteur. */
   indiceDangerCelsius: 41,
   validiteConstantesHeures: 12,
+  /** Relevé hors ligne signalé s'il a plus de 6 h ou s'il vient de plus de 10 km de la position demandée. */
+  releveAncienHeures: 6,
+  ecartPositionKm: 10,
 };
 
 export const BORNES = {
@@ -84,6 +91,28 @@ export function paliers(valeur: number, seuils: readonly number[]): number {
 }
 
 const arrondi = (n: number) => Math.round(n * 10) / 10;
+
+/** Date ISO (UTC) lisible : « 2026-12-03 14:00 UTC ». */
+export function dateLisible(iso: string): string {
+  return `${iso.slice(0, 16).replace("T", " ")} UTC`;
+}
+
+/** Distance approchée en km (projection équirectangulaire, assez précise sous 100 km). */
+export function distanceKm(a: Position, b: Position): number {
+  const radians = Math.PI / 180;
+  const x = (b.lon - a.lon) * radians * Math.cos(((a.lat + b.lat) / 2) * radians);
+  const y = (b.lat - a.lat) * radians;
+  return 6371 * Math.hypot(x, y);
+}
+
+/** Signale un relevé hors ligne ancien ou pris ailleurs, à ajouter aux données manquantes du risque. */
+export function remarquesReleve(releve: ReleveSante, maintenant: Date): string[] {
+  if (releve.enDirect) return [];
+  const heures = (maintenant.getTime() - Date.parse(releve.recu)) / 3_600_000;
+  const ailleurs = releve.positionDemandee !== null && distanceKm(releve.position, releve.positionDemandee) > REGLE.ecartPositionKm;
+  if (!ailleurs && heures <= REGLE.releveAncienHeures) return [];
+  return [`Météo d'un relevé antérieur (${dateLisible(releve.recu)}, position ${releve.position.lat}, ${releve.position.lon}).`];
+}
 
 /** Régression de Rothfusz (°F) avec les deux corrections NOAA : air très sec, air très humide. */
 function rothfusz(t: number, h: number): number {

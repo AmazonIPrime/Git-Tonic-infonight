@@ -1,14 +1,9 @@
 import type { Position } from "@/lib/domain/cockpit";
-import { BORNES, LIBELLES_SYMPTOMES, SYMPTOMES, type ConstantesDatees } from "@/lib/domain/sante";
+import { BORNES, dateLisible, LIBELLES_SYMPTOMES, SYMPTOMES, type ConstantesDatees } from "@/lib/domain/sante";
 import { enregistrer } from "./actions";
 import { BoutonEnvoi } from "./bouton-envoi";
 
 const CHAMP = "block w-full rounded border p-3 bg-background";
-
-/** Date ISO (UTC) lisible : « 2026-12-03 14:00 UTC ». */
-export function dateLisible(iso: string): string {
-  return `${iso.slice(0, 16).replace("T", " ")} UTC`;
-}
 
 export function FormulaireConstantes({ erreur, position }: Readonly<{ erreur: boolean; position: Position | null }>) {
   const { frequenceCardiaque: fc, eauLitres: eau } = BORNES;

@@ -2,8 +2,16 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { listerConstantes, obtenirConditions, type ConditionsRecues } from "@/lib/data/sante";
 import { lirePosition } from "@/lib/domain/cockpit";
-import { constantesValides, evaluerRisque, jourDuDepart, type Jour, type Risque } from "@/lib/domain/sante";
-import { dateLisible, FormulaireConstantes, HistoriqueConstantes } from "./constantes";
+import {
+  constantesValides,
+  dateLisible,
+  evaluerRisque,
+  jourDuDepart,
+  remarquesReleve,
+  type Jour,
+  type Risque,
+} from "@/lib/domain/sante";
+import { FormulaireConstantes, HistoriqueConstantes } from "./constantes";
 
 function BlocRisque({ risque }: Readonly<{ risque: Risque }>) {
   return (
@@ -74,7 +82,8 @@ export async function ContenuSante({ searchParams }: Readonly<{ searchParams: Pa
   const historique = listerConstantes();
   const maintenant = new Date();
   const aujourdhui = meteo ? jourDuDepart(meteo.conditions, maintenant) : null;
-  const risque = evaluerRisque(aujourdhui, constantesValides(historique[0], maintenant));
+  const remarques = meteo ? remarquesReleve(meteo, maintenant) : [];
+  const risque = evaluerRisque(aujourdhui, constantesValides(historique[0], maintenant), remarques);
   return (
     <div className="mt-4 flex max-w-md flex-col gap-8">
       <BlocRisque risque={risque} />
