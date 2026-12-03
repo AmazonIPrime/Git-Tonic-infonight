@@ -6,11 +6,11 @@ import { COUCHES, FONDS, type Couche, type Fond } from "./couches";
 
 /** Boutons flottants ronds de 48 px, ombrés façon application de cartes ; pressés en aplat matcha. */
 const ROND =
-  "flex size-12 items-center justify-center rounded-full border border-ligne bg-surface text-encre shadow-lg hover:bg-creux disabled:opacity-45 aria-pressed:border-matcha-800 aria-pressed:bg-matcha-800 aria-pressed:text-sur-accent";
+  "flex size-12 items-center justify-center rounded-full border border-ligne bg-surface text-encre shadow-lg transition-colors hover:bg-creux disabled:opacity-45 aria-pressed:border-matcha-800 aria-pressed:bg-matcha-800 aria-pressed:text-sur-accent";
 const CHOIX =
-  "inline-flex min-h-11 items-center rounded-lg border border-ligne-forte bg-surface px-3 text-base font-medium text-encre hover:bg-creux aria-pressed:border-matcha-800 aria-pressed:bg-matcha-800 aria-pressed:text-sur-accent";
-/** Boutons du groupe de zoom : la base des boutons (fond, rayon) est neutralisée. */
-const ZOOM = "grid size-12 place-items-center rounded-none bg-transparent hover:bg-creux";
+  "inline-flex min-h-11 items-center rounded-lg border border-ligne-forte bg-surface px-3 text-base font-medium text-encre transition-colors hover:bg-creux aria-pressed:border-matcha-800 aria-pressed:bg-matcha-800 aria-pressed:text-sur-accent";
+/** Boutons du groupe de zoom : la base des boutons (fond, rayon) est neutralisée ; contour de focus en dedans, sinon le groupe le rogne. */
+const ZOOM = "grid size-12 place-items-center rounded-none bg-transparent transition-colors hover:bg-creux focus-visible:outline-offset-[-3px]";
 
 export type ProprietesControles = {
   fond: Fond;

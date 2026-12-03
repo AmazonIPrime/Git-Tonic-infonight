@@ -20,7 +20,7 @@ export function Barre() {
   return (
     <header className="sticky top-0 z-[1050] h-(--hauteur-barre) shrink-0 border-b border-ligne bg-fond">
       <div className="mx-auto flex h-full max-w-6xl items-center gap-3 px-4 md:px-8">
-        <Link href="/" aria-label="Explorateur, accueil" className="flex h-11 shrink-0 items-center gap-2.5 rounded-lg text-encre">
+        <Link href="/" aria-label="Explorateur, accueil" className="flex h-11 min-w-11 shrink-0 items-center justify-center gap-2.5 rounded-lg text-encre">
           <Marque />
           <span className="hidden font-titre text-xl font-medium tracking-[-0.01em] sm:inline">Explorateur</span>
         </Link>
