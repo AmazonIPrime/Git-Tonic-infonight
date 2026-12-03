@@ -9,7 +9,9 @@ import {
   type TypeSigne,
 } from "@/lib/domain/qg";
 import { Activite } from "./activite";
+import { AlerteSonore } from "./alerte-sonore";
 import { BoutonBienEtre } from "./bouton-bien-etre";
+import { Horodatage } from "./horodatage";
 import { Rafraichisseur } from "./rafraichisseur";
 import { TestVigilance } from "./test-vigilance";
 
@@ -24,11 +26,6 @@ const SIGNES: Record<TypeSigne, string> = {
   test: "test de vigilance",
 };
 
-/** Date ISO enregistrée en UTC, affichée sans conversion pour ne rien supposer du fuseau. */
-function quand(date: string): string {
-  return `${date.slice(8, 10)}/${date.slice(5, 7)} à ${date.slice(11, 16)} UTC`;
-}
-
 function EtatQg({ etat }: Readonly<{ etat: EtatExplorateur }>) {
   const { libelle, bordure } = STATUTS[etat.statut];
   return (
@@ -36,7 +33,7 @@ function EtatQg({ etat }: Readonly<{ etat: EtatExplorateur }>) {
       <p className="text-4xl font-bold">{libelle}</p>
       {etat.dernierSigne && (
         <p className="text-xl">
-          Dernier signe de vie : {SIGNES[etat.dernierSigne.type]} le {quand(etat.dernierSigne.date)}, il y a{" "}
+          Dernier signe de vie : {SIGNES[etat.dernierSigne.type]} le <Horodatage date={etat.dernierSigne.date} />, il y a{" "}
           {etat.minutesDepuis} min.
         </p>
       )}
@@ -60,7 +57,7 @@ function Historique({ tests, signes }: Readonly<{ tests: TestLu[]; signes: Signe
       <ul>
         {tests.map((t) => (
           <li key={t.id} className="border-b py-1">
-            {quand(t.date)} : {t.tempsMedianMs} ms, {t.fauxDeparts} faux départ(s), vigilance {LIBELLES_NIVEAU[t.niveau]}
+            <Horodatage date={t.date} /> : {t.tempsMedianMs} ms, {t.fauxDeparts} faux départ(s), vigilance {LIBELLES_NIVEAU[t.niveau]}
           </li>
         ))}
       </ul>
@@ -69,7 +66,7 @@ function Historique({ tests, signes }: Readonly<{ tests: TestLu[]; signes: Signe
       <ul>
         {signes.map((s) => (
           <li key={s.id} className="border-b py-1">
-            {quand(s.date)} : {SIGNES[s.type]}
+            <Horodatage date={s.date} /> : {SIGNES[s.type]}
             {s.intensite === null ? "" : ` (${s.intensite} m/s²)`}
           </li>
         ))}
@@ -92,6 +89,7 @@ export async function ContenuQg() {
       <section className="flex flex-col gap-3">
         <h2 className="text-xl font-bold">QG « Star Command »</h2>
         <EtatQg etat={etat} />
+        <AlerteSonore statut={etat.statut} />
         <Historique tests={tests} signes={signes} />
       </section>
     </div>

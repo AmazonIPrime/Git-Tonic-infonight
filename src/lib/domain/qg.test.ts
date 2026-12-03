@@ -3,16 +3,21 @@ import {
   DELAI_MAX_MS,
   DELAI_MIN_MS,
   DELAI_REESSAI_MOUVEMENT_MS,
+  ECART_MIN_GESTES_MS,
   ECART_RELEVES_MOUVEMENT_MS,
   INTENSITE_MAX,
+  RAPPEL_ALERTE_MS,
   classerVigilance,
   delaiAleatoire,
   envoiMouvementPossible,
   evaluerEtat,
-  heureLocale,
+  formaterHorodatage,
   intensiteMouvement,
   mediane,
+  memeGeste,
   mouvementAEnregistrer,
+  passeEnAlerte,
+  planifierSonnerie,
   prochainEnvoiMouvement,
   validerIntensite,
   validerTest,
@@ -79,9 +84,67 @@ describe("test de vigilance", () => {
   });
 });
 
+describe("passage en alerte", () => {
+  it("se déclenche à l'entrée en ALERTE, depuis OK ou À SURVEILLER", () => {
+    expect(passeEnAlerte("ok", "alerte")).toBe(true);
+    expect(passeEnAlerte("surveiller", "alerte")).toBe(true);
+  });
+
+  it("ne se répète pas tant que l'alerte dure, ni à l'ouverture de la page", () => {
+    expect(passeEnAlerte("alerte", "alerte")).toBe(false);
+    expect(passeEnAlerte(null, "alerte")).toBe(false);
+  });
+
+  it("ne se déclenche ni en sortie d'alerte ni sans alerte", () => {
+    expect(passeEnAlerte("alerte", "ok")).toBe(false);
+    expect(passeEnAlerte("ok", "surveiller")).toBe(false);
+    expect(passeEnAlerte(null, "ok")).toBe(false);
+  });
+});
+
+describe("sonnerie du QG", () => {
+  const silence = { immediate: false, rappelMs: null };
+
+  it("sonne tout de suite à l'entrée en ALERTE, puis à chaque rappel", () => {
+    expect(planifierSonnerie("ok", "alerte", false)).toEqual({ immediate: true, rappelMs: RAPPEL_ALERTE_MS });
+  });
+
+  it("continue les rappels d'une alerte qui dure, ou déjà en cours à l'ouverture, sans sonner tout de suite", () => {
+    expect(planifierSonnerie("alerte", "alerte", false)).toEqual({ immediate: false, rappelMs: RAPPEL_ALERTE_MS });
+    expect(planifierSonnerie(null, "alerte", false)).toEqual({ immediate: false, rappelMs: RAPPEL_ALERTE_MS });
+  });
+
+  it("se tait quand l'alerte est vue ou terminée", () => {
+    expect(planifierSonnerie("ok", "alerte", true)).toEqual(silence);
+    expect(planifierSonnerie("alerte", "ok", false)).toEqual(silence);
+    expect(planifierSonnerie(null, "surveiller", false)).toEqual(silence);
+  });
+});
+
+describe("gestes du test de vigilance", () => {
+  it("compte une seule fois un toucher et une touche clavier arrivés ensemble", () => {
+    expect(memeGeste(1000, 1000)).toBe(true);
+    expect(memeGeste(1000, 1000 + ECART_MIN_GESTES_MS - 1)).toBe(true);
+    expect(memeGeste(1000, 1000 + ECART_MIN_GESTES_MS)).toBe(false);
+    expect(memeGeste(Number.NEGATIVE_INFINITY, 0)).toBe(false);
+  });
+});
+
 describe("affichage", () => {
-  it("donne l'heure locale en HH:MM", () => {
-    expect(heureLocale(new Date(2026, 11, 3, 7, 5))).toBe("07:05");
+  it("donne l'heure seule en HH:MM, dans le fuseau du téléphone par défaut", () => {
+    expect(formaterHorodatage(new Date(2026, 11, 3, 7, 5), { jour: false })).toBe("07:05");
+    expect(formaterHorodatage(new Date(2026, 11, 3, 7, 5))).toBe("03/12 à 07:05");
+  });
+
+  it("donne le jour et l'heure dans le fuseau demandé", () => {
+    const date = "2026-12-03T23:30:00.000Z";
+    expect(formaterHorodatage(date, { fuseau: "UTC" })).toBe("03/12 à 23:30");
+    expect(formaterHorodatage(date, { fuseau: "Africa/Windhoek" })).toBe("04/12 à 01:30");
+    expect(formaterHorodatage(date, { fuseau: "America/Montreal", jour: false })).toBe("18:30");
+  });
+
+  it("écrit minuit 00:00 et non 24:00", () => {
+    expect(formaterHorodatage("2026-12-03T00:05:00.000Z", { fuseau: "UTC" })).toBe("03/12 à 00:05");
   });
 });
 

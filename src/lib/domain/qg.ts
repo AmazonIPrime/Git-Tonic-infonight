@@ -19,6 +19,14 @@ export const NB_ESSAIS = 3;
 export const DELAI_MIN_MS = 2000;
 export const DELAI_MAX_MS = 6000;
 
+/**
+ * Deux appuis à moins de cet écart sont un seul geste (toucher et touche clavier arrivés ensemble) :
+ * personne ne réagit deux fois en 100 ms, et le signal n'arrive jamais avant DELAI_MIN_MS.
+ */
+export const ECART_MIN_GESTES_MS = 100;
+/** Touches du clavier qui valent un toucher dans le test de vigilance (valeurs de KeyboardEvent.key). */
+export const TOUCHES_REACTION: readonly string[] = [" ", "Enter"];
+
 /** Bornes d'une mesure acceptée par le serveur. */
 export const TEMPS_REACTION_MAX_MS = 60_000;
 export const ESSAIS_MAX = 10;
@@ -31,6 +39,14 @@ export const ANCIENNETE_MAX_TEST_MINUTES = 120;
 
 /** Le QG relit la base à cet intervalle, pour que l'alerte d'inactivité apparaisse sans action de personne. */
 export const INTERVALLE_RAFRAICHISSEMENT_QG_MS = 30_000;
+
+/** Alerte du QG : un bip court (Web Audio, sans fichier son) et une vibration, au passage en ALERTE. */
+export const FREQUENCE_BIP_HZ = 880;
+export const DUREE_BIP_S = 0.4;
+export const VOLUME_BIP = 0.3;
+export const MOTIF_VIBRATION_ALERTE: readonly number[] = [300, 150, 300];
+/** Tant que l'ALERTE dure et que l'opérateur n'a pas touché « Alerte vue », bip et vibration reviennent à cet intervalle. */
+export const RAPPEL_ALERTE_MS = 10_000;
 
 /** Accélération (hors gravité, m/s²) à partir de laquelle on parle de mouvement. */
 export const SEUIL_MOUVEMENT = 1.5;
@@ -71,6 +87,11 @@ export function mediane(valeurs: readonly number[]): number {
   const tries = [...valeurs].sort((a, b) => a - b);
   const milieu = Math.floor(tries.length / 2);
   return tries.length % 2 === 0 ? (tries[milieu - 1] + tries[milieu]) / 2 : tries[milieu];
+}
+
+/** Vrai si un appui à `maintenantMs` prolonge le geste compté à `precedentMs` (à ne pas compter deux fois). */
+export function memeGeste(precedentMs: number, maintenantMs: number): boolean {
+  return maintenantMs - precedentMs < ECART_MIN_GESTES_MS;
 }
 
 function rangTemps(medianeMs: number): number {
@@ -167,6 +188,27 @@ function constatVigilance(test: TestEnregistre | null, maintenant: Date): Consta
   return null;
 }
 
+/**
+ * Vrai seulement quand le statut entre en ALERTE par rapport au rendu précédent : pas à chaque
+ * rafraîchissement d'une alerte qui dure, ni à l'ouverture de la page (pas de rendu précédent).
+ */
+export function passeEnAlerte(precedent: Statut | null, actuel: Statut): boolean {
+  return precedent !== null && precedent !== "alerte" && actuel === "alerte";
+}
+
+/** Sonnerie à prévoir : tout de suite (entrée en ALERTE), puis toutes les `rappelMs` (null : silence). */
+export type PlanSonnerie = { immediate: boolean; rappelMs: number | null };
+
+/**
+ * Quand faire sonner le QG. En ALERTE non vue : un rappel toutes les RAPPEL_ALERTE_MS, et une sonnerie immédiate
+ * à l'entrée en ALERTE. Une alerte déjà en cours à l'ouverture de la page n'est pas vue pour autant : elle sonne
+ * au premier rappel. « Alerte vue » ne vaut que pour cette alerte : tout changement de statut l'efface.
+ */
+export function planifierSonnerie(precedent: Statut | null, actuel: Statut, vue: boolean): PlanSonnerie {
+  if (actuel !== "alerte" || vue) return { immediate: false, rappelMs: null };
+  return { immediate: passeEnAlerte(precedent, actuel), rappelMs: RAPPEL_ALERTE_MS };
+}
+
 /** État de l'explorateur vu du QG, à l'instant « maintenant ». */
 export function evaluerEtat(
   tests: readonly TestEnregistre[],
@@ -181,7 +223,24 @@ export function evaluerEtat(
   return { statut, dernierSigne, minutesDepuis, alertes: constats.map((c) => c.message) };
 }
 
-/** Heure locale du téléphone (HH:MM), pour confirmer un envoi à l'explorateur. */
-export function heureLocale(date: Date): string {
-  return date.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+export type OptionsHorodatage = {
+  /** Fuseau IANA (ex. « UTC ») ; absent, c'est celui du téléphone qui affiche. */
+  fuseau?: string;
+  /** Faux : l'heure seule (HH:MM). Vrai par défaut : « JJ/MM à HH:MM ». */
+  jour?: boolean;
+};
+
+/** Seule mise en forme des dates du QG : « 03/12 à 21:55 », ou « 21:55 » sans le jour, en français. */
+export function formaterHorodatage(date: Date | string, { fuseau, jour = true }: OptionsHorodatage = {}): string {
+  const parties = new Intl.DateTimeFormat("fr-FR", {
+    timeZone: fuseau,
+    day: "2-digit",
+    month: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(new Date(date));
+  const valeur = (type: Intl.DateTimeFormatPartTypes) => parties.find((p) => p.type === type)?.value ?? "";
+  const heure = `${valeur("hour")}:${valeur("minute")}`;
+  return jour ? `${valeur("day")}/${valeur("month")} à ${heure}` : heure;
 }

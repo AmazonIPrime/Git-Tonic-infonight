@@ -1,11 +1,13 @@
 import { render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { listerSignesVie, listerTests } from "@/lib/data/qg";
+import { formaterHorodatage } from "@/lib/domain/qg";
 import { ContenuQg } from "./contenu";
 
 vi.mock("next/server", () => ({ connection: vi.fn() }));
 vi.mock("@/lib/data/qg", () => ({ listerTests: vi.fn(), listerSignesVie: vi.fn() }));
 vi.mock("./activite", () => ({ Activite: () => null }));
+vi.mock("./alerte-sonore", () => ({ AlerteSonore: ({ statut }: { statut: string }) => <p>alerte sonore : {statut}</p> }));
 vi.mock("./bouton-bien-etre", () => ({ BoutonBienEtre: () => <button>Je vais bien</button> }));
 vi.mock("./rafraichisseur", () => ({ Rafraichisseur: () => <p>rafraîchissement automatique</p> }));
 vi.mock("./test-vigilance", () => ({ TestVigilance: () => null }));
@@ -41,16 +43,23 @@ describe("contenu de la page QG", () => {
     ]);
     await afficher();
     expect(screen.getByText("OK")).toBeInTheDocument();
-    expect(screen.getByText(/Dernier signe de vie : mouvement détecté le 03\/12 à 21:55 UTC, il y a 5 min/)).toBeInTheDocument();
-    expect(screen.getByText("03/12 à 21:30 UTC : 320 ms, 0 faux départ(s), vigilance bonne")).toBeInTheDocument();
-    expect(screen.getByText("03/12 à 21:55 UTC : mouvement détecté (2.4 m/s²)")).toBeInTheDocument();
-    expect(screen.getByText("03/12 à 21:50 UTC : « Je vais bien »")).toBeInTheDocument();
+    const ici = (date: string) => formaterHorodatage(`2026-12-03T${date}:00.000Z`);
+    expect(screen.getByText(/Dernier signe de vie/)).toHaveTextContent(
+      `Dernier signe de vie : mouvement détecté le ${ici("21:55")}, il y a 5 min.`,
+    );
+    expect(screen.getAllByRole("listitem").map((li) => li.textContent)).toEqual([
+      `${ici("21:30")} : 320 ms, 0 faux départ(s), vigilance bonne`,
+      `${ici("21:55")} : mouvement détecté (2.4 m/s²)`,
+      `${ici("21:50")} : « Je vais bien »`,
+    ]);
+    expect(screen.getAllByRole("time")[0]).toHaveAttribute("dateTime", "2026-12-03T21:55:00.000Z");
   });
 
   it("passe en alerte après une longue inactivité", async () => {
     vi.mocked(listerTests).mockReturnValue([{ id: 1, date: "2026-12-03T20:00:00.000Z", tempsMedianMs: 700, fauxDeparts: 2, niveau: "degradee" }]);
     await afficher();
     expect(screen.getByText("ALERTE")).toBeInTheDocument();
+    expect(screen.getByText("alerte sonore : alerte")).toBeInTheDocument();
     expect(screen.getByText("Aucun signe de vie depuis 120 min.")).toBeInTheDocument();
     expect(screen.getByText("Dernier test : vigilance dégradée.")).toBeInTheDocument();
   });
