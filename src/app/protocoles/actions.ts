@@ -2,7 +2,14 @@
 
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
-import { ajouterProtocole, enregistrerExecution, lireProtocole, modifierProtocole, supprimerProtocole } from "@/lib/data/protocoles";
+import {
+  ajouterProtocole,
+  archiverProtocole,
+  enregistrerExecution,
+  lireProtocole,
+  modifierProtocole,
+  supprimerProtocole,
+} from "@/lib/data/protocoles";
 import {
   conformiteGlobale,
   lireIdentifiant,
@@ -47,6 +54,7 @@ export async function executer(formData: FormData) {
   const id = lireIdentifiant(formData.get("protocole"));
   const protocole = id === null ? null : lireProtocole(id);
   if (!protocole) redirect("/protocoles");
+  if (protocole.archive) redirect(`/protocoles?protocole=${protocole.id}`);
   const resultats = validerExecution(Object.fromEntries(formData), protocole.etapes.length);
   if (!resultats) redirect(`/protocoles?protocole=${protocole.id}&erreur=execution`);
   enregistrerExecution({
@@ -57,6 +65,16 @@ export async function executer(formData: FormData) {
   });
   refresh();
   redirect(`/protocoles?protocole=${protocole.id}`);
+}
+
+/** archive = « oui » : range le protocole et revient à la liste ; sinon le remet en service et reste dessus. */
+export async function archiver(formData: FormData) {
+  const id = lireIdentifiant(formData.get("protocole"));
+  const archive = formData.get("archive") === "oui";
+  if (id === null) redirect("/protocoles");
+  archiverProtocole(id, archive);
+  refresh();
+  redirect(archive ? "/protocoles" : `/protocoles?protocole=${id}`);
 }
 
 export async function supprimer(formData: FormData) {

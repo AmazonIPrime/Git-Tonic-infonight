@@ -3,7 +3,7 @@ import { listerExecutions, listerProtocoles, lireProtocole } from "@/lib/data/pr
 import { lireIdentifiant } from "@/lib/domain/protocoles";
 import { DetailProtocole } from "./detail";
 import { FormulaireProtocole } from "./formulaire";
-import { ListeProtocoles } from "./liste";
+import { ListeProtocoles, ProtocolesArchives } from "./liste";
 
 /** Liste et création ; introuvable : le protocole demandé dans l'URL n'existe plus. */
 function VueListe({ introuvable }: Readonly<{ introuvable: boolean }>) {
@@ -11,9 +11,10 @@ function VueListe({ introuvable }: Readonly<{ introuvable: boolean }>) {
   return (
     <>
       {introuvable && <p role="alert">Ce protocole n&apos;existe plus.</p>}
-      <ListeProtocoles protocoles={protocoles} maintenant={new Date()} />
+      <ListeProtocoles protocoles={protocoles.filter((p) => !p.archive)} maintenant={new Date()} />
       {/* Une création réussie change la clé : le formulaire repart vide, sans le refus précédent. */}
       <FormulaireProtocole key={protocoles.length} />
+      <ProtocolesArchives protocoles={protocoles.filter((p) => p.archive)} />
     </>
   );
 }

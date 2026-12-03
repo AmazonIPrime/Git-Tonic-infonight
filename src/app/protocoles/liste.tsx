@@ -17,9 +17,10 @@ function dernierResultat(p: ProtocoleResume): string {
   return p.dernierConforme ? " Dernière exécution conforme." : " Dernière exécution NON CONFORME.";
 }
 
+/** protocoles : seulement ceux en service, les archivés n'entrent ni dans la liste ni dans le bandeau des retards. */
 export function ListeProtocoles({ protocoles, maintenant }: Readonly<{ protocoles: ProtocoleResume[]; maintenant: Date }>) {
   if (protocoles.length === 0) {
-    return <p>Aucun protocole pour l&apos;instant : crée le premier avec le formulaire ci-dessous.</p>;
+    return <p>Aucun protocole en service pour l&apos;instant : crée-en un avec le formulaire ci-dessous.</p>;
   }
   const tries = trierParEcheance(protocoles, maintenant);
   const urgents = tries.filter((p) => estUrgent(p.echeance)).length;
@@ -46,5 +47,28 @@ export function ListeProtocoles({ protocoles, maintenant }: Readonly<{ protocole
         ))}
       </ul>
     </section>
+  );
+}
+
+/** Protocoles archivés, repliés : on peut encore ouvrir leur historique et les réactiver. */
+export function ProtocolesArchives({ protocoles }: Readonly<{ protocoles: ProtocoleResume[] }>) {
+  if (protocoles.length === 0) return null;
+  return (
+    <details>
+      <summary className="text-lg font-bold">Archivés ({protocoles.length})</summary>
+      <ul className="mt-2 flex flex-col gap-3">
+        {protocoles.map((p) => (
+          <li key={p.id} className="rounded border p-3 opacity-70">
+            <p className="font-bold">{p.nom}</p>
+            <p>
+              {p.categorie}, {libellePeriodicite(p.periodiciteJours).toLowerCase()}.{dernierResultat(p)}
+            </p>
+            <Link href={`/protocoles?protocole=${p.id}`} className={`${BOUTON} mt-2 block text-center`}>
+              Voir {p.nom}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }

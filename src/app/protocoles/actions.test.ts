@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ajouterProtocole, enregistrerExecution, listerExecutions, listerProtocoles, lireProtocole } from "@/lib/data/protocoles";
 import { fermerDb } from "@/lib/db/connexion";
 import { VALEURS_VIDES } from "@/lib/domain/protocoles";
-import { creer, executer, modifier, supprimer } from "./actions";
+import { archiver, creer, executer, modifier, supprimer } from "./actions";
 
 vi.mock("next/cache", () => ({ refresh: vi.fn() }));
 vi.mock("next/navigation", () => ({
@@ -78,6 +78,18 @@ describe("actions des protocoles", () => {
     await redirigeVers(executer(formulaire({ protocole: String(id), "etat-0": "conforme" })), `/protocoles?protocole=${id}&erreur=execution`);
     for (const protocole of ["999", "abc"]) await redirigeVers(executer(formulaire({ protocole })), "/protocoles");
     expect(listerExecutions(id)).toHaveLength(1);
+  });
+
+  it("archive un protocole vers la liste et le réactive sur place, sans exécution pendant l'archivage", async () => {
+    const id = ajouterProtocole({ nom: "Camp", categorie: "camp", periodiciteJours: 1, etapes: [{ libelle: "Tour", critere: null }] }, creation);
+    await redirigeVers(archiver(formulaire({ protocole: String(id), archive: "oui" })), "/protocoles");
+    expect(lireProtocole(id)?.archive).toBe(true);
+    await redirigeVers(executer(formulaire({ protocole: String(id), "etat-0": "conforme" })), `/protocoles?protocole=${id}`);
+    expect(listerExecutions(id)).toEqual([]);
+    await redirigeVers(archiver(formulaire({ protocole: String(id), archive: "non" })), `/protocoles?protocole=${id}`);
+    expect(lireProtocole(id)?.archive).toBe(false);
+    await redirigeVers(archiver(formulaire({ protocole: "abc", archive: "oui" })), "/protocoles");
+    expect(lireProtocole(id)?.archive).toBe(false);
   });
 
   it("supprime un protocole puis revient à la liste", async () => {

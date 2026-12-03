@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ExecutionEnregistree, ProtocoleEnregistre } from "@/lib/data/protocoles";
 import { REMARQUE_MAX, formaterDate, libellePeriodicite } from "@/lib/domain/protocoles";
-import { executer, supprimer } from "./actions";
+import { archiver, executer, supprimer } from "./actions";
 import { BoutonEnvoi } from "./bouton-envoi";
 import { FormulaireProtocole } from "./formulaire";
 import { BOUTON, CHAMP } from "./styles";
@@ -34,6 +34,55 @@ function Historique({ executions }: Readonly<{ executions: ExecutionEnregistree[
   );
 }
 
+function FormulaireExecution({ protocole, erreur }: Readonly<{ protocole: ProtocoleEnregistre; erreur: boolean }>) {
+  return (
+    <form action={executer} className="flex flex-col gap-4">
+      <h2 className="text-xl font-bold">Exécuter le protocole</h2>
+      {erreur && <p role="alert">Coche « conforme » ou « non conforme » pour chaque étape.</p>}
+      <input type="hidden" name="protocole" value={protocole.id} />
+      {protocole.etapes.map((e, rang) => (
+        <fieldset key={e.id} className="flex flex-col gap-2 rounded border p-3">
+          <legend className="font-bold">
+            {rang + 1}. {e.libelle}
+          </legend>
+          {e.critere && <p>Critère : {e.critere}</p>}
+          <div className="flex gap-2">
+            <label className={CHOIX}>
+              <input type="radio" name={`etat-${rang}`} value="conforme" required /> Conforme
+            </label>
+            <label className={CHOIX}>
+              <input type="radio" name={`etat-${rang}`} value="non_conforme" /> Non conforme
+            </label>
+          </div>
+          <label>
+            Remarque (facultative)
+            <input className={CHAMP} name={`remarque-${rang}`} maxLength={REMARQUE_MAX} />
+          </label>
+        </fieldset>
+      ))}
+      <BoutonEnvoi enCours="Enregistrement…">Enregistrer l&apos;exécution</BoutonEnvoi>
+    </form>
+  );
+}
+
+/** Archiver range le protocole (hors liste et hors retards) ; réactiver le remet en service. */
+function FormulaireArchivage({ protocole }: Readonly<{ protocole: ProtocoleEnregistre }>) {
+  return (
+    <form action={archiver} className="flex flex-col gap-2">
+      <input type="hidden" name="protocole" value={protocole.id} />
+      <input type="hidden" name="archive" value={protocole.archive ? "non" : "oui"} />
+      {protocole.archive ? (
+        <BoutonEnvoi enCours="Réactivation…">Réactiver ce protocole</BoutonEnvoi>
+      ) : (
+        <>
+          <p>Plus besoin de ce protocole ? Archivé, il sort de la liste et des retards ; son historique reste consultable.</p>
+          <BoutonEnvoi enCours="Archivage…">Archiver ce protocole</BoutonEnvoi>
+        </>
+      )}
+    </form>
+  );
+}
+
 type Proprietes = { protocole: ProtocoleEnregistre; executions: ExecutionEnregistree[]; erreur: boolean };
 
 export function DetailProtocole({ protocole, executions, erreur }: Readonly<Proprietes>) {
@@ -47,44 +96,29 @@ export function DetailProtocole({ protocole, executions, erreur }: Readonly<Prop
         <p>
           {protocole.categorie}, {libellePeriodicite(protocole.periodiciteJours).toLowerCase()}.
         </p>
+        {protocole.archive && <p className="font-bold">Protocole archivé : il n&apos;est plus à exécuter.</p>}
       </section>
 
-      <form action={executer} className="flex flex-col gap-4">
-        <h2 className="text-xl font-bold">Exécuter le protocole</h2>
-        {erreur && <p role="alert">Coche « conforme » ou « non conforme » pour chaque étape.</p>}
-        <input type="hidden" name="protocole" value={protocole.id} />
-        {protocole.etapes.map((e, rang) => (
-          <fieldset key={e.id} className="flex flex-col gap-2 rounded border p-3">
-            <legend className="font-bold">
-              {rang + 1}. {e.libelle}
-            </legend>
-            {e.critere && <p>Critère : {e.critere}</p>}
-            <div className="flex gap-2">
-              <label className={CHOIX}>
-                <input type="radio" name={`etat-${rang}`} value="conforme" required /> Conforme
-              </label>
-              <label className={CHOIX}>
-                <input type="radio" name={`etat-${rang}`} value="non_conforme" /> Non conforme
-              </label>
-            </div>
-            <label>
-              Remarque (facultative)
-              <input className={CHAMP} name={`remarque-${rang}`} maxLength={REMARQUE_MAX} />
-            </label>
-          </fieldset>
-        ))}
-        <BoutonEnvoi enCours="Enregistrement…">Enregistrer l&apos;exécution</BoutonEnvoi>
-      </form>
+      {protocole.archive ? <FormulaireArchivage protocole={protocole} /> : <FormulaireExecution protocole={protocole} erreur={erreur} />}
 
       <Historique executions={executions} />
 
-      <details>
-        <summary>Modifier ce protocole</summary>
-        <p className="my-2">
-          Une étape retirée ou retouchée qui a déjà été exécutée est archivée : l&apos;historique garde son libellé d&apos;origine.
-        </p>
-        <FormulaireProtocole protocole={protocole} />
-      </details>
+      {!protocole.archive && (
+        <>
+          <details>
+            <summary>Modifier ce protocole</summary>
+            <p className="my-2">
+              Une étape retirée ou retouchée qui a déjà été exécutée est archivée : l&apos;historique garde son libellé
+              d&apos;origine.
+            </p>
+            <FormulaireProtocole protocole={protocole} />
+          </details>
+          <details>
+            <summary>Archiver ce protocole</summary>
+            <FormulaireArchivage protocole={protocole} />
+          </details>
+        </>
+      )}
 
       <details>
         <summary>Supprimer ce protocole et son historique</summary>

@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { ProtocoleResume } from "@/lib/data/protocoles";
-import { ListeProtocoles } from "./liste";
+import { ListeProtocoles, ProtocolesArchives } from "./liste";
 
 const maintenant = new Date("2026-12-03T21:00:00Z");
 const resume: ProtocoleResume = {
@@ -19,7 +19,7 @@ const resume: ProtocoleResume = {
 describe("liste des protocoles", () => {
   it("invite à créer le premier protocole", () => {
     render(<ListeProtocoles protocoles={[]} maintenant={maintenant} />);
-    expect(screen.getByText(/Aucun protocole pour l'instant/)).toBeInTheDocument();
+    expect(screen.getByText(/Aucun protocole en service pour l'instant/)).toBeInTheDocument();
   });
 
   it("met les retards en haut et les signale", () => {
@@ -56,5 +56,14 @@ describe("liste des protocoles", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("2 protocoles en retard ou à refaire");
     expect(screen.getByText("EN RETARD de 13 jours (dû le 2026-11-20)")).toBeInTheDocument();
     expect(screen.getByText("À REFAIRE : dernière exécution non conforme")).toBeInTheDocument();
+  });
+
+  it("range les archivés dans une section repliée qui ouvre leur historique", () => {
+    const { container, rerender } = render(<ProtocolesArchives protocoles={[]} />);
+    expect(container).toBeEmptyDOMElement();
+    rerender(<ProtocolesArchives protocoles={[{ ...resume, archive: true }]} />);
+    expect(screen.getByText("Archivés (1)").tagName).toBe("SUMMARY");
+    expect(screen.getByRole("link", { name: "Voir Panneaux" })).toHaveAttribute("href", "/protocoles?protocole=1");
+    expect(screen.getByText(/Dernière exécution conforme/)).toBeInTheDocument();
   });
 });

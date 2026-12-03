@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { ProtocoleEnregistre } from "@/lib/data/protocoles";
 import { DetailProtocole } from "./detail";
 
-vi.mock("./actions", () => ({ creer: vi.fn(), modifier: vi.fn(), executer: vi.fn(), supprimer: vi.fn() }));
+vi.mock("./actions", () => ({ creer: vi.fn(), modifier: vi.fn(), executer: vi.fn(), archiver: vi.fn(), supprimer: vi.fn() }));
 
 const protocole: ProtocoleEnregistre = {
   id: 4,
@@ -55,5 +55,22 @@ describe("détail d'un protocole", () => {
     expect(screen.getByText("2026-12-03 08:15 UTC", { exact: false })).toBeInTheDocument();
     expect(screen.getByText("Mesurer la tension : 11,2 V")).toBeInTheDocument();
     expect(screen.getByText("Nettoyer").tagName).toBe("LI");
+  });
+
+  it("propose d'archiver un protocole en service", () => {
+    render(<DetailProtocole protocole={protocole} executions={[]} erreur={false} />);
+    expect(screen.getByRole("button", { name: "Archiver ce protocole" })).toBeInTheDocument();
+    expect(screen.queryByText(/Protocole archivé/)).not.toBeInTheDocument();
+  });
+
+  it("montre l'historique d'un protocole archivé et propose de le réactiver, sans l'exécuter ni le modifier", () => {
+    const executions = [{ id: 1, date: "2026-12-01T08:00:00.000Z", conforme: true, nonConformes: [] }];
+    render(<DetailProtocole protocole={{ ...protocole, archive: true }} executions={executions} erreur={false} />);
+    expect(screen.getByText(/Protocole archivé/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Réactiver ce protocole" })).toBeInTheDocument();
+    expect(screen.getByText("CONFORME")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Enregistrer l'exécution" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Modifier ce protocole")).not.toBeInTheDocument();
+    expect(screen.getByText("Supprimer ce protocole et son historique")).toBeInTheDocument();
   });
 });
