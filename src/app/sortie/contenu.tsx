@@ -1,5 +1,6 @@
 import { connection } from "next/server";
 import { ControlePaquetage } from "@/defis/data-detective/controle-paquetage";
+import { TirageVerifications } from "@/defis/ux/tirage-verifications";
 import { listerEquipements, type EquipementEnregistre } from "@/lib/data/sortie";
 import { CATEGORIES, DIFFICULTES, DUREE_MAX_HEURES, evaluerPaquetage, lireSortie } from "@/lib/domain/sortie";
 import { ajouter, supprimer } from "./actions";
@@ -49,6 +50,8 @@ export async function ContenuSortie({ searchParams }: Readonly<{ searchParams: P
       </form>
 
       <Verdict equipements={equipements} heures={heures} difficulte={difficulte} />
+
+      <TirageVerifications searchParams={searchParams} />
 
       <ControlePaquetage searchParams={searchParams} />
 
