@@ -1,0 +1,19 @@
+# Lancé UNIQUEMENT par le job « deployer » de la CI (branche main). Jamais à la main.
+name: ndi-app
+services:
+  app:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    image: ndi-app:latest
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    env_file:
+      - path: .env.prod
+        required: false
+    volumes:
+      - donnees:/app/data
+    mem_limit: 1g
+volumes:
+  donnees:

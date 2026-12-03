@@ -1,0 +1,105 @@
+# CI racine (pôle Cœur). Les jobs propres à un défi vont dans ci/defis/<defi>.yml, pas ici.
+# Voir REGLES.md, section « Pipeline ».
+
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS
+      when: never
+    - if: $CI_COMMIT_BRANCH
+
+include:
+  - local: ci/defis/*.yml
+
+stages: [verifier, construire, deployer]
+
+default:
+  image: node:22-alpine
+  interruptible: true
+
+variables:
+  npm_config_cache: $CI_PROJECT_DIR/.npm
+  NEXT_TELEMETRY_DISABLED: "1"
+
+.npm:
+  cache:
+    key:
+      files: [package-lock.json]
+    paths: [.npm/]
+  before_script:
+    - npm ci --prefer-offline --no-audit --no-fund
+
+lint:
+  extends: .npm
+  stage: verifier
+  script:
+    - npm run lint
+    - npm run typecheck
+
+tests:
+  extends: .npm
+  stage: verifier
+  script:
+    # Seuil 60 % = palier qui rapporte les 10 pts couverture du défi TPS.
+    - npm test -- --coverage --coverage.reporter=text-summary --coverage.reporter=cobertura --coverage.thresholds.lines=60
+  coverage: '/Lines\s*:\s*(\d+(?:\.\d+)?)%/'
+  artifacts:
+    when: always
+    reports:
+      coverage_report:
+        coverage_format: cobertura
+        path: coverage/cobertura-coverage.xml
+
+audit:
+  stage: verifier
+  script:
+    - npm audit --audit-level=high
+
+# Le fichier d'appel Toyota (.github/workflows) est figé : toute modification disqualifie l'équipe.
+gel-toyota:
+  stage: verifier
+  image: alpine:3
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes:
+        paths: [".github/**/*"]
+        compare_to: refs/heads/main
+  script:
+    - |
+      if echo ",$CI_MERGE_REQUEST_LABELS," | grep -q ",toyota-ok,"; then
+        echo "Label toyota-ok posé par le responsable TPS : modification acceptée."
+        exit 0
+      fi
+      echo "Cette MR touche .github/ : le fichier Toyota est figé."
+      echo "Ajout initial validé par le responsable TPS ? Poser le label toyota-ok puis relancer."
+      exit 1
+
+build:
+  extends: .npm
+  stage: construire
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  script:
+    - npm run build
+
+deployer:
+  stage: deployer
+  image: docker:27-cli
+  resource_group: production
+  interruptible: false
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  script:
+    - if [ -n "$APP_ENV_FILE" ]; then cp "$APP_ENV_FILE" deploy/.env.prod; fi
+    - docker compose -f deploy/docker-compose.yml up -d --build --remove-orphans
+    - docker image prune -f
+    - |
+      for i in $(seq 1 30); do
+        if wget -qO- "http://172.17.0.1:3000/api/health"; then echo; echo "Déployé."; exit 0; fi
+        sleep 2
+      done
+      docker compose -f deploy/docker-compose.yml logs --tail 50
+      exit 1
+  environment:
+    name: production
+    url: $APP_URL
