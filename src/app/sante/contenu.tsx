@@ -79,7 +79,7 @@ export async function ContenuSante({ searchParams }: Readonly<{ searchParams: Pa
     <div className="mt-4 flex max-w-md flex-col gap-8">
       <BlocRisque risque={risque} />
       {meteo ? <BlocConditions meteo={meteo} aujourdhui={aujourdhui} /> : <SansConditions position={position !== null} />}
-      <FormulaireConstantes erreur={erreur === "saisie"} />
+      <FormulaireConstantes erreur={erreur === "saisie"} position={position} />
       <HistoriqueConstantes historique={historique} />
     </div>
   );

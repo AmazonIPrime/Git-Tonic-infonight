@@ -1,5 +1,7 @@
+import type { Position } from "@/lib/domain/cockpit";
 import { BORNES, LIBELLES_SYMPTOMES, SYMPTOMES, type ConstantesDatees } from "@/lib/domain/sante";
 import { enregistrer } from "./actions";
+import { BoutonEnvoi } from "./bouton-envoi";
 
 const CHAMP = "block w-full rounded border p-3 bg-background";
 
@@ -8,11 +10,17 @@ export function dateLisible(iso: string): string {
   return `${iso.slice(0, 16).replace("T", " ")} UTC`;
 }
 
-export function FormulaireConstantes({ erreur }: Readonly<{ erreur: boolean }>) {
+export function FormulaireConstantes({ erreur, position }: Readonly<{ erreur: boolean; position: Position | null }>) {
   const { frequenceCardiaque: fc, eauLitres: eau } = BORNES;
   return (
     <form action={enregistrer} className="flex flex-col gap-3">
       <h2 className="text-xl font-bold">Saisir mes constantes</h2>
+      {position && (
+        <>
+          <input type="hidden" name="lat" value={position.lat} />
+          <input type="hidden" name="lon" value={position.lon} />
+        </>
+      )}
       {erreur && (
         <p role="alert">
           Saisie invalide : fréquence cardiaque entière de {fc.min} à {fc.max} bpm, eau de {eau.min} à {eau.max} L.
@@ -34,7 +42,7 @@ export function FormulaireConstantes({ erreur }: Readonly<{ erreur: boolean }>) 
           </label>
         ))}
       </fieldset>
-      <button className="rounded border-2 px-4 py-4 text-xl font-bold">Enregistrer</button>
+      <BoutonEnvoi texte="Enregistrer" />
     </form>
   );
 }

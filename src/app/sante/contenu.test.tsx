@@ -37,6 +37,7 @@ describe("contenu de la page santé", () => {
     expect(screen.queryByText(/Départ possible/)).not.toBeInTheDocument();
     expect(screen.getByText(/Météo du jour/)).toBeInTheDocument();
     expect(screen.getByText("Aucune constante saisie.")).toBeInTheDocument();
+    expect(document.querySelector('input[name="lat"]')).toBeNull();
   });
 
   it("signale une météo injoignable et une saisie refusée", async () => {
@@ -44,6 +45,8 @@ describe("contenu de la page santé", () => {
     expect(obtenirConditions).toHaveBeenCalledWith({ lat: -24.7, lon: 15.4 });
     const alertes = screen.getAllByRole("alert").map((a) => a.textContent);
     expect(alertes).toEqual([expect.stringMatching(/aucun relevé/), expect.stringMatching(/Saisie invalide/)]);
+    expect(document.querySelector('input[name="lat"]')).toHaveValue("-24.7");
+    expect(document.querySelector('input[name="lon"]')).toHaveValue("15.4");
   });
 
   it("demande de reporter le départ et expose la règle", async () => {
