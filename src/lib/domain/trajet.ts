@@ -51,7 +51,7 @@ export type Troncon = {
  * (charge du sac, sable...) : 1 = vitesse de Tobler telle quelle.
  */
 export function troncons(points: readonly PointTrajet[], facteurVitesse = 1): Troncon[] {
-  if (!(facteurVitesse > 0)) throw new RangeError("Le facteur de vitesse doit être strictement positif.");
+  if (!Number.isFinite(facteurVitesse) || facteurVitesse <= 0) throw new RangeError("Le facteur de vitesse doit être strictement positif.");
   const resultat: Troncon[] = [];
   for (let i = 1; i < points.length; i++) {
     const depart = points[i - 1];

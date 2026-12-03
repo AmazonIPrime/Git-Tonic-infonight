@@ -49,6 +49,7 @@ describe("troncons", () => {
   });
   it("refuse un facteur nul", () => {
     expect(() => troncons([p(0, 0), p(1, 0)], 0)).toThrow(RangeError);
+    expect(() => troncons([p(0, 0), p(1, 0)], Number.NaN)).toThrow(RangeError);
   });
 });
 
