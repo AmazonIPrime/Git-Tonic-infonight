@@ -2,7 +2,11 @@ import { Icone, type NomIcone } from "./icones";
 
 export type OptionBascule<T extends string> = { valeur: T; nom: string; icone?: NomIcone };
 
-/** Contrôle segmenté pleine largeur (segments égaux, jamais coupés sur deux rangées serrées) : un seul choix pressé, en aplat matcha pour se lire au soleil. */
+/**
+ * Contrôle segmenté pleine largeur : une seule rangée de segments égaux (grille à colonnes égales), un seul choix pressé,
+ * en aplat matcha pour se lire au soleil. Sur un écran étroit, l'icône s'efface et un libellé trop long passe sur deux lignes
+ * dans son segment, plutôt que d'empiler les segments.
+ */
 export function GroupeBascule<T extends string>({
   libelle,
   options,
@@ -10,16 +14,16 @@ export function GroupeBascule<T extends string>({
   surChoix,
 }: Readonly<{ libelle: string; options: readonly OptionBascule<T>[]; valeur: T; surChoix: (v: T) => void }>) {
   return (
-    <div role="group" aria-label={libelle} className="flex w-full flex-wrap gap-1 rounded-xl bg-creux p-1">
+    <div role="group" aria-label={libelle} className="grid w-full auto-cols-fr grid-flow-col gap-1 rounded-xl bg-creux p-1">
       {options.map((o) => (
         <button
           key={o.valeur}
           type="button"
           aria-pressed={o.valeur === valeur}
           onClick={() => surChoix(o.valeur)}
-          className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-transparent px-3.5 text-base font-medium text-encre-2 hover:bg-surface hover:text-encre aria-pressed:bg-matcha-800 aria-pressed:text-sur-accent"
+          className="inline-flex min-h-11 min-w-0 items-center justify-center gap-2 rounded-lg bg-transparent px-2.5 py-1.5 text-center text-base leading-tight font-medium text-encre-2 transition-colors hover:bg-surface hover:text-encre aria-pressed:bg-matcha-800 aria-pressed:text-sur-accent sm:px-3.5"
         >
-          {o.icone && <Icone nom={o.icone} />}
+          {o.icone && <Icone nom={o.icone} className="shrink-0 max-sm:hidden" />}
           {o.nom}
         </button>
       ))}
