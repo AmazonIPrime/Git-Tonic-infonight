@@ -1,3 +1,9 @@
+# Consignes agents
+
+**Avant toute action Git (branche, commit, push, MR, merge) ou toute modification de CI/déploiement, lis et applique [REGLES.md](REGLES.md). Il fait foi.**
+
+Résumé : jamais de push ni de merge forcé sur `main`, branche `<pôle>/<type>-<sujet>`, petits commits réguliers avec tests, MR + pipeline verte + 1 approbation, déploiement uniquement par la pipeline, `.github/workflows/` figé, reste dans le périmètre de ton pôle.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know
