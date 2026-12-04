@@ -4,6 +4,7 @@ import { listerEquipements } from "@/lib/data/sortie";
 import { fermerDb, getDb } from "@/lib/db/connexion";
 import { erreursArguments } from "./arguments";
 import { AVERTISSEMENT, ErreurOutil, OUTILS } from "./outils";
+import { FENETRE_CONFIRMATION_MS } from "./securite";
 
 const contexte = { jeton: "jeton-de-test-assez-long" };
 
@@ -45,6 +46,21 @@ describe("outils MCP", () => {
       await expect(appeler("ajouter_equipement", args)).rejects.toThrow(/Confirmation refusée/);
     }
     expect(listerEquipements()).toHaveLength(0);
+  });
+
+  it("refuse une confirmation donnée plus de 10 minutes après l'aperçu", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const { codeConfirmation, validite } = await appeler("ajouter_equipement", radio);
+      expect(validite).toBe("5 minutes au moins");
+      vi.advanceTimersByTime(2 * FENETRE_CONFIRMATION_MS);
+      await expect(
+        appeler("ajouter_equipement", { ...radio, confirmer: true, codeConfirmation }),
+      ).rejects.toThrow(/expiré/);
+      expect(listerEquipements()).toHaveLength(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it.each([
