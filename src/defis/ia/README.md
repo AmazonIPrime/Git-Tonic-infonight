@@ -3,6 +3,12 @@
 Le serveur MCP fait partie du site : même application Next.js, même base, mêmes règles de calcul (`src/lib/domain`, `src/lib/data`).
 Point d'entrée : `POST <URL_DU_SITE>/api/mcp` (transport « Streamable HTTP » sans état, réponses JSON).
 
+`<URL_DU_SITE>` vaut :
+
+- **en prod** : `https://hackathon.taild7512b.ts.net` (HTTPS sur le tailnet de l'équipe). Toujours cette adresse HTTPS, jamais
+  `http://<IP>:3000` : le jeton circule dans un en-tête et partirait en clair ;
+- **en local** : `http://localhost:3000` (après `npm run dev`).
+
 ## Outils
 
 | Outil | Rôle | Arguments |
