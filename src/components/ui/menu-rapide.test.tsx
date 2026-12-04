@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { CHANTIERS } from "@/components/navigation";
 import { MenuRapide } from "./menu-rapide";
 
@@ -11,6 +11,8 @@ beforeAll(() => {
   HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
     this.setAttribute("open", "");
   };
+  // Ni la capture du pointeur.
+  HTMLElement.prototype.setPointerCapture = vi.fn();
   HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
     if (!this.open) return;
     this.removeAttribute("open");
@@ -195,5 +197,133 @@ describe("MenuRapide", () => {
     dialogue().addEventListener("close", fermeture);
     fireEvent.click(dialogue());
     expect(fermeture).not.toHaveBeenCalled();
+  });
+});
+
+describe("MenuRapide au doigt", () => {
+  // Horloge lente (200 ms par évènement) : seul l'écart compte ; la vitesse a son propre test.
+  let horloge = 0;
+  beforeEach(() => {
+    horloge = 0;
+    vi.spyOn(performance, "now").mockImplementation(() => (horloge += 200));
+  });
+  afterEach(() => vi.restoreAllMocks());
+  const evt = (el: Element, type: "pointerDown" | "pointerMove" | "pointerUp" | "pointerCancel", x: number, y: number) =>
+    fireEvent[type](el, { clientX: x, clientY: y, pointerId: 1, button: 0 });
+  /** Glissement simulé : pose, un mouvement jusqu'au point, relâchement ; renvoie les positions intermédiaires. */
+  function glisser(el: Element, de: [number, number], vers: [number, number], lever = true) {
+    evt(el, "pointerDown", ...de);
+    evt(el, "pointerMove", ...vers);
+    if (lever) evt(el, "pointerUp", ...vers);
+  }
+
+  it("se ferme en glissant vers la droite, la boîte suivant le doigt", () => {
+    chemin = "/trajet";
+    render(<MenuRapide />);
+    ouvrir();
+    evt(dialogue(), "pointerDown", 100, 100);
+    evt(dialogue(), "pointerMove", 130, 102);
+    expect(dialogue().style.translate).toBe("30px 0px");
+    expect(dialogue().style.transition).toBe("none");
+    evt(dialogue(), "pointerMove", 190, 104);
+    evt(dialogue(), "pointerUp", 190, 104);
+    attendreFerme();
+    // Le fondu se joue là où le doigt a laissé la boîte.
+    expect(dialogue().style.translate).toBe("90px 0px");
+    expect(dialogue().style.transition).not.toBe("none");
+  });
+
+  it("se ferme en glissant vers le haut", () => {
+    chemin = "/trajet";
+    render(<MenuRapide />);
+    ouvrir();
+    glisser(dialogue(), [100, 200], [102, 120]);
+    attendreFerme();
+    expect(dialogue().style.translate).toBe("0px -80px");
+  });
+
+  it("revient à sa place, sans se fermer, si le glissement est trop court", () => {
+    chemin = "/trajet";
+    render(<MenuRapide />);
+    ouvrir();
+    glisser(dialogue(), [100, 200], [126, 202]);
+    expect(dialogue().open).toBe(true);
+    expect(dialogue().style.translate).toBe("");
+  });
+
+  it("ne bouge pas vers la gauche ni vers le bas, et un toucher sur un lien reste un clic", () => {
+    chemin = "/trajet";
+    render(<MenuRapide />);
+    ouvrir();
+    glisser(dialogue(), [100, 100], [20, 102]);
+    glisser(dialogue(), [100, 100], [102, 190]);
+    expect(dialogue().open).toBe(true);
+    expect(dialogue().style.translate).toBe("");
+    const lien = screen.getAllByRole("link")[1];
+    toucher(lien);
+    evt(lien, "pointerDown", 10, 10);
+    evt(lien, "pointerUp", 10, 10);
+    fireEvent.click(lien);
+    attendreFerme();
+  });
+
+  it("revient à sa place quand le système reprend le geste", () => {
+    chemin = "/trajet";
+    render(<MenuRapide />);
+    ouvrir();
+    evt(dialogue(), "pointerDown", 100, 100);
+    evt(dialogue(), "pointerMove", 160, 100);
+    expect(dialogue().style.translate).toBe("60px 0px");
+    evt(dialogue(), "pointerCancel", 160, 100);
+    expect(dialogue().style.translate).toBe("");
+    expect(dialogue().open).toBe(true);
+  });
+
+  it("se rouvre à sa place après une fermeture au glissement", () => {
+    chemin = "/trajet";
+    render(<MenuRapide />);
+    ouvrir();
+    glisser(dialogue(), [100, 100], [200, 100]);
+    attendreFerme();
+    ouvrir();
+    expect(dialogue().style.translate).toBe("");
+  });
+
+  it("garde le défilement vertical quand la boîte défile, et le glissement vers le haut quand elle tient", () => {
+    chemin = "/trajet";
+    render(<MenuRapide />);
+    ouvrir();
+    expect(dialogue()).toHaveClass("touch-none");
+    fireEvent.click(screen.getByRole("button", { name: "Fermer le menu" }));
+    vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(900);
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(300);
+    ouvrir();
+    expect(dialogue()).toHaveClass("touch-pan-y");
+  });
+
+  it("se ferme aussi sur un coup de pouce court mais vif", () => {
+    chemin = "/trajet";
+    render(<MenuRapide />);
+    ouvrir();
+    vi.spyOn(performance, "now").mockImplementation(() => (horloge += 5));
+    glisser(dialogue(), [100, 100], [130, 100]);
+    attendreFerme();
+  });
+
+  it("s'ouvre par un glissement vers la gauche depuis le bord droit, téléphone seulement", () => {
+    chemin = "/trajet";
+    render(<MenuRapide />);
+    const bord = screen.getByTestId("bord-menu");
+    expect(bord).toHaveAttribute("aria-hidden", "true");
+    expect(bord).toHaveClass("md:hidden");
+    glisser(bord, [388, 300], [370, 302]);
+    expect(dialogue().open).toBe(false);
+    glisser(bord, [388, 300], [388, 380]);
+    glisser(bord, [388, 300], [400, 300]);
+    expect(dialogue().open).toBe(false);
+    glisser(bord, [388, 300], [330, 304]);
+    expect(dialogue().open).toBe(true);
+    // Ouvert, la zone du bord disparaît : le menu a la main.
+    expect(screen.queryByTestId("bord-menu")).toBeNull();
   });
 });

@@ -3,8 +3,10 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { flushSync } from "react-dom";
 import { ACCUEIL, CARTE, CHANTIERS, routeCourante, type EntreeNavigation } from "@/components/navigation";
 import { cx } from "./classes";
+import { gesteAbouti, useGeste } from "./geste";
 import { Icone } from "./icones";
 import { BoutonTheme } from "./theme";
 
@@ -46,6 +48,11 @@ const TRAIT =
   "absolute left-0 h-[1.5px] w-full rounded-full bg-current transition-[translate,rotate,scale,opacity] duration-130 ease-(--ease-sortie) [transition-delay:120ms,0ms,120ms,120ms] group-aria-expanded:[transition-delay:0ms,120ms,0ms,0ms] motion-reduce:delay-0!";
 const FILET = "mx-3 my-1.5 border-ligne";
 
+/** Distance (px) au-delà de laquelle un glissement ferme le menu, ou l'ouvre depuis le bord droit. */
+const SEUIL_GLISSEMENT = 56;
+const SEUIL_OUVERTURE = 40;
+type SensFermeture = "haut" | "droite";
+
 /** Rang dans la cascade (décalage de 22 ms par entrée, annulé si l'animation est réduite). */
 function retard(i: number): CSSProperties {
   return { "--rang": i } as CSSProperties;
@@ -74,6 +81,11 @@ export function MenuRapide({ iconeSeule = false }: Readonly<{ iconeSeule?: boole
   const declencheur = useRef<HTMLButtonElement>(null);
   const [ouvert, setOuvert] = useState(false);
   const [ancre, setAncre] = useState<CSSProperties>();
+  /** Déplacement de la boîte sous le doigt pendant un glissement de fermeture (`suit` : le doigt est encore posé) ; null au repos. */
+  const [glisse, setGlisse] = useState<{ x: number; y: number; suit: boolean } | null>(null);
+  /** La boîte défile : elle garde alors le défilement vertical du doigt, seul le glissement vers la droite la ferme. */
+  const [defile, setDefile] = useState(false);
+  const sens = useRef<SensFermeture>("droite");
   const chemin = usePathname();
   /** Page courante : accueil, carte ou route de chantier (ou sous-route) ; aucune sur une page inconnue (404). */
   const courante = routeCourante(chemin);
@@ -113,13 +125,45 @@ export function MenuRapide({ iconeSeule = false }: Readonly<{ iconeSeule?: boole
     if (ref.current?.open) ref.current.close();
   }
 
+  // Fermeture au glissement : vers le haut ou vers la droite, la boîte suit le doigt puis part ou revient.
+  const fermeture = useGeste({
+    reconnait: (dx, dy) => {
+      if (Math.abs(dx) > Math.abs(dy)) sens.current = "droite";
+      else sens.current = "haut";
+      return sens.current === "droite" ? dx > 0 : dy < 0;
+    },
+    suivi: (dx, dy) => setGlisse(sens.current === "droite" ? { x: Math.max(0, dx), y: 0, suit: true } : { x: 0, y: Math.min(0, dy), suit: true }),
+    fin: (dx, dy, vx, vy) => {
+      const droite = sens.current === "droite";
+      if (gesteAbouti(droite ? dx : -dy, droite ? vx : -vy, SEUIL_GLISSEMENT)) {
+        // La boîte part du point où le doigt l'a laissée : le fondu de fermeture se joue à cet endroit.
+        setGlisse((g) => g && { ...g, suit: false });
+        fermer();
+      } else setGlisse(null);
+    },
+    annule: () => setGlisse(null),
+  });
+
+  // Ouverture au glissement depuis le bord droit de l'écran (téléphone) : vers la gauche.
+  const ouverture = useGeste({
+    reconnait: (dx, dy) => dx < 0 && Math.abs(dx) > Math.abs(dy),
+    suivi: () => undefined,
+    fin: (dx, _dy, vx) => {
+      if (gesteAbouti(-dx, -vx, SEUIL_OUVERTURE)) ouvrir();
+    },
+    annule: () => undefined,
+  });
+
   function ouvrir() {
     const d = ref.current;
     if (!d) return;
+    // Remise en place avant l'affichage (boîte encore cachée) : l'ouverture ne part pas d'un glissement précédent.
+    flushSync(() => setGlisse(null));
     d.showModal();
     // Mesure après showModal : la boîte est mise en page, son bloc conteneur est connu (origine en haut à droite :
     // l'échelle de départ ne déplace pas son bord droit).
     setAncre(mesurer());
+    setDefile(d.scrollHeight > d.clientHeight);
     setOuvert(true);
     d.querySelector<HTMLElement>("a")?.focus();
   }
@@ -165,8 +209,12 @@ export function MenuRapide({ iconeSeule = false }: Readonly<{ iconeSeule?: boole
             if (!dedans || r.width === 0) fermer();
           }
         }}
-        style={ancre}
-        className={PANNEAU}
+        style={{
+          ...ancre,
+          ...(glisse && { translate: `${glisse.x}px ${glisse.y}px`, ...(glisse.suit && { transition: "none" }) }),
+        }}
+        className={cx(PANNEAU, defile ? "touch-pan-y" : "touch-none")}
+        {...fermeture.poignees}
       >
         <nav aria-label="Navigation principale">
           <ul>
@@ -185,6 +233,15 @@ export function MenuRapide({ iconeSeule = false }: Readonly<{ iconeSeule?: boole
           <BoutonTheme />
         </div>
       </dialog>
+      {/* Bord droit de l'écran, sous la barre : un glissement vers la gauche ouvre le menu (téléphone seulement). */}
+      {!ouvert && (
+        <div
+          aria-hidden="true"
+          data-testid="bord-menu"
+          className="fixed top-(--hauteur-barre) right-0 bottom-0 z-45 w-3 touch-pan-y md:hidden"
+          {...ouverture.poignees}
+        />
+      )}
     </>
   );
 }
