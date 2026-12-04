@@ -137,11 +137,12 @@ describe("télé-assistance globale du téléphone", () => {
     expect(screen.getByRole("link", { name: /Télé-assistance en pause jusqu'à/ })).toBeInTheDocument();
   });
 
-  it("reprend l'ancienne surveillance active d'un téléphone déjà réglé", async () => {
+  it("ne s'allume pas sur la seule ancienne surveillance active (cliquée jadis sur l'écran du QG)", async () => {
     localStorage.setItem(CLE_SURVEILLANCE, "oui");
     render(<Teleassistance />);
-    await laisserTourner();
-    expect(battements()).toHaveLength(1);
+    await laisserTourner(CADENCE_BATTEMENT.intervalleMs);
+    expect(battements()).toEqual([]);
+    expect(screen.getByRole("link", { name: /Télé-assistance inactive/ })).toBeInTheDocument();
   });
 
   it("dit le capteur de mouvement indisponible quand il se tait", async () => {

@@ -4,7 +4,7 @@ import { creerMagasinLocal, estObjet, useMagasin } from "./magasin";
 
 /** Télé-assistance en marche sur ce téléphone : battement, file d'envoi, détection de chute, relance. */
 export const CLE_TELEASSISTANCE = "qg-teleassistance-active";
-/** Relance « Tout va bien ? » (clé existante de la surveillance active : un téléphone déjà réglé reste suivi). */
+/** Relance « Tout va bien ? » (clé existante de la surveillance active), seulement télé-assistance active. */
 export const CLE_SURVEILLANCE = "qg-surveillance-active";
 /** Pause « Je suis au camp » demandée sur ce téléphone, avec sa fin. */
 export const CLE_PAUSE = "qg-pause";
@@ -12,11 +12,12 @@ export const CLE_PAUSE = "qg-pause";
 export const choixTeleassistance = creerChoixMemorise(CLE_TELEASSISTANCE);
 export const choixRelance = creerChoixMemorise(CLE_SURVEILLANCE);
 
-/** Active si la télé-assistance l'est, ou si l'ancienne surveillance active l'était (téléphones réglés avant). */
+/**
+ * Active seulement par l'interrupteur de « Ce téléphone ». L'ancienne surveillance active ne suffit pas : son bouton
+ * était sur l'écran du QG, et ce poste enverrait sa propre position comme celle de l'explorateur.
+ */
 export function useTeleassistanceActive(): boolean {
-  const active = useChoixMemorise(choixTeleassistance);
-  const relance = useChoixMemorise(choixRelance);
-  return active || relance;
+  return useChoixMemorise(choixTeleassistance);
 }
 
 export function useRelanceActive(): boolean {
