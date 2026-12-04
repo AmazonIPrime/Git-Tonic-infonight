@@ -29,4 +29,10 @@ describe("horodatage du QG", () => {
     expect(conteneur).not.toHaveTextContent("UTC");
     act(() => racine.unmount());
   });
+
+  it("affiche l'heure seule sans le jour", () => {
+    expect(renderToString(<Horodatage date={DATE} jour={false} />)).toBe('<time dateTime="2026-12-03T23:30:00.000Z">23:30 UTC</time>');
+    render(<Horodatage date={DATE} jour={false} />);
+    expect(screen.getByText(formaterHorodatage(DATE, { jour: false }))).toHaveAttribute("dateTime", DATE);
+  });
 });
