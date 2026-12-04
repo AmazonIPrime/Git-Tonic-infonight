@@ -29,11 +29,29 @@ describe("ContenuCarte", () => {
     const p = await proprietes({ trajet: String(id) });
     expect(p.trajet).toMatchObject({ id, nom: "Dune 45", points: [{ lat: -24.7, lon: 15.3 }, { lat: -24.75, lon: 15.35 }] });
     expect(p.trajet?.resume.deniveleMonteeM).toBe(50);
+    expect(p.trajet?.etapes).toEqual([]);
     expect(p.trajet?.resume.distanceM).toBeGreaterThan(7000);
     expect(p.trajetInconnu).toBe(false);
     expect(p.lieux).toHaveLength(1);
     expect(p.traces).toHaveLength(1);
     expect(p).toMatchObject({ chercher: false, vers: null });
+  });
+
+  it("recharge les étapes enregistrées avec le trajet, dans l'ordre", async () => {
+    const etapes = [
+      { id: "-24.72,15.32", lat: -24.72, lon: 15.32, nom: "Puits" },
+      { id: "-24.74,15.34", lat: -24.74, lon: 15.34, nom: "Col" },
+    ];
+    const id = enregistrerTrajet(
+      "Par le puits",
+      [
+        { lat: -24.7, lon: 15.3, altitude: 600 },
+        { lat: -24.75, lon: 15.35, altitude: 650 },
+      ],
+      etapes,
+    );
+    const p = await proprietes({ trajet: String(id) });
+    expect(p.trajet?.etapes.map((e) => e.nom)).toEqual(["Puits", "Col"]);
   });
 
   it("signale un trajet inconnu et lit la recherche et l'arrivée demandées", async () => {

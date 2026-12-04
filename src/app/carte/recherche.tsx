@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Alerte } from "@/components/ui/alerte";
 import { Bouton } from "@/components/ui/bouton";
 import { cx } from "@/components/ui/classes";
@@ -190,59 +190,77 @@ export type ProprietesRecherche = {
   calculEnCours: boolean;
   erreur: string | null;
   surFermer: () => void;
+  /** Contenu posé entre le départ et l'arrivée (les étapes de passage). */
+  entre?: ReactNode;
 };
 
-/** Panneau haut de recherche d'itinéraire : départ, arrivée, calcul. Le clavier ne le cache pas (il est en haut). */
-export function PanneauRecherche(p: Readonly<ProprietesRecherche>) {
-  const lieux = p.lieux.map((l) => ({ etape: { nom: l.nom, point: { lat: l.lat, lon: l.lon }, genre: "lieu" as const }, detail: "Lieu enregistré" }));
-  const positionConnue = p.position !== null;
-  const departPret = p.depart.genre !== "position" || positionConnue;
+/** Lieux enregistrés en choix rapides d'un champ (arrivée, étape). */
+export function choixLieux(lieux: readonly Lieu[]): ProprietesChampEtape["rapides"] {
+  return lieux.map((l) => ({ etape: { nom: l.nom, point: { lat: l.lat, lon: l.lon }, genre: "lieu" as const }, detail: "Lieu enregistré" }));
+}
+
+/**
+ * Panneau posé en haut de la carte, sous la barre de l'appli (le clavier ne le cache pas) : bouton retour, titre,
+ * contenu. Échap le ferme. Sert à la recherche d'itinéraire et à l'ajout d'une étape en route.
+ */
+export function PanneauHaut({ titre, libelleFermer, surFermer, children }: Readonly<{ titre: string; libelleFermer: string; surFermer: () => void; children: ReactNode }>) {
   return (
     <section
-      aria-label="Itinéraire"
+      aria-label={titre}
       data-obstacle-carte=""
       onKeyDown={(e) => {
-        if (e.key === "Escape") p.surFermer();
+        if (e.key === "Escape") surFermer();
       }}
       className="fixed inset-x-0 top-(--hauteur-barre) z-50 max-h-[calc(100dvh-var(--hauteur-barre)-1rem)] overflow-y-auto overscroll-contain rounded-b-3xl border-b border-ligne bg-surface pt-3 pr-[max(0.75rem,env(safe-area-inset-right))] pb-4 pl-[max(0.75rem,env(safe-area-inset-left))] text-encre shadow-xl md:inset-x-auto md:left-3 md:top-[calc(var(--hauteur-barre)+0.75rem)] md:w-[26rem] md:rounded-2xl md:border"
     >
       <div className="mb-2 flex items-center gap-2">
-        <Bouton variante="discret" taille="icone" aria-label="Fermer la recherche" onClick={p.surFermer}>
+        <Bouton variante="discret" taille="icone" aria-label={libelleFermer} onClick={surFermer}>
           <Icone nom="retour" taille={22} />
         </Bouton>
-        <h2 className="text-lg font-semibold tracking-[-0.01em]">Itinéraire</h2>
+        <h2 className="text-lg font-semibold tracking-[-0.01em]">{titre}</h2>
       </div>
-      <div className="space-y-3">
-        <ChampEtape
-          libelle="Départ"
-          etape={p.depart}
-          surEtape={p.surDepart}
-          pres={p.position}
-          surChoisirSurCarte={() => p.surChoisirSurCarte("depart")}
-          rapides={[{ etape: MA_POSITION, detail: positionConnue ? "Position GPS" : (p.erreurGps ?? "En attente du GPS"), desactive: !positionConnue }, ...lieux]}
-        />
-        <ChampEtape
-          libelle="Arrivée"
-          etape={p.arrivee}
-          surEtape={p.surArrivee}
-          pres={p.position}
-          surChoisirSurCarte={() => p.surChoisirSurCarte("arrivee")}
-          rapides={lieux}
-          focusAuMontage={p.arrivee === null}
-        />
-        {!departPret && <p className="px-1 text-sm text-prudence-texte">Position GPS inconnue : choisis un départ.</p>}
-        {p.erreur && <Alerte niveau="prudence">{p.erreur}</Alerte>}
-        <Bouton
-          variante="primaire"
-          taille="lg"
-          pleineLargeur
-          disabled={!p.arrivee || !departPret || p.calculEnCours}
-          aria-busy={p.calculEnCours || undefined}
-          onClick={p.surCalculer}
-        >
-          {p.calculEnCours ? "Calcul…" : "Calculer l'itinéraire"}
-        </Bouton>
-      </div>
+      <div className="space-y-3">{children}</div>
     </section>
+  );
+}
+
+/** Panneau haut de recherche d'itinéraire : départ, étapes, arrivée, calcul. */
+export function PanneauRecherche(p: Readonly<ProprietesRecherche>) {
+  const lieux = choixLieux(p.lieux);
+  const positionConnue = p.position !== null;
+  const departPret = p.depart.genre !== "position" || positionConnue;
+  return (
+    <PanneauHaut titre="Itinéraire" libelleFermer="Fermer la recherche" surFermer={p.surFermer}>
+      <ChampEtape
+        libelle="Départ"
+        etape={p.depart}
+        surEtape={p.surDepart}
+        pres={p.position}
+        surChoisirSurCarte={() => p.surChoisirSurCarte("depart")}
+        rapides={[{ etape: MA_POSITION, detail: positionConnue ? "Position GPS" : (p.erreurGps ?? "En attente du GPS"), desactive: !positionConnue }, ...lieux]}
+      />
+      {p.entre}
+      <ChampEtape
+        libelle="Arrivée"
+        etape={p.arrivee}
+        surEtape={p.surArrivee}
+        pres={p.position}
+        surChoisirSurCarte={() => p.surChoisirSurCarte("arrivee")}
+        rapides={lieux}
+        focusAuMontage={p.arrivee === null}
+      />
+      {!departPret && <p className="px-1 text-sm text-prudence-texte">Position GPS inconnue : choisis un départ.</p>}
+      {p.erreur && <Alerte niveau="prudence">{p.erreur}</Alerte>}
+      <Bouton
+        variante="primaire"
+        taille="lg"
+        pleineLargeur
+        disabled={!p.arrivee || !departPret || p.calculEnCours}
+        aria-busy={p.calculEnCours || undefined}
+        onClick={p.surCalculer}
+      >
+        {p.calculEnCours ? "Calcul…" : "Calculer l'itinéraire"}
+      </Bouton>
+    </PanneauHaut>
   );
 }

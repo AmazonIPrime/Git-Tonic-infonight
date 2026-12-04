@@ -3,17 +3,21 @@
 import { useState, type CSSProperties } from "react";
 import { Carte, type TraceCarte } from "@/components/carte/carte";
 import { useSuiviPosition } from "@/components/carte/position";
+import { AnnonceNavigation } from "@/components/navigation-gps/annonce-navigation";
 import { Alerte } from "@/components/ui/alerte";
 import { Bouton } from "@/components/ui/bouton";
 import { Icone } from "@/components/ui/icones";
 import type { Lieu } from "@/lib/data/trajet";
 import type { PointGps } from "@/lib/domain/trajet";
-import { lireReponseItineraire, MA_POSITION, nomPropose, pointDe, resumeCourt, urlItineraire, type Affichage, type Etape, type ResumeItineraire as Resume } from "./etapes";
+import { BlocEtapes } from "./bloc-etapes";
+import { demanderItineraire } from "./demande";
+import { ajouterChoix, MA_POSITION, nomPropose, pointDe, resumeCourt, type Affichage, type Etape, type EtapePassage, type ResumeItineraire as Resume } from "./etapes";
+import { CoucheNavigation, RESERVE_PIED_NAVIGATION, useNavigationCarte } from "./navigation-carte";
 import { PanneauRecherche } from "./recherche";
 import { ResumeItineraire } from "./resume-itineraire";
 
-/** Trajet enregistré ouvert depuis l'accueil (/carte?trajet=<id>), lu en base côté serveur. */
-export type TrajetCharge = { id: number; nom: string; points: PointGps[]; resume: Resume };
+/** Trajet enregistré ouvert depuis l'accueil (/carte?trajet=<id>), lu en base côté serveur, avec ses étapes. */
+export type TrajetCharge = { id: number; nom: string; points: PointGps[]; resume: Resume; etapes: EtapePassage[] };
 
 export type ProprietesEcranCarte = {
   lieux: readonly Lieu[];
@@ -34,28 +38,77 @@ export type ProprietesEcranCarte = {
 const SOUS_L_ENTETE = { "--haut-panneau": "4.5rem" } as CSSProperties;
 const BOITE = "pointer-events-auto rounded-xl border border-ligne bg-surface/96 text-encre shadow-md backdrop-blur-xl";
 
+/** Ce qu'on touche sur la carte : le départ, l'arrivée ou une étape. */
+type Choix = "depart" | "arrivee" | "etape";
+const CONSIGNES_CHOIX: Record<Choix, string> = { depart: "le départ", arrivee: "l'arrivée", etape: "l'étape" };
+
 function depuisTrajet(t: TrajetCharge): Affichage {
-  return { titre: t.nom, mode: "enregistre", source: "Trajet enregistré, altitudes Open-Meteo.", points: t.points, resume: t.resume, nomPropose: null };
+  return {
+    titre: t.nom,
+    mode: "enregistre",
+    source: "Trajet enregistré, altitudes Open-Meteo.",
+    points: t.points,
+    resume: t.resume,
+    nomPropose: null,
+    etapes: t.etapes,
+    troncons: [],
+    manoeuvres: [],
+    nomArrivee: t.nom,
+  };
 }
 
 type Calcul = { enCours: boolean; erreur: string | null };
 
-/** Demande l'itinéraire au serveur et le traduit en affichage ; un message clair sinon, jamais de tracé inventé. */
-async function demanderItineraire(de: PointGps, a: PointGps, depart: Etape, arrivee: Etape): Promise<Affichage | string> {
-  try {
-    const reponse = await fetch(urlItineraire(de, a));
-    const lu = reponse.ok ? lireReponseItineraire(await reponse.json()) : null;
-    if (!lu) return reponse.status === 400 ? "Départ ou arrivée invalide." : "Itinéraire indisponible pour le moment. Réessaie dans un instant.";
-    return { titre: `Vers ${arrivee.nom}`, mode: lu.itineraire.mode, source: lu.itineraire.source, points: lu.itineraire.points, resume: lu.resume, nomPropose: nomPropose(depart, arrivee, new Date()) };
-  } catch {
-    return "Pas de réseau : itinéraire impossible à calculer.";
-  }
+/**
+ * Ouverture de la feuille : à chaque calcul (version), et tout de suite pour un trajet ouvert depuis l'accueil (son
+ * résumé et « Démarrer la navigation » sont visibles sans geste de plus).
+ */
+function declencheurPanneau(trajetOuvert: boolean, version: number): number | null {
+  if (version > 0) return version;
+  return trajetOuvert ? 0 : null;
+}
+
+/** Bandeau du choix sur la carte : « Touche la carte pour placer l'étape. », avec « Annuler ». */
+function BandeauChoix({ choix, surAnnuler }: Readonly<{ choix: Choix; surAnnuler: () => void }>) {
+  return (
+    <div
+      role="status"
+      data-obstacle-carte=""
+      className={`${BOITE} fixed top-[calc(var(--hauteur-barre)+4.5rem)] right-[max(0.75rem,env(safe-area-inset-right))] left-[max(0.75rem,env(safe-area-inset-left))] z-40 flex items-center gap-2 py-1 pr-1 pl-4 md:right-auto md:w-[26rem]`}
+    >
+      <span className="flex-1 font-medium">Touche la carte pour placer {CONSIGNES_CHOIX[choix]}.</span>
+      <Bouton variante="discret" onClick={surAnnuler}>
+        Annuler
+      </Bouton>
+    </div>
+  );
+}
+
+/** Étapes de l'écran : celles qu'on prépare dans la recherche (avant le calcul) et le refus du dernier ajout. */
+function useEtapesPreparees() {
+  const [etapes, setEtapes] = useState<EtapePassage[]>([]);
+  const [erreur, setErreur] = useState<string | null>(null);
+  return {
+    etapes,
+    erreur,
+    changer(liste: EtapePassage[]) {
+      setEtapes(liste);
+      setErreur(null);
+    },
+    ajouter(choix: Etape, position: PointGps | null, depart: PointGps | null, arrivee: PointGps | null) {
+      const r = ajouterChoix(etapes, choix, position, depart, arrivee);
+      setErreur(r.ok ? null : r.message);
+      if (r.ok) setEtapes(r.etapes);
+    },
+  };
 }
 
 /**
- * Écran carte plein écran : GPS suivi dès l'ouverture, recherche d'itinéraire en haut (le clavier ne la cache pas),
- * feuille du bas fermée en une ligne, contrôles mobiles au-dessus d'elle. Toutes les données sont réelles : GPS du
- * téléphone, serveur (adresses, itinéraire, météo) et trajets enregistrés.
+ * Écran carte plein écran : GPS suivi dès l'ouverture, recherche d'itinéraire en haut (départ, étapes, arrivée ; le
+ * clavier ne la cache pas), feuille du bas fermée en une ligne, contrôles mobiles au-dessus d'elle. « Démarrer la
+ * navigation » passe en guidage temps réel : bandeau en haut, pied en bas, carte qui suit et tourne avec l'explorateur,
+ * étapes ajoutables en route. Toutes les données sont réelles : GPS et boussole du téléphone, serveur (adresses,
+ * itinéraire, météo) et trajets enregistrés.
  */
 export function EcranCarte(p: Readonly<ProprietesEcranCarte>) {
   const gps = useSuiviPosition(true);
@@ -63,49 +116,114 @@ export function EcranCarte(p: Readonly<ProprietesEcranCarte>) {
   const [recherche, setRecherche] = useState(p.chercher || p.vers !== null);
   const [depart, setDepart] = useState<Etape>(MA_POSITION);
   const [arrivee, setArrivee] = useState<Etape | null>(p.vers ? { nom: "Point indiqué", point: p.vers, genre: "carte" } : null);
-  const [choix, setChoix] = useState<"depart" | "arrivee" | null>(null);
+  const [choix, setChoix] = useState<Choix | null>(null);
   const [calcul, setCalcul] = useState<Calcul>({ enCours: false, erreur: null });
   const [affichage, setAffichage] = useState<Affichage | null>(p.trajet ? depuisTrajet(p.trajet) : null);
+  // Cadrage : seulement à l'ouverture d'un trajet ou au calcul (un recalcul en route ne recadre pas).
+  const [cadre, setCadre] = useState<PointGps[] | null>(p.trajet ? p.trajet.points : null);
   const [version, setVersion] = useState(0);
+  const [ajoutEnRoute, setAjoutEnRoute] = useState(false);
+  const preparees = useEtapesPreparees();
+  const n = useNavigationCarte(affichage, setAffichage);
+  const navigation = n.actif;
 
   async function calculer() {
     const de = pointDe(depart, gps.position);
     const a = arrivee ? pointDe(arrivee, gps.position) : null;
     if (!de || !a || !arrivee) return;
     setCalcul({ enCours: true, erreur: null });
-    const resultat = await demanderItineraire(de, a, depart, arrivee);
-    if (typeof resultat === "string") {
-      setCalcul({ enCours: false, erreur: resultat });
+    const r = await demanderItineraire(de, a, preparees.etapes);
+    if (typeof r === "string") {
+      setCalcul({ enCours: false, erreur: r });
       return;
     }
     setCalcul({ enCours: false, erreur: null });
-    setAffichage(resultat);
+    const { itineraire, resume, troncons, manoeuvres, etapes } = r;
+    setAffichage({
+      titre: `Vers ${arrivee.nom}`,
+      mode: itineraire.mode,
+      source: itineraire.source,
+      points: itineraire.points,
+      resume,
+      nomPropose: nomPropose(depart, arrivee, new Date()),
+      etapes,
+      troncons,
+      manoeuvres,
+      nomArrivee: arrivee.nom,
+    });
+    setCadre(itineraire.points);
     setVersion((v) => v + 1);
     setRecherche(false);
-    // L'itinéraire est cadré : le suivi reprendra au bouton de position.
+    // L'itinéraire est cadré : le suivi reprendra au bouton de position (ou au démarrage de la navigation).
     setSuivre(false);
   }
 
   function effacer() {
     setAffichage(null);
+    setCadre(null);
     setArrivee(null);
     setDepart(MA_POSITION);
+    preparees.changer([]);
+  }
+
+  function demarrer() {
+    // La navigation demande la boussole en premier, pendant le geste (iPhone).
+    n.demarrer();
+    setRecherche(false);
+    setChoix(null);
+    setSuivre(true);
+  }
+
+  function quitter() {
+    n.quitter();
+    setAjoutEnRoute(false);
+    setChoix(null);
+    setSuivre(true);
+  }
+
+  function ajouterEtape(e: Etape) {
+    setAjoutEnRoute(false);
+    if (navigation) {
+      n.ajouter(e);
+      return;
+    }
+    preparees.ajouter(e, gps.position, pointDe(depart, gps.position), arrivee ? pointDe(arrivee, gps.position) : null);
+    setRecherche(true);
   }
 
   function pointChoisi(point: PointGps) {
     const etape: Etape = { nom: `Point choisi (${point.lat.toFixed(4)}, ${point.lon.toFixed(4)})`, point, genre: "carte" };
+    setChoix(null);
+    if (choix === "etape") {
+      ajouterEtape(etape);
+      return;
+    }
     if (choix === "depart") setDepart(etape);
     else setArrivee(etape);
-    setChoix(null);
     setRecherche(true);
   }
+
+  function annulerChoix() {
+    setChoix(null);
+    if (!navigation) setRecherche(true);
+  }
+
+  const choisirEtapeSurCarte = () => {
+    setAjoutEnRoute(false);
+    setRecherche(false);
+    setChoix("etape");
+  };
 
   const points = affichage?.points;
   const pastilleA = points ? points[0] : depart.point;
   const pastilleB = points ? points.at(-1) : arrivee?.point;
+  // Pendant la préparation, les étapes de la recherche ; sinon, celles du tracé affiché (en route : les restantes).
+  const etapesCarte = recherche || !affichage ? preparees.etapes : affichage.etapes;
   const charge = p.trajet;
   // Le trajet ouvert est déjà tracé à l'accent : on ne le redouble pas en gris.
   const traces = charge ? p.traces.filter((t) => t.id !== charge.id) : p.traces;
+  // En navigation, le point et le guidage lisent le même relevé (celui du suivi de navigation).
+  const suivi = navigation ? n.nav.gps : gps;
 
   return (
     <div style={SOUS_L_ENTETE} className="fixed inset-x-0 top-(--hauteur-barre) bottom-0 z-0">
@@ -113,8 +231,8 @@ export function EcranCarte(p: Readonly<ProprietesEcranCarte>) {
         classeConteneur="relative h-full w-full"
         meteo
         controles="mobiles"
-        position={gps.position}
-        precisionM={gps.precisionM}
+        position={suivi.position}
+        precisionM={suivi.precisionM}
         suivre={suivre}
         surSuivi={setSuivre}
         surLocaliser={gps.erreur ? gps.relancer : undefined}
@@ -124,56 +242,61 @@ export function EcranCarte(p: Readonly<ProprietesEcranCarte>) {
         itineraire={points}
         depart={pastilleA ?? null}
         arrivee={pastilleB ?? null}
-        cadrer={points ?? null}
+        etapes={etapesCarte}
+        cadrer={cadre}
+        navigation={navigation ? { cap: n.nav.cap.cap } : null}
+        masquerPanneau={navigation}
+        decalageBas={navigation ? RESERVE_PIED_NAVIGATION : undefined}
         surClic={choix ? pointChoisi : undefined}
         titrePanneau={affichage ? "Itinéraire" : "Autour de moi"}
         resumePanneau={affichage ? resumeCourt(affichage) : undefined}
-        ouvrirPanneau={version > 0 ? version : null}
+        ouvrirPanneau={declencheurPanneau(charge !== null, version)}
         panneau={
           <>
             {gps.erreur && <Alerte niveau="prudence">{gps.erreur}</Alerte>}
             {p.trajetInconnu && <Alerte niveau="prudence">Trajet introuvable : il a peut-être été supprimé.</Alerte>}
-            {affichage && <ResumeItineraire key={version} affichage={affichage} surEffacer={effacer} />}
+            {affichage && <ResumeItineraire key={version} affichage={affichage} surEffacer={effacer} surDemarrer={demarrer} />}
           </>
         }
       />
 
-      <header
-        data-obstacle-carte=""
-        className="pointer-events-none fixed inset-x-0 top-[calc(var(--hauteur-barre)+0.75rem)] z-40 flex items-center pr-[max(0.75rem,env(safe-area-inset-right))] pl-[max(0.75rem,env(safe-area-inset-left))]"
-      >
-        <button
-          type="button"
-          aria-haspopup="dialog"
-          aria-expanded={recherche}
-          onClick={() => setRecherche(true)}
-          className={`${BOITE} flex h-12 min-w-0 flex-1 items-center gap-2.5 px-4 text-left text-base font-medium md:max-w-md`}
-        >
-          <Icone nom="recherche" className="text-encre-3" />
-          <span className="truncate">{arrivee ? arrivee.nom : "Où aller ?"}</span>
-        </button>
-      </header>
-
-      {choix && (
-        <div
-          role="status"
+      {!navigation && (
+        <header
           data-obstacle-carte=""
-          className={`${BOITE} fixed top-[calc(var(--hauteur-barre)+4.5rem)] right-[max(0.75rem,env(safe-area-inset-right))] left-[max(0.75rem,env(safe-area-inset-left))] z-40 flex items-center gap-2 py-1 pr-1 pl-4 md:right-auto md:w-[26rem]`}
+          className="pointer-events-none fixed inset-x-0 top-[calc(var(--hauteur-barre)+0.75rem)] z-40 flex items-center pr-[max(0.75rem,env(safe-area-inset-right))] pl-[max(0.75rem,env(safe-area-inset-left))]"
         >
-          <span className="flex-1 font-medium">Touche la carte pour placer {choix === "depart" ? "le départ" : "l'arrivée"}.</span>
-          <Bouton
-            variante="discret"
-            onClick={() => {
-              setChoix(null);
-              setRecherche(true);
-            }}
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            aria-expanded={recherche}
+            onClick={() => setRecherche(true)}
+            className={`${BOITE} flex h-12 min-w-0 flex-1 items-center gap-2.5 px-4 text-left text-base font-medium md:max-w-md`}
           >
-            Annuler
-          </Bouton>
-        </div>
+            <Icone nom="recherche" className="text-encre-3" />
+            <span className="truncate">{arrivee ? arrivee.nom : "Où aller ?"}</span>
+          </button>
+        </header>
       )}
 
-      {recherche && (
+      {choix && <BandeauChoix choix={choix} surAnnuler={annulerChoix} />}
+
+      {navigation && affichage && (
+        <CoucheNavigation
+          n={n}
+          nomArrivee={affichage.nomArrivee}
+          choixEnCours={choix !== null}
+          ajoutOuvert={ajoutEnRoute}
+          surAjoutOuvert={setAjoutEnRoute}
+          surAjouter={ajouterEtape}
+          surChoisirSurCarte={choisirEtapeSurCarte}
+          surQuitter={quitter}
+          lieux={p.lieux}
+        />
+      )}
+      {/* Toujours montée : une zone aria-live doit exister avant que son texte change. */}
+      <AnnonceNavigation texte={n.nav.vue.annonce} numero={n.nav.vue.numeroAnnonce} />
+
+      {recherche && !navigation && (
         <PanneauRecherche
           depart={depart}
           arrivee={arrivee}
@@ -190,6 +313,17 @@ export function EcranCarte(p: Readonly<ProprietesEcranCarte>) {
           calculEnCours={calcul.enCours}
           erreur={calcul.erreur}
           surFermer={() => setRecherche(false)}
+          entre={
+            <BlocEtapes
+              etapes={preparees.etapes}
+              surEtapes={preparees.changer}
+              surAjouter={ajouterEtape}
+              erreur={preparees.erreur}
+              lieux={p.lieux}
+              position={gps.position}
+              surChoisirSurCarte={choisirEtapeSurCarte}
+            />
+          }
         />
       )}
     </div>
