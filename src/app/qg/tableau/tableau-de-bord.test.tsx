@@ -1,5 +1,6 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { consoliderEtat, type EntreesEtat } from "@/lib/domain/qg-etat";
 import { etatDeTest } from "./etat-de-test";
 import { TableauDeBord } from "./tableau-de-bord";
 
@@ -117,5 +118,52 @@ describe("tableau de bord du QG", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("À SURVEILLER");
     expect(screen.getByText(/Aucune donnée reçue du téléphone/)).toBeInTheDocument();
     expect(screen.getByText(/Le journal est vide/)).toBeInTheDocument();
+  });
+
+  describe("avec l'état produit par les vraies règles du statut (consoliderEtat)", () => {
+    const MAINTENANT = new Date("2026-12-04T01:00:00.000Z");
+    const VIDE: EntreesEtat = {
+      tests: [],
+      derniersSignes: [],
+      signesRecents: [],
+      relances: [],
+      battements: [],
+      evenements: [],
+      acquittements: [],
+      chaleur: null,
+      robots: [],
+      trajet: null,
+      contacts: { liste: [], misAJourLe: null },
+    };
+
+    it("base vide : À SURVEILLER, la raison une seule fois, rien d'inventé", () => {
+      afficher(consoliderEtat(VIDE, MAINTENANT));
+      expect(screen.getByRole("alert")).toHaveTextContent("À SURVEILLER");
+      expect(screen.getAllByText(/Aucune donnée reçue du téléphone/)).toHaveLength(1);
+      expect(screen.queryByRole("list", { name: "Autres constats" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /Prendre en charge/ })).not.toBeInTheDocument();
+    });
+
+    it("SOS ouvert : un seul « Pris en charge » sous la raison, « Clore » au journal, le son prévenu", () => {
+      localStorage.setItem("qg-operateur", "Marie");
+      const etat = consoliderEtat(
+        {
+          ...VIDE,
+          derniersSignes: [{ type: "checkin", date: "2026-12-04T00:55:00.000Z" }],
+          evenements: [
+            { id: 12, type: "sos", date: "2026-12-04T00:58:00.000Z", position: { lat: -24.7, lon: 15.3, precisionM: 8, mesureeLe: "2026-12-04T00:58:00.000Z" }, jusqua: null, cible: null, clos: null },
+          ],
+        },
+        MAINTENANT,
+      );
+      afficher(etat);
+      expect(screen.getByRole("alert")).toHaveTextContent("ALERTE");
+      const boutons = screen.getAllByRole("button", { name: /Prendre en charge/ });
+      expect(boutons).toHaveLength(1);
+      const autres = screen.queryByRole("list", { name: "Autres constats" });
+      if (autres) expect(within(autres).queryByRole("button", { name: /Prendre en charge/ })).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /^Clore/ })).toBeEnabled();
+      expect(screen.getByText(/son : true sos:/)).toBeInTheDocument();
+    });
   });
 });

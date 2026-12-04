@@ -115,7 +115,7 @@ export function TableauDeBord({ etatInitial, acquitter, clore }: Readonly<{ etat
   }
 
   return (
-    <div className="flex flex-col gap-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+    <div className="flex flex-col gap-4 pb-[calc(env(safe-area-inset-bottom)+4.5rem)]">
       <Boite ton="creux" className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Fraicheur horsLigne={horsLigne} recuLeMs={recuLeMs} genereLe={etat.genereLe} />
