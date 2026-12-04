@@ -496,6 +496,31 @@ describe("navigation", () => {
     expect(carte.easeTo).toHaveBeenCalledTimes(appels);
   });
 
+  it("hors itinéraire, cadre à plat la position et le point de retour sur la ligne, puis reprend le suivi", () => {
+    const proprietes = { controles: "mobiles" as const, decalageBas: "13rem", suivre: true, position: a };
+    const { rerender } = render(<CarteMaplibre {...proprietes} navigation={{ cap: 90 }} />);
+    conteneurDe(800);
+    rerender(<CarteMaplibre {...proprietes} navigation={{ cap: 90, retour: b }} />);
+    const carte = derniere();
+    expect(carte.fitBounds).toHaveBeenCalledTimes(1);
+    expect(carte.fitBounds.mock.calls[0][0]).toEqual([
+      [15.3, -24.8],
+      [15.4, -24.7],
+    ]);
+    expect(carte.fitBounds.mock.calls[0][1]).toMatchObject({
+      padding: { top: 240, right: 48, left: 48, bottom: 256 },
+      absolutePadding: true,
+      bearing: 90,
+      pitch: 0,
+      maxZoom: 17,
+      linear: true,
+    });
+    const appels = carte.easeTo.mock.calls.length;
+    rerender(<CarteMaplibre {...proprietes} navigation={{ cap: 90, retour: null }} />);
+    expect(carte.easeTo).toHaveBeenCalledTimes(appels + 1);
+    expect(carte.easeTo).toHaveBeenLastCalledWith(expect.objectContaining({ pitch: 45, bearing: 90 }));
+  });
+
   it("respecte la réduction des animations, et remet la carte à plat, nord en haut, à la sortie", () => {
     vi.stubGlobal("matchMedia", (q: string) => ({ matches: q.includes("reduce") }));
     const { rerender } = render(<CarteMaplibre position={a} suivre navigation={{ cap: 10 }} decalageBas="13rem" />);

@@ -41,9 +41,10 @@ export type ProprietesCarte = {
   etapes?: readonly EtapeCarte[];
   /**
    * Navigation en cours : tant que `suivre` est vrai, la caméra suit la position, tournée selon le cap (null : on garde
-   * l'orientation), inclinée, point GPS placé bas dans l'écran. Absente ou null : carte à plat, nord en haut.
+   * l'orientation), inclinée, point GPS placé bas dans l'écran. `retour` (hors itinéraire) : point où rejoindre la
+   * ligne, cadré avec la position. Absente ou null : carte à plat, nord en haut.
    */
-  navigation?: { cap: number | null } | null;
+  navigation?: { cap: number | null; retour?: PointGps | null } | null;
   /** Masque la feuille d'infos (pendant la navigation, le bandeau et le pied la remplacent). */
   masquerPanneau?: boolean;
   /** Cercle de précision (mètres) autour de la position. */

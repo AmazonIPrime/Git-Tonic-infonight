@@ -53,6 +53,9 @@ const ZOOM_SUIVI = 14;
 const ZOOM_NAVIGATION = { min: 16, max: 17 } as const;
 const INCLINAISON_NAVIGATION = 45;
 const PART_HAUTE_NAVIGATION = 0.4;
+/** Hors itinéraire : marge haute (sous le bandeau) et latérale du cadrage de la position et du point de retour. */
+const PART_HAUTE_HORS_ITINERAIRE = 0.3;
+const MARGE_COTES_HORS_ITINERAIRE = 48;
 const DUREE_NAVIGATION_MS = 1000;
 /** Mouvement régulier d'un relevé au suivant (pas d'accélération à chaque point). */
 const lineaire = (t: number) => t;
@@ -241,13 +244,24 @@ function useCadrer(carte: CarteGl | null, interneRef: RefObject<Interne>, cadre:
   }, [carte, interneRef, cadre]);
 }
 
+type CameraNavigation = {
+  actif: boolean;
+  cap: number | null;
+  /** Point où rejoindre la ligne, hors itinéraire seulement. */
+  retour: PointGps | null;
+  suivre: boolean;
+  position: PointGps | null;
+  reserve: string;
+};
+
 /**
  * Caméra de navigation : à chaque relevé (et chaque changement de cap), la carte avance avec l'explorateur, tournée
- * dans son sens de marche, inclinée, son point placé bas dans la zone utile (au-dessus du pied). Un glisser coupe le
- * suivi (le bouton de position le relance). À la sortie, nord en haut et carte à plat, d'un coup : le suivi ordinaire
- * reprend juste après. Sans animation si l'utilisateur les refuse.
+ * dans son sens de marche, inclinée, son point placé bas dans la zone utile (au-dessus du pied). Hors itinéraire, elle
+ * cadre à plat la position et le point de retour sur la ligne, entre le bandeau et le pied : la ligne reste visible.
+ * Un glisser coupe le suivi (le bouton de position le relance). À la sortie, nord en haut et carte à plat, d'un coup :
+ * le suivi ordinaire reprend juste après. Sans animation si l'utilisateur les refuse.
  */
-function useCameraNavigation(carte: CarteGl | null, actif: boolean, cap: number | null, suivre: boolean, position: PointGps | null, reserve: string) {
+function useCameraNavigation(carte: CarteGl | null, { actif, cap, retour, suivre, position, reserve }: CameraNavigation) {
   useEffect(() => {
     if (!carte || !actif) return;
     return () => {
@@ -257,16 +271,33 @@ function useCameraNavigation(carte: CarteGl | null, actif: boolean, cap: number 
   useEffect(() => {
     if (!carte || !actif || !suivre || !position) return;
     const hauteur = carte.getContainer().clientHeight;
+    const bas = enPixels(reserve, taillePoliceRacine());
+    const duration = mouvementReduit() ? 0 : DUREE_NAVIGATION_MS;
+    const bearing = cap ?? carte.getBearing();
+    const zone = retour ? emprise([position, retour]) : null;
+    if (zone) {
+      const cote = MARGE_COTES_HORS_ITINERAIRE;
+      carte.fitBounds(zone, {
+        padding: { top: Math.round(hauteur * PART_HAUTE_HORS_ITINERAIRE), right: cote, left: cote, bottom: bas + cote },
+        absolutePadding: true,
+        bearing,
+        pitch: 0,
+        maxZoom: ZOOM_NAVIGATION.max,
+        linear: true,
+        duration,
+      });
+      return;
+    }
     carte.easeTo({
       center: [position.lon, position.lat],
-      bearing: cap ?? carte.getBearing(),
+      bearing,
       pitch: INCLINAISON_NAVIGATION,
       zoom: Math.min(ZOOM_NAVIGATION.max, Math.max(ZOOM_NAVIGATION.min, carte.getZoom())),
-      padding: { top: Math.round(hauteur * PART_HAUTE_NAVIGATION), right: 0, left: 0, bottom: enPixels(reserve, taillePoliceRacine()) },
-      duration: mouvementReduit() ? 0 : DUREE_NAVIGATION_MS,
+      padding: { top: Math.round(hauteur * PART_HAUTE_NAVIGATION), right: 0, left: 0, bottom: bas },
+      duration,
       easing: lineaire,
     });
-  }, [carte, actif, cap, suivre, position, reserve]);
+  }, [carte, actif, cap, retour, suivre, position, reserve]);
 }
 
 /** Marge basse de la carte (centre et cadrages au-dessus de la feuille), recalculée quand la fenêtre change. */
@@ -459,7 +490,7 @@ export default function CarteMaplibre(proprietes: Readonly<ProprietesCarte>) {
   useSuivi(carte, interneRef, suivre && !enNavigation, position);
   useCentrer(carte, interneRef, centrerSur);
   useCadrer(carte, interneRef, enNavigation ? null : cadrer);
-  useCameraNavigation(carte, enNavigation, navigation?.cap ?? null, suivre, position, reserve);
+  useCameraNavigation(carte, { actif: enNavigation, cap: navigation?.cap ?? null, retour: navigation?.retour ?? null, suivre, position, reserve });
 
   // La météo suit la zone visible : première demande dès que la carte et la météo sont là.
   useEffect(() => {
