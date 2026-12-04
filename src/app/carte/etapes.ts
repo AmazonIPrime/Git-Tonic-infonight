@@ -3,11 +3,15 @@
  * calcule. Fonctions pures, sans réseau.
  */
 import type { Itineraire, ModeItineraire, ResultatRecherche } from "@/lib/domain/itineraire";
-import { estPointGps, MAX_LONGUEUR_NOM, type PointGps } from "@/lib/domain/trajet";
+import { nomParDefaut } from "@/components/accueil/titre-trajet";
+import { estPointGps, type PointGps } from "@/lib/domain/trajet";
 import { formaterDistance, formaterDuree } from "../trajet/format";
 
-/** Une étape : la position GPS (lue au moment du calcul), une adresse trouvée, un lieu enregistré, un point touché. */
-export type Etape = { nom: string; point: PointGps | null; genre: "position" | "adresse" | "lieu" | "carte" };
+/**
+ * Une étape : la position GPS (lue au moment du calcul), une adresse trouvée, un lieu enregistré, un point touché.
+ * `detail` : précision Photon d'une adresse (« 75001 Paris, … »), d'où la ville du nom proposé à l'enregistrement.
+ */
+export type Etape = { nom: string; point: PointGps | null; genre: "position" | "adresse" | "lieu" | "carte"; detail?: string };
 
 export const MA_POSITION: Etape = { nom: "Ma position", point: null, genre: "position" };
 
@@ -85,9 +89,9 @@ export function lireReponseItineraire(json: unknown): { itineraire: Itineraire; 
   };
 }
 
-/** Nom proposé pour enregistrer l'itinéraire, borné à la longueur acceptée par le serveur. */
-export function nomPropose(depart: Etape, arrivee: Etape): string {
-  return `De ${depart.nom} à ${arrivee.nom}`.slice(0, MAX_LONGUEUR_NOM);
+/** Nom proposé pour enregistrer l'itinéraire : « Départ → Arrivée » en noms courts (voir nomParDefaut). */
+export function nomPropose(depart: Etape, arrivee: Etape, maintenant: Date): string {
+  return nomParDefaut(depart, arrivee, maintenant);
 }
 
 /** Ligne de la feuille fermée : « 12,4 km · 3 h 10 de marche · à pied par sentier ». */

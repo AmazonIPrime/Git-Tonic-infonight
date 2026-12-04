@@ -9,7 +9,7 @@ vi.mock("../trajet/actions", () => ({ enregistrer }));
 const resume = { distanceM: 22_500, deniveleMonteeM: 323.2, deniveleDescenteM: 151, dureeH: 4.6, altitudesIncompletes: true };
 /** 450 points : plus que les 200 acceptés à l'enregistrement. */
 const points = Array.from({ length: 450 }, (_, i) => ({ lat: -25.2 + i * 0.0003, lon: 15.1 + i * 0.0003 }));
-const calcule: Affichage = { titre: "Vers Sossusvlei", mode: "vol-oiseau", source: "Ligne droite à vol d'oiseau", points, resume, nomPropose: "De Ma position à Sossusvlei" };
+const calcule: Affichage = { titre: "Vers Sossusvlei", mode: "vol-oiseau", source: "Ligne droite à vol d'oiseau", points, resume, nomPropose: "Vers Sossusvlei" };
 
 describe("ResumeItineraire", () => {
   it("donne les mesures en boîtes, le mode hors piste en clair et la source", () => {
@@ -28,7 +28,7 @@ describe("ResumeItineraire", () => {
   it("enregistre au plus 200 points avec le nom proposé, puis le confirme", async () => {
     enregistrer.mockResolvedValue(undefined);
     render(<ResumeItineraire affichage={calcule} surEffacer={vi.fn()} />);
-    expect(screen.getByLabelText("Nom du trajet")).toHaveValue("De Ma position à Sossusvlei");
+    expect(screen.getByLabelText("Nom du trajet")).toHaveValue("Vers Sossusvlei");
     fireEvent.click(screen.getByRole("button", { name: "Enregistrer le trajet" }));
     await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Trajet enregistré"));
     const donnees = enregistrer.mock.calls[0][0] as FormData;

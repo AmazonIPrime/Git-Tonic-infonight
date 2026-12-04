@@ -35,8 +35,11 @@ import type { ProprietesCarte } from "./types";
 const CONTENEUR_PAR_DEFAUT = "relative h-[60vh] w-full overflow-hidden rounded-2xl border border-ligne bg-creux shadow-sm";
 /** Réserve par défaut sous la feuille : sur téléphone seulement, le panneau devient latéral sur grand écran. */
 const RESERVE_FEUILLE = "[--decalage-bas:4.5rem] md:[--decalage-bas:0px]";
-/** Marges du cadrage d'un itinéraire, en plus de la réserve du bas : place des contrôles à droite. */
-const MARGES_CADRAGE = { top: 72, bottom: 48, left: 48, right: 80 };
+/**
+ * Marges du cadrage d'un itinéraire, en plus de la réserve du bas : la rangée « Où aller ? » en haut (60 px) et la
+ * pastille A dessous, la place des contrôles à droite.
+ */
+const MARGES_CADRAGE = { top: 100, bottom: 48, left: 48, right: 80 };
 const VIDE: readonly never[] = [];
 /** Libellés des boutons du moteur, en français (lus par les lecteurs d'écran). */
 const LIBELLES_MOTEUR = {

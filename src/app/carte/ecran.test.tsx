@@ -77,7 +77,8 @@ describe("EcranCarte", () => {
     expect(props()).toMatchObject({ depart: ici, arrivee: sossus, cadrer: [ici, sossus], suivre: false, titrePanneau: "Itinéraire", ouvrirPanneau: 1 });
     expect(props().resumePanneau).toBe("12,4 km · 3 h 10 de marche · à pied par sentier");
     expect(screen.queryByRole("region", { name: "Itinéraire" })).toBeNull();
-    expect(screen.getByLabelText("Nom du trajet")).toHaveValue("De Ma position à Point indiqué");
+    // Ni le départ (GPS) ni l'arrivée (point indiqué) n'ont de nom de lieu : le trajet porte sa date.
+    expect((screen.getByLabelText("Nom du trajet") as HTMLInputElement).value).toMatch(/^Trajet du \d{1,2} \p{L}+$/u);
     fireEvent.click(screen.getByRole("button", { name: "Effacer l'itinéraire" }));
     expect(props().itineraire).toBeUndefined();
     expect(screen.getByRole("button", { name: /Où aller/ })).toBeInTheDocument();

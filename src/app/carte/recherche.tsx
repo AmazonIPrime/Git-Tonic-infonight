@@ -163,7 +163,7 @@ export function ChampEtape({ libelle, etape, surEtape, rapides, pres, surChoisir
                       nom={r.nom}
                       detail={r.detail}
                       icone="repere"
-                      surChoix={() => choisir({ nom: r.nom, point: { lat: r.lat, lon: r.lon }, genre: "adresse" })}
+                      surChoix={() => choisir({ nom: r.nom, point: { lat: r.lat, lon: r.lon }, genre: "adresse", detail: r.detail })}
                     />
                   ))}
                 </ul>

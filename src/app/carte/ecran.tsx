@@ -46,7 +46,7 @@ async function demanderItineraire(de: PointGps, a: PointGps, depart: Etape, arri
     const reponse = await fetch(urlItineraire(de, a));
     const lu = reponse.ok ? lireReponseItineraire(await reponse.json()) : null;
     if (!lu) return reponse.status === 400 ? "Départ ou arrivée invalide." : "Itinéraire indisponible pour le moment. Réessaie dans un instant.";
-    return { titre: `Vers ${arrivee.nom}`, mode: lu.itineraire.mode, source: lu.itineraire.source, points: lu.itineraire.points, resume: lu.resume, nomPropose: nomPropose(depart, arrivee) };
+    return { titre: `Vers ${arrivee.nom}`, mode: lu.itineraire.mode, source: lu.itineraire.source, points: lu.itineraire.points, resume: lu.resume, nomPropose: nomPropose(depart, arrivee, new Date()) };
   } catch {
     return "Pas de réseau : itinéraire impossible à calculer.";
   }

@@ -53,7 +53,7 @@ describe("ChampEtape", () => {
     // La requête précédente est annulée quand on tape encore.
     expect((appel.mock.calls[0][1] as RequestInit).signal).toBeInstanceOf(AbortSignal);
     fireEvent.click(option);
-    expect(surEtape).toHaveBeenCalledWith({ nom: "Sossusvlei", point: { lat: -24.73, lon: 15.29 }, genre: "adresse" });
+    expect(surEtape).toHaveBeenCalledWith({ nom: "Sossusvlei", point: { lat: -24.73, lon: 15.29 }, genre: "adresse", detail: "Hardap, Namibie" });
   });
 
   it("dit quand rien n'est trouvé et quand la recherche est indisponible ; Échap annule la saisie", async () => {

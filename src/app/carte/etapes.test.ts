@@ -19,8 +19,11 @@ describe("étapes", () => {
   });
 
   it("propose un nom borné à 80 caractères", () => {
-    expect(nomPropose(MA_POSITION, { nom: "Sossusvlei", point: b, genre: "adresse" })).toBe("De Ma position à Sossusvlei");
-    expect(nomPropose(MA_POSITION, { nom: "x".repeat(200), point: b, genre: "adresse" })).toHaveLength(80);
+    const le = new Date("2026-12-04T10:00:00Z");
+    expect(nomPropose(MA_POSITION, { nom: "Sossusvlei", point: b, genre: "adresse", detail: "Hardap, Namibie" }, le)).toBe("Vers Sossusvlei");
+    const rue = { nom: "12 Sam Nujoma Avenue", point: a, genre: "adresse" as const, detail: "9000 Walvis Bay, Erongo, Namibie" };
+    expect(nomPropose(rue, { nom: "Sossusvlei", point: b, genre: "adresse" }, le)).toBe("Walvis Bay → Sossusvlei");
+    expect(nomPropose(MA_POSITION, { nom: "x".repeat(200), point: b, genre: "adresse" }, le)).toHaveLength(80);
   });
 
   it("résume l'itinéraire en une ligne", () => {
