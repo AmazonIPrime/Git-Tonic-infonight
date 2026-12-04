@@ -59,6 +59,15 @@ describe("tableau de bord du QG", () => {
     expect(screen.getByText(/Mis à jour il y a/)).toBeInTheDocument();
   });
 
+  it("met le statut avant la boîte de l'opérateur et du son, pour qu'il se lise d'un coup d'œil sur téléphone", () => {
+    afficher();
+    const statut = screen.getByRole("region", { name: "État de l'explorateur" });
+    const operateur = screen.getByLabelText("Ton nom d'opérateur");
+    const son = screen.getByText(/son : true/);
+    expect(statut.compareDocumentPosition(operateur) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(statut.compareDocumentPosition(son) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("demande le nom de l'opérateur avant la prise en charge, puis acquitte et relit l'état", async () => {
     afficher();
     expect(screen.getByText(/Indique ton nom d'opérateur/)).toBeInTheDocument();

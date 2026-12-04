@@ -10,7 +10,7 @@ import { Horodatage } from "../horodatage";
 import { MiniGraphique } from "./mini-graphique";
 import { LIBELLES_SIGNE, NIVEAUX_CHALEUR, NIVEAUX_VIGILANCE, compter, ilYA, texteBatterie, texteEcart } from "./textes";
 
-const LIEN = "font-medium text-encre underline decoration-ligne-forte underline-offset-4 hover:decoration-encre";
+const LIEN = "inline-flex min-h-11 items-center font-medium text-encre underline decoration-ligne-forte underline-offset-4 hover:decoration-encre";
 
 /** Boîte de mesure : un titre, une valeur lisible de loin, un détail. */
 function Case({ titre, valeur, children }: Readonly<{ titre: string; valeur: ReactNode; children?: ReactNode }>) {
@@ -87,11 +87,11 @@ function Chaleur({ chaleur }: Readonly<{ chaleur: EtatConsolide["chaleur"] }>) {
       <p className="text-base font-medium text-encre">{chaleur.titre}</p>
       {chaleur.recommandation && <p>{chaleur.recommandation}</p>}
       <p>
-        Calculé le <Horodatage date={chaleur.calculeLe} />.{" "}
-        <Link href="/sante" className={LIEN}>
-          Détail
-        </Link>
+        Calculé le <Horodatage date={chaleur.calculeLe} />.
       </p>
+      <Link href="/sante" className={LIEN}>
+        Détail de la chaleur
+      </Link>
     </Case>
   );
 }

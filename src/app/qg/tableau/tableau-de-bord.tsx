@@ -77,7 +77,8 @@ function Operateur({ operateur }: Readonly<{ operateur: string }>) {
 }
 
 /**
- * Tableau de bord du QG « Star Command » : statut et raison, carte, mesures, journal. Tenu à jour par
+ * Tableau de bord du QG « Star Command » : statut et raison en premier (lisibles d'un coup d'œil sur téléphone),
+ * puis opérateur et son, carte, mesures, journal. Tenu à jour par
  * GET /api/qg/etat ; le son suit les alertes non prises en charge. Mobile d'abord, deux colonnes à partir de md.
  */
 export function TableauDeBord({ etatInitial, acquitter, clore }: Readonly<{ etatInitial: EtatConsolide } & ActionsQg>) {
@@ -116,6 +117,13 @@ export function TableauDeBord({ etatInitial, acquitter, clore }: Readonly<{ etat
 
   return (
     <div className="flex flex-col gap-4 pb-[calc(env(safe-area-inset-bottom)+4.5rem)]">
+      <Statut etat={etat} operateur={operateur} enCours={cleEnCours} surPrendreEnCharge={prendreEnCharge} />
+      {operateur === "" && clesAlerte.length > 0 && (
+        <p className="text-sm font-medium text-encre-2">Indique ton nom d&apos;opérateur pour prendre une alerte en charge.</p>
+      )}
+      <p aria-live="polite" className="text-sm font-medium text-danger empty:hidden">
+        {retour}
+      </p>
       <Boite ton="creux" className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Fraicheur horsLigne={horsLigne} recuLeMs={recuLeMs} genereLe={etat.genereLe} />
@@ -126,17 +134,8 @@ export function TableauDeBord({ etatInitial, acquitter, clore }: Readonly<{ etat
         <Operateur operateur={operateur} />
         <AlerteSonore alerteNonAcquittee={etat.alerteNonAcquittee} cles={clesAlerte} />
       </Boite>
-      {operateur === "" && clesAlerte.length > 0 && (
-        <p className="text-sm font-medium text-encre-2">Indique ton nom d&apos;opérateur pour prendre une alerte en charge.</p>
-      )}
-      <p aria-live="polite" className="text-sm font-medium text-danger">
-        {retour}
-      </p>
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <div className="flex flex-col gap-4">
-          <Statut etat={etat} operateur={operateur} enCours={cleEnCours} surPrendreEnCharge={prendreEnCharge} />
-          <CarteQg position={etat.position} trace={etat.trace} trajet={etat.trajet} />
-        </div>
+        <CarteQg position={etat.position} trace={etat.trace} trajet={etat.trajet} />
         <Mesures etat={etat} />
       </div>
       <Journal journal={etat.journal} operateur={operateur} enCours={idEnCours} surClore={cloreEvenement} />
