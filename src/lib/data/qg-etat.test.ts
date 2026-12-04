@@ -94,6 +94,25 @@ describe("état consolidé lu en base", () => {
     expect(etat.constats.map((c) => c.cle)).toContain("sos:1");
   });
 
+  it("relit fidèlement pause, annulation ciblée, chute close et batterie sans état de charge", async () => {
+    enregistrerBattements([{ ...battement(a("09:58")), batterie: { niveau: 0.1, enCharge: null } }], MAINTENANT);
+    enregistrerEvenements(
+      [
+        { id: "chute-00001", type: "chute", date: a("09:00"), position: null },
+        { id: "checkin-0002", type: "checkin", date: a("09:01"), position: null },
+        { id: "sos-0000002", type: "sos", date: a("09:02"), position: null },
+        { id: "annule-0001", type: "sos_annule", date: a("09:03"), position: null, cible: "sos-0000002" },
+        { id: "pause-00001", type: "pause", date: a("09:04"), position: null, jusqua: a("15:00") },
+      ],
+      MAINTENANT,
+    );
+    const etat = await lireEtatConsolide(MAINTENANT);
+    expect(etat.telephone).toMatchObject({ batterie: { niveau: 0.1, enCharge: null }, pause: { depuis: a("09:04"), jusqua: a("15:00") } });
+    expect(etat.journal.find((j) => j.type === "chute")).toMatchObject({ clos: { le: a("09:01"), par: "explorateur" }, idEvenement: null });
+    expect(etat.journal.find((j) => j.type === "sos")).toMatchObject({ clos: { le: a("09:03"), par: "explorateur" } });
+    expect(etat.constats.map((c) => c.cle)).toEqual([`pause:${a("09:04")}`, `batterie:${a("09:58")}`]);
+  });
+
   it("n'attend jamais la météo : renvoie tout de suite, un seul recalcul en vol", async () => {
     vi.mocked(obtenirConditions).mockReturnValue(new Promise(() => {}));
     expect((await lireEtatConsolide(MAINTENANT)).chaleur).toBeNull();
