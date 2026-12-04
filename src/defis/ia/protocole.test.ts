@@ -29,7 +29,7 @@ describe("protocole MCP", () => {
     for (const [demandee, obtenue] of [["2025-06-18", "2025-06-18"], ["1999-01-01", VERSIONS[0]]]) {
       expect(await requete("initialize", { protocolVersion: demandee })).toMatchObject({
         id: 1,
-        result: { protocolVersion: obtenue, capabilities: { tools: {} }, serverInfo: { name: "assistant-explorateur" } },
+        result: { protocolVersion: obtenue, capabilities: { tools: {}, prompts: {} }, serverInfo: { name: "assistant-explorateur" } },
       });
     }
     expect(await requete("initialize")).toMatchObject({ error: { code: -32602 } });
@@ -39,7 +39,16 @@ describe("protocole MCP", () => {
     expect(await requete("ping")).toEqual({ jsonrpc: "2.0", id: 1, result: {} });
     const liste = await requete("tools/list");
     const { tools } = (liste as unknown as { result: { tools: Record<string, unknown>[] } }).result;
-    expect(tools.map((t) => t.name)).toEqual(["lister_equipements", "evaluer_paquetage", "consulter_meteo", "ajouter_equipement"]);
+    expect(tools.map((t) => t.name)).toEqual([
+      "lister_equipements",
+      "evaluer_paquetage",
+      "consulter_meteo",
+      "ajouter_equipement",
+      "lister_protocoles",
+      "consulter_alertes_robots",
+      "acquitter_alerte_robot",
+      "evaluer_risque_chaleur",
+    ]);
     expect(tools[0]).not.toHaveProperty("executer");
   });
 

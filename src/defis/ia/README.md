@@ -17,11 +17,24 @@ Point d'entrée : `POST <URL_DU_SITE>/api/mcp` (transport « Streamable HTTP » 
 | `evaluer_paquetage` | Verdict prêt / pas prêt, problèmes et besoins | `heures` (plus de 0, au plus 72), `difficulte` (`facile`, `moderee`, `difficile`) |
 | `consulter_meteo` | Météo réelle et alertes ; à défaut, dernier relevé reçu (`enDirect: false`) | `lat`, `lon` |
 | `ajouter_equipement` (**agit**) | Ajoute un équipement au paquetage, en deux temps | `nom`, `categorie`, `quantite`, `operationnel`, `batterie` et `autonomie` (optionnels, ensemble), `confirmer`, `codeConfirmation` |
+| `lister_protocoles` | Protocoles de la page Protocoles, triés par échéance (en retard et à refaire d'abord) | `urgentsSeulement` (optionnel) |
+| `consulter_alertes_robots` | Alertes non traitées de CH2019 (serpent...) et QrX16 (batterie, panne...), saisies sur la page Santé | aucun |
+| `acquitter_alerte_robot` (**agit**) | Marque une alerte robot comme traitée, en deux temps comme `ajouter_equipement` | `id`, `confirmer`, `codeConfirmation` |
+| `evaluer_risque_chaleur` | Risque de coup de chaleur du jour et « reporter le départ », avec facteurs et données manquantes (même calcul que la page Santé) | `lat` et `lon` (optionnels, ensemble ; sinon position du cockpit) |
 
 `consulter_meteo` passe par la même fonction que le cockpit : un relevé reçu en direct devient son dernier relevé connu.
 
 Exemples de demandes : « Mon paquetage suffit-il pour 6 h en difficulté modérée ? », « Y a-t-il une alerte météo à -24.73, 15.34 ? »,
 « Ajoute 3 litres d'eau au paquetage ».
+
+## Prompt
+
+| Prompt | Rôle | Arguments |
+|---|---|---|
+| `bilan_avant_sortie` | Enchaîne risque de chaleur, météo, paquetage, alertes robots et protocoles en retard, puis conclut « PARTIR » ou « NE PAS PARTIR » | `heures`, `difficulte`, `lat` et `lon` (optionnels, ensemble) |
+
+Dans Claude Code : `/mcp__explorateur__bilan_avant_sortie 6 moderee`. Les arguments sont contrôlés puis normalisés avant d'entrer
+dans le texte du prompt : une valeur refusée (texte libre, durée hors bornes...) renvoie une erreur au lieu d'être recopiée.
 
 ## 1. Définir le jeton
 
