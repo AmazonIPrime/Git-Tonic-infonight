@@ -50,6 +50,26 @@ describe("capteurs réels du téléphone", () => {
     expect(magasinCapteurs.lire()).toMatchObject({ gps: "indisponible", position: null });
   });
 
+  it("ne reste pas bloqué sur une demande d'autorisation sans réponse : null après le délai et une marge", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("navigator", { geolocation: { getCurrentPosition: vi.fn() } });
+    let fini = false;
+    const attente = lirePosition().then((p) => {
+      fini = true;
+      return p;
+    });
+    await vi.advanceTimersByTimeAsync(24_999);
+    expect(fini).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await attente).toBeNull();
+    const sansDelai = lirePosition({});
+    await vi.advanceTimersByTimeAsync(25_000);
+    expect(await sansDelai).toBeNull();
+    const court = positionPourAlerte(T0 + 10 * 60_000);
+    await vi.advanceTimersByTimeAsync(13_000);
+    expect(await court).toBeNull();
+  });
+
   it("joint à une alerte la dernière position fraîche, sinon en redemande une, sinon garde l'ancienne", async () => {
     const geo = geoQuiRepond(T0);
     vi.stubGlobal("navigator", { geolocation: geo });

@@ -41,8 +41,16 @@ export const OPTIONS_GPS: PositionOptions = { enableHighAccuracy: true, maximumA
 const POSITION_FRAICHE_MS = 2 * 60_000;
 /** Délai maximal pour joindre une position à une alerte : l'alerte part ensuite, avec la dernière connue. */
 const ATTENTE_POSITION_ALERTE_MS = 8000;
+/** Délai d'un relevé sans `timeout` demandé. */
+const ATTENTE_POSITION_MAX_MS = 20_000;
 
-/** Relève la position (Geolocation API) ; null si refusée, introuvable ou absente. Met à jour l'état du GPS. */
+/**
+ * Marge au-delà du délai demandé : selon la spécification Geolocation, le délai ne court qu'une fois l'autorisation
+ * obtenue. Une demande d'autorisation restée sans réponse ne doit pas bloquer un battement ni un SOS.
+ */
+const MARGE_AUTORISATION_MS = 5000;
+
+/** Relève la position (Geolocation API) ; null si refusée, introuvable, absente ou sans réponse à temps. Met à jour l'état du GPS. */
 export function lirePosition(options: PositionOptions = OPTIONS_GPS): Promise<PositionEntrante | null> {
   const geo = typeof navigator === "undefined" ? undefined : navigator.geolocation;
   if (!geo) {
@@ -50,6 +58,7 @@ export function lirePosition(options: PositionOptions = OPTIONS_GPS): Promise<Po
     return Promise.resolve(null);
   }
   return new Promise((resoudre) => {
+    const abandon = setTimeout(() => resoudre(null), (options.timeout ?? ATTENTE_POSITION_MAX_MS) + MARGE_AUTORISATION_MS);
     geo.getCurrentPosition(
       ({ coords, timestamp }) => {
         const position: PositionEntrante = {
@@ -58,10 +67,12 @@ export function lirePosition(options: PositionOptions = OPTIONS_GPS): Promise<Po
           precisionM: Number.isFinite(coords.accuracy) ? Math.round(coords.accuracy) : null,
           mesureeLe: new Date(timestamp).toISOString(),
         };
+        clearTimeout(abandon);
         majCapteurs({ gps: "actif", position });
         resoudre(position);
       },
       (erreur) => {
+        clearTimeout(abandon);
         majCapteurs({ gps: erreur.code === 1 ? "refuse" : "recherche" });
         resoudre(null);
       },
