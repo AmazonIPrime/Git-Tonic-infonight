@@ -10,8 +10,12 @@ export type Itineraire = { mode: ModeItineraire; points: PointGps[]; source: str
 
 /** Nombre maximal de résultats de recherche renvoyés. */
 export const LIMITE_RESULTATS = 6;
-/** Au-delà de cet écart entre le point demandé et la route la plus proche, OSRM n'a pas trouvé de chemin utile. */
-export const ECART_ROUTE_MAX_M = 300;
+/**
+ * Au-delà de cet écart entre le point demandé et la route la plus proche, OSRM n'a pas trouvé de chemin utile.
+ * 1 km de marche hors sentier pour rejoindre la piste reste raisonnable (Sossusvlei est à ~640 m de la piste) ;
+ * le cas du désert (points raccrochés à une piste à des dizaines de km) reste écarté.
+ */
+export const ECART_ROUTE_MAX_M = 1000;
 /** Pas par défaut de la ligne à vol d'oiseau. */
 export const PAS_VOL_OISEAU_M = 1000;
 /** Plafond de points de la ligne à vol d'oiseau, quel que soit le pas. */
