@@ -478,7 +478,7 @@ describe("navigation", () => {
     const carte = derniere();
     expect(carte.fitBounds).not.toHaveBeenCalled();
     expect(carte.easeTo).toHaveBeenLastCalledWith(
-      expect.objectContaining({ center: [15.4, -24.8], bearing: 90, pitch: 45, zoom: 16, duration: 1000, padding: { top: 320, right: 0, left: 0, bottom: 208 } }),
+      expect.objectContaining({ center: [15.4, -24.8], bearing: 90, pitch: 50, zoom: 17, duration: 1000, padding: { top: 400, right: 0, left: 0, bottom: 208 } }),
     );
     // Le mouvement est régulier d'un relevé au suivant.
     const { easing } = carte.easeTo.mock.lastCall?.[0] as { easing: (t: number) => number };
@@ -494,6 +494,40 @@ describe("navigation", () => {
     const appels = carte.easeTo.mock.calls.length;
     rerender(<CarteMaplibre {...proprietes} suivre={false} position={b} navigation={{ cap: 90 }} />);
     expect(carte.easeTo).toHaveBeenCalledTimes(appels);
+  });
+
+  it("mode immersif : le bearing suit le cap à chaque changement et le nord en haut le remet à 0", () => {
+    const proprietes = { controles: "mobiles" as const, decalageBas: "13rem", suivre: true, position: a };
+    const { rerender } = render(<CarteMaplibre {...proprietes} navigation={{ cap: 10 }} />);
+    const carte = derniere();
+    for (const cap of [10, 55, 200, 350, 0]) {
+      rerender(<CarteMaplibre {...proprietes} navigation={{ cap }} />);
+      expect(carte.easeTo).toHaveBeenLastCalledWith(expect.objectContaining({ bearing: cap, pitch: 50 }));
+    }
+    // Boussole touchée : la page envoie cap 0, la carte reste inclinée mais nord en haut.
+    rerender(<CarteMaplibre {...proprietes} navigation={{ cap: 120 }} />);
+    rerender(<CarteMaplibre {...proprietes} navigation={{ cap: 0 }} />);
+    expect(carte.easeTo).toHaveBeenLastCalledWith(expect.objectContaining({ bearing: 0, pitch: 50 }));
+  });
+
+  it("mode immersif : zoom visé 17 même pendant l'approche, et pas plus près que 18", () => {
+    const proprietes = { controles: "mobiles" as const, decalageBas: "13rem", suivre: true, position: a };
+    const { rerender } = render(<CarteMaplibre {...proprietes} navigation={{ cap: 10 }} />);
+    const carte = derniere();
+    const lire = vi.spyOn(carte, "getZoom");
+    // Carte encore à 14 (premier relevé) ou à mi-chemin (15,4) pendant l'approche : on vise toujours 17.
+    for (const zoom of [14, 15.4, 16.9]) {
+      lire.mockReturnValue(zoom);
+      rerender(<CarteMaplibre {...proprietes} navigation={{ cap: zoom }} />);
+      expect(carte.easeTo).toHaveBeenLastCalledWith(expect.objectContaining({ zoom: 17 }));
+    }
+    // Un pincement au-delà de 18 est ramené à 18 ; entre les deux, le choix de l'utilisateur est gardé.
+    lire.mockReturnValue(19.2);
+    rerender(<CarteMaplibre {...proprietes} navigation={{ cap: 1 }} />);
+    expect(carte.easeTo).toHaveBeenLastCalledWith(expect.objectContaining({ zoom: 18 }));
+    lire.mockReturnValue(17.6);
+    rerender(<CarteMaplibre {...proprietes} navigation={{ cap: 2 }} />);
+    expect(carte.easeTo).toHaveBeenLastCalledWith(expect.objectContaining({ zoom: 17.6 }));
   });
 
   it("hors itinéraire, cadre à plat la position et le point de retour sur la ligne, puis reprend le suivi", () => {
@@ -518,7 +552,7 @@ describe("navigation", () => {
     const appels = carte.easeTo.mock.calls.length;
     rerender(<CarteMaplibre {...proprietes} navigation={{ cap: 90, retour: null }} />);
     expect(carte.easeTo).toHaveBeenCalledTimes(appels + 1);
-    expect(carte.easeTo).toHaveBeenLastCalledWith(expect.objectContaining({ pitch: 45, bearing: 90 }));
+    expect(carte.easeTo).toHaveBeenLastCalledWith(expect.objectContaining({ pitch: 50, bearing: 90 }));
   });
 
   it("respecte la réduction des animations, et remet la carte à plat, nord en haut, à la sortie", () => {
