@@ -425,10 +425,66 @@ describe("météo en direct", () => {
     const opacites = derniere()
       .couches.filter((c) => /^appli-meteo-zones-[ab]$/.test(c.id))
       .map((c) => c.paint?.["fill-opacity"]);
-    expect(opacites).toContain(0.6);
+    expect(opacites).toContain(0.85);
     expect(opacites).toContain(0);
-    // Toutes les mailles sont sur l'eau : plus aucune forme.
+    // Toutes les mailles sont sur l'eau : plus aucune forme dans le jeu affiché (celui qui n'est pas masqué).
+    const affiche = derniere().couches.find((c) => /^appli-meteo-zones-[ab]$/.test(c.id) && Number(c.paint?.["fill-opacity"]) > 0);
+    expect(donnee(`appli-meteo-zones-${affiche?.id.slice(-1)}`).features).toHaveLength(0);
+  });
+
+  // Non-régression : sur la prod, la carte restait vide dès qu'aucune maille n'atteignait 27 °C (relevé frais, nuit, côte).
+  it("colore la carte par défaut même par temps frais, avec sa légende, jusqu'à ce qu'on masque les zones", async () => {
+    const frais = {
+      pas: 0.5,
+      manquants: 0,
+      enDirect: true,
+      points: [pointMeteo(-24.75, 15.25, { temperature: 15, ressenti: 12 }), pointMeteo(-24.75, 15.75, { temperature: 18, ressenti: 16 })],
+    };
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json(frais)));
+    render(<CarteMaplibre meteo />);
+    charger();
+    await waitFor(() => expect(zonesAffichees()).not.toHaveLength(0));
+    expect(zonesAffichees().map((f) => f.properties.couleur)).toContain("rgba(156, 207, 119, 0.4)");
+    expect(screen.getByRole("img", { name: /Couleurs des nuages de chaleur/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Couches de la carte" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Zones de chaleur" }));
     expect(zonesAffichees()).toHaveLength(0);
+    expect(screen.queryByRole("img", { name: /Couleurs des nuages de chaleur/ })).toBeNull();
+  });
+
+  it("ne refait pas les formes quand seul le classement terre/eau change hors satellite (mise à jour fluide)", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json(grille)));
+    render(<CarteMaplibre meteo />);
+    charger();
+    await waitFor(() => expect(zonesAffichees()).not.toHaveLength(0));
+    const ecritures = () => (derniere().getSource(SOURCES.meteoZonesA)?.setData as ReturnType<typeof vi.fn>).mock.calls.length + (derniere().getSource(SOURCES.meteoZonesB)?.setData as ReturnType<typeof vi.fn>).mock.calls.length;
+    const avant = ecritures();
+    reposer();
+    expect(ecritures()).toBe(avant);
+  });
+
+  it("redemande la météo en re-zoomant après « zone trop grande », même sans sortir de la zone demandée", async () => {
+    const appel = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json(grille))
+      .mockResolvedValueOnce(Response.json({ erreur: "trop grande" }, { status: 422 }))
+      .mockResolvedValue(Response.json(grille));
+    vi.stubGlobal("fetch", appel);
+    render(<CarteMaplibre meteo />);
+    charger();
+    await waitFor(() => expect(zonesAffichees()).not.toHaveLength(0));
+    const carte = derniere();
+    const vueInitiale = carte.vue;
+    // Dézoom : zone trop grande, la grille est effacée.
+    carte.vue = { nord: -5, sud: -45, est: 40, ouest: 0 };
+    act(() => carte.emettre("moveend"));
+    await waitFor(() => expect(appel).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(zonesAffichees()).toHaveLength(0));
+    // Retour à la vue d'avant : elle est dans la zone trop grande déjà demandée, la météo doit quand même revenir.
+    carte.vue = vueInitiale;
+    act(() => carte.emettre("moveend"));
+    await waitFor(() => expect(appel).toHaveBeenCalledTimes(3));
+    await waitFor(() => expect(zonesAffichees()).not.toHaveLength(0));
   });
 
   it("ne redemande la météo qu'en sortant de la zone demandée ou en changeant de zoom", async () => {
