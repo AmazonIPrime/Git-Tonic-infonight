@@ -113,11 +113,15 @@ function validerBattement(v: Objet, id: string, recu: Date): BattementEntrant | 
   return { id, mesureLe, raison: v.raison, position, batterie, activite };
 }
 
-/** Fin de pause : après la date de l'événement, au plus PAUSE_MAX_MS plus tard. Jamais ramenée à l'heure de réception. */
-function validerJusqua(v: unknown, date: string): string | null {
+/**
+ * Fin de pause : après la date d'origine de l'événement, au plus PAUSE_MAX_MS plus tard. Comparée à la date ENVOYÉE
+ * (pas à celle ramenée à l'heure de réception) : un téléphone dont l'horloge avance peut demander ses 12 h.
+ * Jamais ramenée à l'heure de réception ; l'état du QG borne de toute façon la pause à 12 h après sa date enregistrée.
+ */
+function validerJusqua(v: unknown, dateEnvoyee: unknown): string | null {
   const t = horodatage(v);
-  const debut = Date.parse(date);
-  if (t === null || t <= debut || t > debut + PAUSE_MAX_MS) return null;
+  const debut = horodatage(dateEnvoyee);
+  if (t === null || debut === null || t <= debut || t > debut + PAUSE_MAX_MS) return null;
   return new Date(t).toISOString();
 }
 
@@ -129,7 +133,7 @@ export function validerEvenement(v: unknown, recu: Date): EvenementEntrant | nul
   if (id === null || date === null || !estDansListe(TYPES_EVENEMENT, v.type)) return null;
   const position = optionnel(v.position, (x) => validerPosition(x, recu));
   if (position === undefined) return null;
-  const jusqua = v.type === "pause" ? validerJusqua(v.jusqua, date) : null;
+  const jusqua = v.type === "pause" ? validerJusqua(v.jusqua, v.date) : null;
   if (v.type === "pause" && jusqua === null) return null;
   const cible = v.type === "sos_annule" ? optionnel(v.cible, validerIdClient) : null;
   if (cible === undefined) return null;
