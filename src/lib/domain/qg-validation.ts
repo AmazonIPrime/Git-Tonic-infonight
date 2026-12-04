@@ -14,12 +14,13 @@ import {
   type EvenementEntrant,
   type PositionEntrante,
 } from "./qg-contrat";
+import { PAUSE_MAX_HEURES } from "./qg-etat";
 
 /** Résultat d'une validation par lot : `refuses` = ids lisibles mais au contenu invalide (le téléphone les jette). */
 export type Tri<T> = { valides: T[]; refuses: string[] };
 
-/** Durée maximale d'une pause demandée par l'explorateur. */
-export const PAUSE_MAX_MS = 12 * 3_600_000;
+/** Durée maximale d'une pause demandée par l'explorateur (PAUSE_MAX_HEURES de qg-etat.ts). */
+export const PAUSE_MAX_MS = PAUSE_MAX_HEURES * 3_600_000;
 /** Bornes d'un contact d'urgence. */
 export const NOM_CONTACT_MAX = 60;
 export const CHIFFRES_TELEPHONE_MIN = 6;
