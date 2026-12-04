@@ -1,10 +1,10 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DELAI_MAX_MS, DELAI_MIN_MS, ECART_MIN_GESTES_MS, FAUX_DEPARTS_MAX } from "@/lib/domain/qg";
-import { envoyerTestVigilance } from "./actions";
+import { envoyerTestVigilance } from "../actions";
 import { TestVigilance } from "./test-vigilance";
 
-vi.mock("./actions", () => ({ envoyerTestVigilance: vi.fn() }));
+vi.mock("../actions", () => ({ envoyerTestVigilance: vi.fn() }));
 
 let horloge = 0;
 
@@ -24,13 +24,20 @@ function essai(reactionMs: number, geste: Geste = toucher) {
   geste(boutonDuTest());
 }
 
-function commencer() {
-  render(<TestVigilance />);
+const PRECEDENTS = [300, 400, 440].map((tempsMedianMs, i) => ({
+  date: `2026-12-03T2${i}:00:00.000Z`,
+  tempsMedianMs,
+  fauxDeparts: 0,
+  niveau: "bonne" as const,
+}));
+
+function commencer(precedents?: typeof PRECEDENTS) {
+  render(<TestVigilance precedents={precedents} />);
   fireEvent.click(screen.getByRole("button", { name: "Commencer le test" }));
 }
 
-async function passerLeTest(reactions: number[], geste: Geste = toucher) {
-  commencer();
+async function passerLeTest(reactions: number[], geste: Geste = toucher, precedents?: typeof PRECEDENTS) {
+  commencer(precedents);
   for (const r of reactions) essai(r, geste);
   await act(async () => {});
 }
@@ -151,5 +158,35 @@ describe("test de vigilance", () => {
     render(<TestVigilance />);
     expect(screen.queryByText(/Temps médian/)).not.toBeInTheDocument();
     expect(screen.getByRole("status")).toBeEmptyDOMElement();
+  });
+
+  it("compare le résultat à la moyenne de l'explorateur et trace sa courbe", async () => {
+    await passerLeTest([420, 456, 500], toucher, PRECEDENTS);
+    expect(screen.getByText("20 % plus lent que ta moyenne de 380 ms.")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: /4 derniers tests de vigilance, de 300 à 456 ms/ })).toBeInTheDocument();
+  });
+
+  it("annonce la moyenne personnelle à venir tant qu'il manque des tests", async () => {
+    await passerLeTest([300, 300, 300]);
+    expect(screen.getByText("Ta moyenne personnelle apparaîtra après 4 tests.")).toBeInTheDocument();
+  });
+
+  it("montre les tests déjà passés avant de commencer, ou dit que c'est le premier", () => {
+    const { unmount } = render(<TestVigilance precedents={PRECEDENTS} />);
+    expect(screen.getByText("Tests déjà passés : 3.")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: /3 derniers tests/ })).toBeInTheDocument();
+    unmount();
+    render(<TestVigilance />);
+    expect(screen.getByText(/Premier test/)).toBeInTheDocument();
+    expect(screen.queryByRole("img")).not.toBeInTheDocument();
+  });
+
+  it("ne compte pas deux fois le nouveau test quand le serveur renvoie la liste à jour", async () => {
+    const { rerender } = render(<TestVigilance precedents={PRECEDENTS} />);
+    fireEvent.click(screen.getByRole("button", { name: "Commencer le test" }));
+    for (const r of [420, 456, 500]) essai(r);
+    await act(async () => {});
+    rerender(<TestVigilance precedents={[...PRECEDENTS, { date: "2026-12-04T01:00:00.000Z", tempsMedianMs: 456, fauxDeparts: 0, niveau: "moyenne" }]} />);
+    expect(screen.getByText("20 % plus lent que ta moyenne de 380 ms.")).toBeInTheDocument();
   });
 });
