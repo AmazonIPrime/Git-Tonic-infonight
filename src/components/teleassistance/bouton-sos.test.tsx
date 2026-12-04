@@ -120,7 +120,10 @@ describe("bouton SOS à appui long", () => {
     await act(async () => fireEvent.pointerUp(sos, { pointerId: 1 }));
     const fermer = screen.getByRole("button", { name: "Fermer (le SOS reste actif)" });
     const clic = new MouseEvent("click", { bubbles: true, cancelable: true });
-    await act(async () => void screen.getByRole("link", { name: "SMS à Sarah" }).dispatchEvent(clic));
+    const lien = screen.getByRole("link", { name: "SMS à Sarah" });
+    await act(async () => {
+      lien.dispatchEvent(clic);
+    });
     expect(clic.defaultPrevented).toBe(true);
     await act(async () => fireEvent.click(fermer));
     expect(confirmation()).not.toBeNull();
@@ -141,6 +144,7 @@ describe("bouton SOS à appui long", () => {
     await act(async () => fireEvent.click(fermer));
     expect(confirmation()).not.toBeNull();
     await patienter(GARDE_CLIC_MS);
+    await act(async () => fireEvent.keyDown(fermer, { key: "Enter" }));
     await act(async () => fireEvent.keyDown(fermer, { key: "Enter" }));
     await act(async () => fireEvent.keyUp(fermer, { key: "Enter" }));
     await act(async () => fireEvent.click(fermer));
