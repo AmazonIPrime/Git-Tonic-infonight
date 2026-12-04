@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { creerEtape, type Etape } from "@/lib/domain/etapes";
-import { longueurMetres } from "@/lib/domain/itineraire";
+import { ECART_ROUTE_MAX_M, longueurMetres } from "@/lib/domain/itineraire";
 import { distanceMetres, type PointGps } from "@/lib/domain/trajet";
 import {
   calculerItineraire,
@@ -253,7 +253,7 @@ describe("calculerItineraire avec étapes", () => {
 
   it("compte les tronçons à pied au pluriel dans la source d'un trajet mixte", async () => {
     const dune = etape(-22.69, 14.52, "Dune");
-    const json = osrmComplet(trace, [raccroches[0], raccroches[1], raccroches[2], { distance: 900, location: [14.53, -22.68] }]);
+    const json = osrmComplet(trace, [raccroches[0], raccroches[1], raccroches[2], { distance: ECART_ROUTE_MAX_M + 100, location: [14.53, -22.68] }]);
     const r = await calculerItineraire(depart, arrivee, [puits, { ...dune }], vi.fn().mockResolvedValue(Response.json(json)));
     expect(r.troncons.map((t) => t.mode)).toEqual(["pied", "pied", "vol-oiseau"]);
     expect(r.itineraire.source).toContain("sur 2 tronçons sur 3");
