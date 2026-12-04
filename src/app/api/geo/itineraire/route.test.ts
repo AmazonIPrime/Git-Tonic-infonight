@@ -42,7 +42,6 @@ describe("GET /api/geo/itineraire", () => {
     "de=12,&a=-22.67,14.53",
     "de=-22.67,14.53&a=-22.68,14.53&etapes=abc",
     "de=-22.67,14.53&a=-22.68,14.53&etapes=-22.675,14.535,Puits|-22.675,14.535,Puits",
-    "de=-22.67,14.53&a=-22.68,14.53&etapes=-22.67005,14.53,Trop%20pr%C3%A8s",
   ])(
     "refuse des paramètres invalides (%s) sans appeler de source",
     async (q) => {
@@ -102,6 +101,16 @@ describe("GET /api/geo/itineraire", () => {
     expect(corps.troncons.map((t) => t.mode)).toEqual(["pied", "pied"]);
     expect(corps.troncons[0].distanceM + corps.troncons[1].distanceM).toBeCloseTo(corps.resume.distanceM, 6);
     expect(corps.manoeuvres.map((m) => m.type)).toEqual(["depart", "arrive"]);
+  });
+
+  it("écarte une étape déjà atteinte (à moins de 10 m du départ ou de l'arrivée) au lieu de refuser", async () => {
+    const appel = vi.fn().mockRejectedValue(new TypeError("fetch failed"));
+    vi.stubGlobal("fetch", appel);
+    const r = await GET(requete("de=-22.67,14.53&a=-22.68,14.53&etapes=-22.67005,14.53,Atteinte|-22.675,14.535,Puits"));
+    expect(r.status).toBe(200);
+    expect(new URL(String(appel.mock.calls[0][0])).pathname).toContain("14.530000,-22.670000;14.535000,-22.675000;14.530000,-22.680000");
+    const corps = (await r.json()) as { troncons: unknown[] };
+    expect(corps.troncons).toHaveLength(2);
   });
 
   it("garde la ligne à vol d'oiseau sans réseau, altitudes signalées incomplètes", async () => {

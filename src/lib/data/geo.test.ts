@@ -308,7 +308,12 @@ describe("calculerItineraire avec étapes", () => {
   });
 
   it("n'insiste pas quand OSRM est en panne : un seul appel, vol d'oiseau partout", async () => {
-    for (const panne of [vi.fn().mockRejectedValue(new TypeError("fetch failed")), vi.fn().mockResolvedValue(new Response("", { status: 503 }))]) {
+    const pannes = [
+      vi.fn().mockRejectedValue(new TypeError("fetch failed")),
+      vi.fn().mockResolvedValue(new Response("", { status: 503 })),
+      vi.fn().mockResolvedValue(new Response("", { status: 429 })),
+    ];
+    for (const panne of pannes) {
       const r = await calculerItineraire(depart, arrivee, [puits], panne);
       expect(panne).toHaveBeenCalledTimes(1);
       expect(r.itineraire.mode).toBe("vol-oiseau");

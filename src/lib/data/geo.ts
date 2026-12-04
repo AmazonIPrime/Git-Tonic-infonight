@@ -83,7 +83,7 @@ type TronconCalcule = TronconItineraire & { manoeuvres: ManoeuvreNav[] };
  */
 export type ItineraireCalcule = { itineraire: Itineraire; troncons: TronconItineraire[]; manoeuvres: ManoeuvreNav[] };
 
-/** « panne » : OSRM injoignable, trop lent ou en erreur serveur (inutile d'insister) ; sinon sa réponse brute. */
+/** « panne » : OSRM injoignable, trop lent, saturé (429) ou en erreur serveur (inutile d'insister) ; sinon sa réponse brute. */
 type AppelOsrm = { panne: true } | { panne: false; json: unknown };
 
 /** Route OSRM à pied par les points donnés, dans l'ordre (étapes comprises), avec les manœuvres (steps=true). */
@@ -96,7 +96,7 @@ async function appelerOsrm(points: readonly PointGps[], requete: typeof fetch): 
   url.searchParams.set("steps", "true");
   try {
     const reponse = await requete(url, { headers: ENTETES, signal: AbortSignal.timeout(DELAI_MAX_MS) });
-    if (reponse.status >= 500) return { panne: true };
+    if (reponse.status >= 500 || reponse.status === 429) return { panne: true };
     return { panne: false, json: await reponse.json().catch(() => null) };
   } catch (erreur) {
     console.error("Itinéraire à pied indisponible", erreur);

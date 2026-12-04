@@ -1,6 +1,6 @@
 import { connection, type NextRequest } from "next/server";
 import { calculerItineraire, resumerTroncons } from "@/lib/data/geo";
-import { lireEtapes, MESSAGES_REFUS, surUneExtremite } from "@/lib/domain/etapes";
+import { lireEtapes, surUneExtremite } from "@/lib/domain/etapes";
 import { lirePointParam } from "@/lib/domain/itineraire";
 
 /**
@@ -15,9 +15,11 @@ export async function GET(request: NextRequest) {
   const depart = lirePointParam(p.get("de"));
   const arrivee = lirePointParam(p.get("a"));
   if (!depart || !arrivee) return Response.json({ erreur: "Départ ou arrivée invalide." }, { status: 400 });
-  const etapes = lireEtapes(p.get("etapes"));
-  if (!etapes) return Response.json({ erreur: "Étapes invalides." }, { status: 400 });
-  if (etapes.some((e) => surUneExtremite(e, depart, arrivee))) return Response.json({ erreur: MESSAGES_REFUS.extremite }, { status: 400 });
+  const lues = lireEtapes(p.get("etapes"));
+  if (!lues) return Response.json({ erreur: "Étapes invalides." }, { status: 400 });
+  // Une étape à moins de 10 m du départ ou de l'arrivée est déjà atteinte (recalcul depuis la position pendant la
+  // navigation) : on l'écarte au lieu de refuser, le tronçon serait nul.
+  const etapes = lues.filter((e) => !surUneExtremite(e, depart, arrivee));
   try {
     const { itineraire, troncons, manoeuvres } = await calculerItineraire(depart, arrivee, etapes);
     const resumes = await resumerTroncons(troncons.map((t) => t.points));
