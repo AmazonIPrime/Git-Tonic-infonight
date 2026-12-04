@@ -4,6 +4,7 @@ import { ajouterEquipement, listerEquipements, supprimerEquipement } from "@/lib
 import { repondre, reposer, tirer } from "./actions";
 import { lireCarteEnMain, listerObservations } from "./donnees";
 import { baseEnMemoire } from "./outils-base-test";
+import { lireTable } from "./table";
 import { eau, formulaire, radio } from "./outils-test";
 
 vi.mock("next/cache", () => ({ refresh: vi.fn() }));
@@ -28,6 +29,17 @@ describe("actions du tirage", () => {
     await reposer();
     expect(lireCarteEnMain()).toBeNull();
     expect(listerObservations()).toEqual([]);
+  });
+
+  it("ne remplace pas une carte d'alerte en main quand la sortie n'est plus indiquée", async () => {
+    ajouterEquipement(eau);
+    await tirer(formulaire(sortie));
+    const alerte = lireCarteEnMain();
+    expect(alerte?.cle).toMatch(/^alerte:/);
+    await tirer(formulaire({}));
+    expect(lireCarteEnMain()).toEqual(alerte);
+    expect(lireTable(null).enAttente).toBe(true);
+    expect(lireTable({ heures: 2, difficulte: "facile" }).enMain?.carte.cle).toBe(alerte?.cle);
   });
 
   it("enregistre la réponse à la carte en main, une seule fois", async () => {

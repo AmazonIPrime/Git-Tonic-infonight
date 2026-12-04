@@ -11,6 +11,8 @@ export function lireTable(sortie: Sortie | null, maintenant = Date.now()) {
   // Une carte dont l'équipement a été retiré n'est plus en main.
   const carte = paquet.find((c) => c.cle === main?.cle);
   return {
+    // Sans sortie, les alertes du calcul sont hors paquet : la carte reste en main, on ne la remplace pas.
+    enAttente: !sortie && main?.cle.startsWith("alerte:") === true,
     paquet,
     historique,
     pioche: cartesATirer(paquet, historique, maintenant),
