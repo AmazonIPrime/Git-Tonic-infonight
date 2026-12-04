@@ -6,6 +6,16 @@ export type Categorie = (typeof CATEGORIES)[number];
 export const DIFFICULTES = ["facile", "moderee", "difficile"] as const;
 export type Difficulte = (typeof DIFFICULTES)[number];
 
+/** Les valeurs ci-dessus sont enregistrées et passées dans l'adresse ; ces libellés sont ce qu'on lit. */
+export const LIBELLE_CATEGORIE: Record<Categorie, string> = {
+  communication: "communication",
+  securite: "sécurité",
+  eau: "eau",
+  vivres: "vivres",
+  technique: "technique",
+};
+export const LIBELLE_DIFFICULTE: Record<Difficulte, string> = { facile: "facile", moderee: "modérée", difficile: "difficile" };
+
 export type Equipement = {
   nom: string;
   categorie: Categorie;

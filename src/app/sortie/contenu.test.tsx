@@ -25,6 +25,17 @@ describe("contenu de la page sortie", () => {
     expect(screen.getByRole("alert")).toBeInTheDocument();
   });
 
+  it("affiche des libellés accentués en gardant les valeurs enregistrées", async () => {
+    vi.mocked(listerEquipements).mockReturnValue([
+      { id: 1, nom: "Trousse", categorie: "securite", quantite: 1, operationnel: true, batterie: null, autonomie: null },
+    ]);
+    await afficher({ heures: "2", difficulte: "moderee" });
+    expect(screen.getByText(/difficulté modérée/)).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "modérée" })).toHaveValue("moderee");
+    expect(screen.getByRole("option", { name: "sécurité" })).toHaveValue("securite");
+    expect(screen.getByText(/Trousse \(sécurité\)/)).toBeInTheDocument();
+  });
+
   it("affiche le verdict et l'équipement saisi", async () => {
     vi.mocked(listerEquipements).mockReturnValue([
       { id: 1, nom: "Radio", categorie: "communication", quantite: 1, operationnel: false, batterie: 50, autonomie: 10 },

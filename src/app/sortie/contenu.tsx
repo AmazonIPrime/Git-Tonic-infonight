@@ -2,7 +2,7 @@ import { connection } from "next/server";
 import { ControlePaquetage } from "@/defis/data-detective/controle-paquetage";
 import { TirageVerifications } from "@/defis/ux/tirage-verifications";
 import { listerEquipements, type EquipementEnregistre } from "@/lib/data/sortie";
-import { CATEGORIES, DIFFICULTES, DUREE_MAX_HEURES, evaluerPaquetage, lireSortie, QUANTITE_MAX } from "@/lib/domain/sortie";
+import { CATEGORIES, DIFFICULTES, DUREE_MAX_HEURES, evaluerPaquetage, LIBELLE_CATEGORIE, LIBELLE_DIFFICULTE, lireSortie, QUANTITE_MAX } from "@/lib/domain/sortie";
 import { ajouter, supprimer } from "./actions";
 
 const CHAMP = "block w-full rounded border p-3 bg-background";
@@ -16,7 +16,7 @@ function Verdict({ equipements, heures, difficulte }: Readonly<{ equipements: Eq
     <section aria-label="Verdict" className="rounded border-4 p-4">
       <p className="text-2xl font-bold">{pret ? "PRÊT À PARTIR" : "PAS PRÊT"}</p>
       <p>
-        Besoins pour {sortie.heures} h ({sortie.difficulte}) : {besoins.eauLitres} L d&apos;eau, {besoins.vivresKcal} kcal.
+        Besoins pour {sortie.heures} h (difficulté {LIBELLE_DIFFICULTE[sortie.difficulte]}) : {besoins.eauLitres} L d&apos;eau, {besoins.vivresKcal} kcal.
       </p>
       <ul className="list-disc pl-6">
         {problemes.map((p, rang) => (
@@ -42,7 +42,9 @@ export async function ContenuSortie({ searchParams }: Readonly<{ searchParams: P
           Difficulté
           <select className={CHAMP} name="difficulte" defaultValue={difficulte}>
             {DIFFICULTES.map((d) => (
-              <option key={d}>{d}</option>
+              <option key={d} value={d}>
+                {LIBELLE_DIFFICULTE[d]}
+              </option>
             ))}
           </select>
         </label>
@@ -62,7 +64,7 @@ export async function ContenuSortie({ searchParams }: Readonly<{ searchParams: P
           {equipements.map((e) => (
             <li key={e.id} className="flex items-center justify-between gap-3 border-b py-2">
               <span>
-                {e.nom} ({e.categorie}) : {e.quantite}
+                {e.nom} ({LIBELLE_CATEGORIE[e.categorie]}) : {e.quantite}
                 {e.batterie === null ? "" : `, batterie ${e.batterie} %`}
                 {e.operationnel ? "" : ", HORS SERVICE"}
               </span>
@@ -94,7 +96,9 @@ export async function ContenuSortie({ searchParams }: Readonly<{ searchParams: P
           Catégorie
           <select className={CHAMP} name="categorie">
             {CATEGORIES.map((c) => (
-              <option key={c}>{c}</option>
+              <option key={c} value={c}>
+                {LIBELLE_CATEGORIE[c]}
+              </option>
             ))}
           </select>
         </label>
