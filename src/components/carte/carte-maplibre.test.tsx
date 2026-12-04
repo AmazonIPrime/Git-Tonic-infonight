@@ -257,6 +257,8 @@ describe("données sur la carte", () => {
     expect(donnee(SOURCES.precision).features[0].geometry).toMatchObject({ type: "Polygon" });
     // Premier relevé suivi : la carte passe à l'échelle de la marche ; les suivants ne touchent plus au zoom.
     expect(carte.easeTo).toHaveBeenCalledWith({ center: [15.3, -24.7], zoom: 14, duration: 600 });
+    // La marge basse est posée avant : setPadding (un jumpTo) couperait le recentrage.
+    expect(carte.setPadding.mock.invocationCallOrder[0]).toBeLessThan(carte.easeTo.mock.invocationCallOrder[0]);
     rerender(<CarteMaplibre position={b} precisionM={30} suivre surSuivi={surSuivi} />);
     expect(carte.easeTo).toHaveBeenLastCalledWith({ center: [15.4, -24.8], zoom: 6, duration: 600 });
     // Un déplacement programmé ne coupe pas le suivi ; un glisser du doigt, si.
@@ -486,5 +488,11 @@ describe("contrôles et marges", () => {
       window.dispatchEvent(new Event("resize"));
     });
     expect(derniere().setPadding).toHaveBeenLastCalledWith({ top: 0, right: 0, left: 0, bottom: 72 });
+    // Même marge : rien n'est reposé (le mouvement en cours n'est pas coupé).
+    const appels = derniere().setPadding.mock.calls.length;
+    act(() => {
+      window.dispatchEvent(new Event("resize"));
+    });
+    expect(derniere().setPadding).toHaveBeenCalledTimes(appels);
   });
 });

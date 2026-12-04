@@ -16,8 +16,12 @@ function installerSuivi() {
     return 7;
   });
   const clearWatch = vi.fn();
-  Object.defineProperty(navigator, "geolocation", { configurable: true, value: { watchPosition, clearWatch } });
-  return { gps, watchPosition, clearWatch };
+  const premier = { ok: null as PositionCallback | null };
+  const getCurrentPosition = vi.fn((ok: PositionCallback) => {
+    premier.ok = ok;
+  });
+  Object.defineProperty(navigator, "geolocation", { configurable: true, value: { watchPosition, clearWatch, getCurrentPosition } });
+  return { gps, watchPosition, clearWatch, premier };
 }
 
 describe("usePosition", () => {
@@ -75,6 +79,19 @@ describe("useSuiviPosition", () => {
     expect(watchPosition).toHaveBeenCalledTimes(1);
     unmount();
     expect(clearWatch).toHaveBeenCalledWith(7);
+  });
+
+  it("demande un premier relevé à part, sans écraser un relevé plus récent du suivi ni après démontage", () => {
+    const { gps, premier } = installerSuivi();
+    const { result, unmount } = renderHook(() => useSuiviPosition());
+    act(() => premier.ok?.(mesure(-20.35, 118.6, 30, 1_000)));
+    expect(result.current).toMatchObject({ position: { lat: -20.35, lon: 118.6 }, precisionM: 30, enCours: false });
+    act(() => gps.ok?.(mesure(-20.36, 118.61, 8, 3_000)));
+    act(() => premier.ok?.(mesure(-20.35, 118.6, 30, 2_000)));
+    expect(result.current.position).toEqual({ lat: -20.36, lon: 118.61 });
+    const rappel = premier.ok;
+    unmount();
+    expect(() => rappel?.(mesure(0, 0))).not.toThrow();
   });
 
   it("garde la dernière position réelle quand le signal se perd, puis relance", () => {

@@ -233,8 +233,12 @@ function useCadrer(carte: CarteGl | null, interneRef: RefObject<Interne>, cadre:
 function useMargeBasse(carte: CarteGl | null, reserve: string, telephoneSeulement: boolean) {
   useEffect(() => {
     if (!carte) return;
+    let applique: number | null = null;
     const appliquer = () => {
       const bas = telephoneSeulement && grandEcran() ? 0 : enPixels(reserve, taillePoliceRacine());
+      // Seulement si elle change : setPadding arrête le mouvement en cours (barre d'adresse du téléphone qui bouge).
+      if (bas === applique) return;
+      applique = bas;
       carte.setPadding({ top: 0, right: 0, left: 0, bottom: bas });
     };
     appliquer();
@@ -397,6 +401,14 @@ export default function CarteMaplibre(proprietes: Readonly<ProprietesCarte>) {
   );
   useSource(carte, interneRef, SOURCES.meteoEtiquettes, etiquettes);
   useMarqueurs(carte, interneRef, proprietes);
+  // Marge basse et cadre AVANT les mouvements de caméra : setPadding (un jumpTo) arrêterait un easeTo lancé avant lui.
+  // La carte change de taille en plein écran : le moteur recalcule son cadre.
+  useEffect(() => {
+    carte?.resize();
+  }, [carte, plein]);
+  const avecPanneau = meteo || panneau !== undefined;
+  const reserve = decalageBas ?? (avecPanneau ? HAUTEUR_FEUILLE_FERMEE : "0px");
+  useMargeBasse(carte, reserve, decalageBas === undefined);
   useSuivi(carte, interneRef, suivre, position);
   useCentrer(carte, interneRef, centrerSur);
   useCadrer(carte, interneRef, cadrer);
@@ -407,14 +419,6 @@ export default function CarteMaplibre(proprietes: Readonly<ProprietesCarte>) {
     if (carte && meteo) signalerVue(carte, interneRef.current);
   }, [carte, meteo]);
 
-  // La carte change de taille en plein écran : le moteur recalcule son cadre.
-  useEffect(() => {
-    carte?.resize();
-  }, [carte, plein]);
-
-  const avecPanneau = meteo || panneau !== undefined;
-  const reserve = decalageBas ?? (avecPanneau ? HAUTEUR_FEUILLE_FERMEE : "0px");
-  useMargeBasse(carte, reserve, decalageBas === undefined);
   // Réserve fournie par la page : partout ; réserve de la feuille : sur téléphone seulement (le panneau est latéral au-delà).
   const reserveParDefaut = decalageBas === undefined && avecPanneau;
   const styleReserve = reserveParDefaut ? undefined : ({ "--decalage-bas": reserve } as CSSProperties);

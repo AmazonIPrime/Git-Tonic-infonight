@@ -78,12 +78,25 @@ export function useSuiviPosition(actif = true): EtatPosition & { relancer: () =>
   useEffect(() => {
     if (!actif || obstacle) return;
     const gps = navigator.geolocation;
+    let actuel = true;
     const id = gps.watchPosition(
       (p) => setReleve(versEtat(p)),
       (err) => setReleve((r) => ({ ...r, erreur: messageErreur(err) })),
       OPTIONS,
     );
-    return () => gps.clearWatch(id);
+    // Premier relevé demandé à part : un suivi relancé (remontage, relance) peut attendre que le téléphone bouge
+    // avant de répondre. Ses erreurs sont laissées au suivi, qui les signale déjà.
+    gps.getCurrentPosition(
+      (p) => {
+        if (actuel) setReleve((r) => (r.mesureeLe && r.mesureeLe.getTime() >= p.timestamp ? r : versEtat(p)));
+      },
+      () => {},
+      OPTIONS,
+    );
+    return () => {
+      actuel = false;
+      gps.clearWatch(id);
+    };
   }, [actif, obstacle, essai]);
 
   const relancer = useCallback(() => {
