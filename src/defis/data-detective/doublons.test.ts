@@ -63,6 +63,12 @@ describe("saisie d'une décision", () => {
     expect(lireDecision(valide)).toEqual({ signature: "1-2", choix: "corrigee", motif: "saisi deux fois" });
   });
 
+  it("compte un retour à la ligne comme un seul caractère, comme le champ de saisie", () => {
+    const motif = "a\r\n".repeat(MOTIF_MAX / 2) + "";
+    expect(lireDecision({ ...valide, motif })?.motif.length).toBeLessThanOrEqual(MOTIF_MAX);
+    expect(lireDecision({ ...valide, motif: "un\r\ndeux" })?.motif).toBe("un\ndeux");
+  });
+
   it.each([
     { signature: "" },
     { signature: undefined },

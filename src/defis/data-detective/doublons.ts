@@ -88,7 +88,8 @@ export function lireDecision(saisie: Record<string, unknown>) {
   const { signature, motif } = saisie;
   const choix = CHOIX.find((c) => c === saisie.choix);
   if (typeof signature !== "string" || !signature || !choix || typeof motif !== "string") return null;
-  const texte = motif.trim();
+  // Un formulaire envoie les retours à la ligne en deux caractères, le champ n'en compte qu'un.
+  const texte = motif.replaceAll("\r\n", "\n").trim();
   if (!texte || texte.length > MOTIF_MAX) return null;
   return { signature, choix, motif: texte };
 }
