@@ -25,4 +25,11 @@ CREATE TABLE IF NOT EXISTS points_trajet (
   altitude REAL,
   PRIMARY KEY (trajet_id, ordre)
 );
+-- Cache des lieux OpenStreetMap par tuile fixe de 0,25° (voir src/lib/domain/lieux-osm.ts) : cle « lat:lon » des
+-- indices de tuile, lu_le = date ISO de la réponse Overpass, lieux = JSON des lieux de la tuile (« [] » si aucun).
+CREATE TABLE IF NOT EXISTS lieux_osm_tuiles (
+  cle TEXT PRIMARY KEY,
+  lu_le TEXT NOT NULL,
+  lieux TEXT NOT NULL DEFAULT '[]'
+);
 `;
