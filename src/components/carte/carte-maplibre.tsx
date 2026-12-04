@@ -25,7 +25,7 @@ import {
 } from "./couches-gl";
 import { cleDePoints, collection, emprise, etiquettesMeteo, lignes, lignesTraces, points as pointsGeo, positionGeo, precisionGeo, zonesMeteo, type Collection } from "./geojson";
 import { classerMailles, cleMaille, mailleTouchee, memesElements, obstaclesSur } from "./mailles";
-import { elementBulleMeteo, placerEtape, synchroniserLieux } from "./marqueurs";
+import { AUCUNE_PLACE_ETAPE, elementBulleMeteo, placerEtape, synchroniserEtapes, synchroniserLieux, type PlacesEtapes } from "./marqueurs";
 import { doitRedemander, useMeteoVue, zoneDemandee, type ZoneMeteo } from "./meteo-vue";
 import { HAUTEUR_FEUILLE_FERMEE, Panneau } from "./panneau";
 import { nuitSurLaZone, PanneauMeteo, resumeMeteo } from "./panneau-meteo";
@@ -49,6 +49,13 @@ const LIBELLES_MOTEUR = {
 };
 /** Zoom de marche (échelle de la rue) quand on active le suivi depuis une vue large. */
 const ZOOM_SUIVI = 14;
+/** Navigation : assez près pour lire le chemin, carte inclinée, point GPS aux deux tiers bas de la zone utile. */
+const ZOOM_NAVIGATION = { min: 16, max: 17 } as const;
+const INCLINAISON_NAVIGATION = 45;
+const PART_HAUTE_NAVIGATION = 0.4;
+const DUREE_NAVIGATION_MS = 1000;
+/** Mouvement régulier d'un relevé au suivant (pas d'accélération à chaque point). */
+const lineaire = (t: number) => t;
 
 /**
  * Le moteur charge son « worker » à part : l'URL écrite ainsi est reconnue par le bundler, qui publie
@@ -87,6 +94,7 @@ type Interne = {
   lieux: Map<number, { marqueur: Marker; cle: string }>;
   depart: Marker | null;
   arrivee: Marker | null;
+  etapes: PlacesEtapes;
   centre: string;
   cadre: string;
   /** Vrai dès le premier relevé suivi : les suivants ne font que déplacer la carte, sans toucher au zoom choisi. */
@@ -106,6 +114,7 @@ function creerInterne(): Interne {
     lieux: new Map(),
     depart: null,
     arrivee: null,
+    etapes: AUCUNE_PLACE_ETAPE,
     centre: "",
     cadre: "",
     suiviEngage: false,
@@ -232,6 +241,34 @@ function useCadrer(carte: CarteGl | null, interneRef: RefObject<Interne>, cadre:
   }, [carte, interneRef, cadre]);
 }
 
+/**
+ * Caméra de navigation : à chaque relevé (et chaque changement de cap), la carte avance avec l'explorateur, tournée
+ * dans son sens de marche, inclinée, son point placé bas dans la zone utile (au-dessus du pied). Un glisser coupe le
+ * suivi (le bouton de position le relance). À la sortie, nord en haut et carte à plat, d'un coup : le suivi ordinaire
+ * reprend juste après. Sans animation si l'utilisateur les refuse.
+ */
+function useCameraNavigation(carte: CarteGl | null, actif: boolean, cap: number | null, suivre: boolean, position: PointGps | null, reserve: string) {
+  useEffect(() => {
+    if (!carte || !actif) return;
+    return () => {
+      carte.jumpTo({ bearing: 0, pitch: 0, padding: { top: 0, right: 0, left: 0, bottom: carte.getPadding().bottom } });
+    };
+  }, [carte, actif]);
+  useEffect(() => {
+    if (!carte || !actif || !suivre || !position) return;
+    const hauteur = carte.getContainer().clientHeight;
+    carte.easeTo({
+      center: [position.lon, position.lat],
+      bearing: cap ?? carte.getBearing(),
+      pitch: INCLINAISON_NAVIGATION,
+      zoom: Math.min(ZOOM_NAVIGATION.max, Math.max(ZOOM_NAVIGATION.min, carte.getZoom())),
+      padding: { top: Math.round(hauteur * PART_HAUTE_NAVIGATION), right: 0, left: 0, bottom: enPixels(reserve, taillePoliceRacine()) },
+      duration: mouvementReduit() ? 0 : DUREE_NAVIGATION_MS,
+      easing: lineaire,
+    });
+  }, [carte, actif, cap, suivre, position, reserve]);
+}
+
 /** Marge basse de la carte (centre et cadrages au-dessus de la feuille), recalculée quand la fenêtre change. */
 function useMargeBasse(carte: CarteGl | null, reserve: string, telephoneSeulement: boolean) {
   useEffect(() => {
@@ -250,9 +287,12 @@ function useMargeBasse(carte: CarteGl | null, reserve: string, telephoneSeulemen
   }, [carte, reserve, telephoneSeulement]);
 }
 
-/** Lieux et pastilles A et B, mis à jour sur place. */
-function useMarqueurs(carte: CarteGl | null, interneRef: RefObject<Interne>, p: Pick<ProprietesCarte, "lieux" | "depart" | "arrivee">) {
-  const { lieux = VIDE, depart, arrivee } = p;
+/** Lieux, pastilles A et B et étapes numérotées, mis à jour sur place. */
+function useMarqueurs(carte: CarteGl | null, interneRef: RefObject<Interne>, p: Pick<ProprietesCarte, "lieux" | "depart" | "arrivee" | "etapes">) {
+  const { lieux = VIDE, depart, arrivee, etapes = VIDE } = p;
+  useEffect(() => {
+    if (carte) interneRef.current.etapes = synchroniserEtapes(carte, etapes, interneRef.current.etapes, fabriqueMarqueur);
+  }, [carte, interneRef, etapes]);
   useEffect(() => {
     if (carte) synchroniserLieux(carte, lieux, interneRef.current.lieux, fabriqueMarqueur);
   }, [carte, interneRef, lieux]);
@@ -349,7 +389,10 @@ export default function CarteMaplibre(proprietes: Readonly<ProprietesCarte>) {
     decalageBas,
     resumePanneau,
     ouvrirPanneau,
+    navigation = null,
+    masquerPanneau = false,
   } = proprietes;
+  const enNavigation = navigation !== null;
   const [carte, setCarte] = useState<CarteGl | null>(null);
   const sombre = useTheme().theme === "sombre";
   const [fond, setFond] = useState<Fond>("plan");
@@ -389,7 +432,7 @@ export default function CarteMaplibre(proprietes: Readonly<ProprietesCarte>) {
     setCarte(nouvelle);
     return () => {
       nouvelle.remove();
-      Object.assign(interneRef.current, { lieux: new Map(), depart: null, arrivee: null, centre: "", cadre: "", zone: null, bulle: null, suiviEngage: false });
+      Object.assign(interneRef.current, { lieux: new Map(), depart: null, arrivee: null, etapes: AUCUNE_PLACE_ETAPE, centre: "", cadre: "", zone: null, bulle: null, suiviEngage: false });
       setCarte(null);
     };
   }, []);
@@ -409,12 +452,14 @@ export default function CarteMaplibre(proprietes: Readonly<ProprietesCarte>) {
   useEffect(() => {
     carte?.resize();
   }, [carte, plein]);
-  const avecPanneau = meteo || panneau !== undefined;
+  const avecPanneau = !masquerPanneau && (meteo || panneau !== undefined);
   const reserve = decalageBas ?? (avecPanneau ? HAUTEUR_FEUILLE_FERMEE : "0px");
   useMargeBasse(carte, reserve, decalageBas === undefined);
-  useSuivi(carte, interneRef, suivre, position);
+  // En navigation, la caméra de navigation remplace le suivi et les cadrages (leurs mouvements se battraient).
+  useSuivi(carte, interneRef, suivre && !enNavigation, position);
   useCentrer(carte, interneRef, centrerSur);
-  useCadrer(carte, interneRef, cadrer);
+  useCadrer(carte, interneRef, enNavigation ? null : cadrer);
+  useCameraNavigation(carte, enNavigation, navigation?.cap ?? null, suivre, position, reserve);
 
   // La météo suit la zone visible : première demande dès que la carte et la météo sont là.
   useEffect(() => {

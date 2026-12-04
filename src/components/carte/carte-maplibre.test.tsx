@@ -20,6 +20,7 @@ const factice = vi.hoisted(() => {
     readonly touchZoomRotate = { disableRotation: vi.fn() };
     readonly keyboard = { disableRotation: vi.fn() };
     readonly easeTo = vi.fn();
+    readonly jumpTo = vi.fn();
     readonly flyTo = vi.fn();
     readonly fitBounds = vi.fn();
     readonly setPadding = vi.fn();
@@ -79,6 +80,12 @@ const factice = vi.hoisted(() => {
     }
     getZoom() {
       return 6;
+    }
+    getBearing() {
+      return 30;
+    }
+    getPadding() {
+      return { top: 0, right: 0, left: 0, bottom: 72 };
     }
     getBounds() {
       const v = this.vue;
@@ -315,6 +322,24 @@ describe("données sur la carte", () => {
     expect(screen.queryByRole("img", { name: "Départ" })).toBeNull();
   });
 
+  it("numérote les étapes à l'encre, dans l'ordre, et ne les refait que si la liste change", () => {
+    const puits = { lat: -24.75, lon: 15.35, nom: "Puits" };
+    const col = { lat: -24.78, lon: 15.38, nom: "Col" };
+    const { rerender, unmount } = render(<CarteMaplibre etapes={[puits, col]} />);
+    const premiere = screen.getByRole("img", { name: "Étape 1 : Puits" });
+    expect(premiere).toHaveTextContent("1");
+    expect(premiere).not.toHaveClass("bg-accent-700");
+    expect(screen.getByRole("img", { name: "Étape 2 : Col" })).toHaveTextContent("2");
+    rerender(<CarteMaplibre etapes={[{ ...puits }, { ...col }]} />);
+    expect(screen.getByRole("img", { name: "Étape 1 : Puits" })).toBe(premiere);
+    rerender(<CarteMaplibre etapes={[col, puits]} />);
+    expect(screen.getByRole("img", { name: "Étape 1 : Col" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Étape 2 : Puits" })).toBeInTheDocument();
+    rerender(<CarteMaplibre etapes={[]} />);
+    expect(screen.queryByRole("img", { name: /Étape/ })).toBeNull();
+    unmount();
+  });
+
   it("donne le point touché à la page", () => {
     const surClic = vi.fn();
     render(<CarteMaplibre surClic={surClic} />);
@@ -436,6 +461,62 @@ describe("météo en direct", () => {
     expect(JSON.stringify(derniere().styles[0].style)).toContain("World_Imagery");
     fireEvent.click(screen.getByRole("button", { name: "Couches de la carte" }));
     expect(screen.queryByRole("button", { name: "Satellite" })).toBeNull();
+  });
+});
+
+describe("navigation", () => {
+  function conteneurDe(hauteur: number) {
+    Object.defineProperty(derniere().getContainer(), "clientHeight", { value: hauteur, configurable: true });
+  }
+
+  it("suit la position, tournée selon le cap et inclinée, sans suivi ordinaire ni cadrage", () => {
+    const surSuivi = vi.fn();
+    const proprietes = { controles: "mobiles" as const, decalageBas: "13rem", suivre: true, surSuivi, cadrer: [a, b] };
+    const { rerender } = render(<CarteMaplibre {...proprietes} position={a} navigation={{ cap: 90 }} />);
+    conteneurDe(800);
+    rerender(<CarteMaplibre {...proprietes} position={b} navigation={{ cap: 90 }} />);
+    const carte = derniere();
+    expect(carte.fitBounds).not.toHaveBeenCalled();
+    expect(carte.easeTo).toHaveBeenLastCalledWith(
+      expect.objectContaining({ center: [15.4, -24.8], bearing: 90, pitch: 45, zoom: 16, duration: 1000, padding: { top: 320, right: 0, left: 0, bottom: 208 } }),
+    );
+    // Le mouvement est régulier d'un relevé au suivant.
+    const { easing } = carte.easeTo.mock.lastCall?.[0] as { easing: (t: number) => number };
+    expect(easing(0.3)).toBe(0.3);
+    // Aucun appel du suivi ordinaire (centre et zoom seulement).
+    expect(carte.easeTo.mock.calls.every(([o]) => "bearing" in (o as object))).toBe(true);
+    // Cap inconnu (boussole pas encore lue) : l'orientation actuelle est gardée.
+    rerender(<CarteMaplibre {...proprietes} position={a} navigation={{ cap: null }} />);
+    expect(carte.easeTo).toHaveBeenLastCalledWith(expect.objectContaining({ bearing: 30 }));
+    // Un glisser coupe le suivi : la caméra ne bouge plus jusqu'au bouton de position.
+    act(() => carte.emettre("dragstart", { originalEvent: new Event("touchstart") }));
+    expect(surSuivi).toHaveBeenCalledWith(false);
+    const appels = carte.easeTo.mock.calls.length;
+    rerender(<CarteMaplibre {...proprietes} suivre={false} position={b} navigation={{ cap: 90 }} />);
+    expect(carte.easeTo).toHaveBeenCalledTimes(appels);
+  });
+
+  it("respecte la réduction des animations, et remet la carte à plat, nord en haut, à la sortie", () => {
+    vi.stubGlobal("matchMedia", (q: string) => ({ matches: q.includes("reduce") }));
+    const { rerender } = render(<CarteMaplibre position={a} suivre navigation={{ cap: 10 }} decalageBas="13rem" />);
+    const carte = derniere();
+    expect(carte.easeTo).toHaveBeenLastCalledWith(expect.objectContaining({ duration: 0, bearing: 10 }));
+    expect(carte.jumpTo).not.toHaveBeenCalled();
+    rerender(<CarteMaplibre position={a} suivre />);
+    expect(carte.jumpTo).toHaveBeenCalledWith({ bearing: 0, pitch: 0, padding: { top: 0, right: 0, left: 0, bottom: 72 } });
+    // Le suivi ordinaire reprend après la remise à plat.
+    expect(carte.jumpTo.mock.invocationCallOrder[0]).toBeLessThan(carte.easeTo.mock.invocationCallOrder.at(-1) ?? 0);
+    expect(carte.easeTo).toHaveBeenLastCalledWith({ center: [15.3, -24.7], zoom: 14, duration: 0 });
+  });
+
+  it("ouvre la feuille dès l'ouverture quand la page le demande (trajet chargé), sur téléphone aussi", () => {
+    render(<CarteMaplibre panneau={<p>Démarrer</p>} titrePanneau="Itinéraire" ouvrirPanneau={0} />);
+    expect(screen.getByText("Démarrer")).toBeInTheDocument();
+  });
+
+  it("masque la feuille d'infos à la demande", () => {
+    render(<CarteMaplibre meteo panneau={<p>Résumé</p>} titrePanneau="Itinéraire" masquerPanneau />);
+    expect(screen.queryByRole("button", { name: /Itinéraire/ })).toBeNull();
   });
 });
 
