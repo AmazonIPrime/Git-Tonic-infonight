@@ -1,7 +1,8 @@
 import { getDb } from "@/lib/db/connexion";
-import { lireReleve, vieillir, type Position, type Releve } from "@/lib/domain/cockpit";
+import { VARIABLES_JOUR } from "@/lib/domain/sante";
+import { lireReleve, vieillir, type MeteoRecue, type Position, type Releve } from "@/lib/domain/cockpit";
 
-export type Meteo = { position: Position; recu: string; releve: Releve; enDirect: boolean };
+export type Meteo = MeteoRecue;
 
 const URL_PAR_DEFAUT = "https://api.open-meteo.com/v1/forecast";
 /** En deçà, le relevé enregistré pour la même position est réutilisé sans rappeler la source. */
@@ -13,9 +14,11 @@ async function interroger({ lat, lon }: Position): Promise<Releve | null> {
   url.search = new URLSearchParams({
     latitude: String(lat),
     longitude: String(lon),
-    current: `${champs},relative_humidity_2m`,
+    current: `${champs},relative_humidity_2m,apparent_temperature,wind_gusts_10m,uv_index,visibility`,
     hourly: champs,
     forecast_hours: "12",
+    daily: `sunrise,sunset,${VARIABLES_JOUR}`,
+    forecast_days: "1",
     timezone: "auto",
   }).toString();
   try {
