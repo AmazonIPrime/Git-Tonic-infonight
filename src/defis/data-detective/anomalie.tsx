@@ -2,7 +2,7 @@ import type { EquipementEnregistre } from "@/lib/data/sortie";
 import { decider } from "./actions";
 import type { Decision } from "./decisions";
 import { ecarts, MOTIF_MAX, rejouer, type Anomalie, type Sortie } from "./doublons";
-import { Comparaison, TableLignes } from "./tableaux";
+import { Comparaison, libelleVerdict, TableLignes } from "./tableaux";
 
 const BOUTON = "rounded border-2 px-4 py-3 font-bold";
 
@@ -33,6 +33,12 @@ export function CarteAnomalie({ anomalie, equipements, sortie, attente, refus }:
         <p>
           <strong>Ces lignes diffèrent ({differences.join(", ")}).</strong> La correction ne garde que la ligne n°{" "}
           {conservee.id}, la plus récente : vérifie sur place avant d&apos;accepter.
+        </p>
+      )}
+      {avant.verdict && apres.verdict && avant.verdict.pret !== apres.verdict.pret && (
+        <p className="rounded border-4 p-3 font-bold">
+          Ce doublon change le verdict : {libelleVerdict(avant)} avec toutes les lignes, {libelleVerdict(apres)} sans le
+          doublon. Vérifie sur place avant de partir.
         </p>
       )}
       <details>
