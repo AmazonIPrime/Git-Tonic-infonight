@@ -2,7 +2,8 @@
 
 export type Position = { lat: number; lon: number };
 export type Heure = { heure: string; temperature: number; vent: number; code: number };
-export type Releve = { actuel: Heure & { humidite: number }; previsions: Heure[] };
+/** `actuelPerime` : la mesure « actuelle » est trop ancienne pour décrire le présent. */
+export type Releve = { actuel: Heure & { humidite: number }; previsions: Heure[]; actuelPerime?: boolean };
 
 /** Seuils d'alerte de l'équipe, à ajuster ici seulement. Codes météo OMM : 95 et plus = orage. */
 export const SEUILS = { orageCode: 95, chaleurCelsius: 40, ventKmh: 50 };
@@ -45,8 +46,25 @@ function premiere(heures: readonly Heure[], condition: (h: Heure) => boolean, me
   return trouvee ? [`${message} (à partir de ${trouvee.heure.slice(11, 16)}).`] : [];
 }
 
+const HEURE_MS = 60 * 60 * 1000;
+
+/**
+ * Relevé relu `ecouleMs` après sa réception : les heures terminées sont écartées.
+ * Les heures Open-Meteo sont locales et sans fuseau : on ne les compare qu'entre elles.
+ */
+export function vieillir(releve: Releve, ecouleMs: number): Releve {
+  const repere = (heure: string) => Date.parse(`${heure}Z`);
+  const maintenant = repere(releve.actuel.heure) + ecouleMs;
+  return {
+    actuel: releve.actuel,
+    actuelPerime: ecouleMs >= HEURE_MS,
+    previsions: releve.previsions.filter((p) => repere(p.heure) + HEURE_MS > maintenant),
+  };
+}
+
 export function alertes(releve: Releve): string[] {
-  const heures = [releve.actuel, ...releve.previsions];
+  const heures = releve.actuelPerime ? releve.previsions : [releve.actuel, ...releve.previsions];
+  if (heures.length === 0) return ["Prévision périmée : aucun danger ne peut être exclu."];
   return [
     ...premiere(heures, (h) => h.code >= SEUILS.orageCode, "Orage annoncé"),
     ...premiere(heures, (h) => h.temperature >= SEUILS.chaleurCelsius, `Chaleur de ${SEUILS.chaleurCelsius} °C ou plus`),

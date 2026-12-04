@@ -1,5 +1,5 @@
 import { getDb } from "@/lib/db/connexion";
-import { lireReleve, type Position, type Releve } from "@/lib/domain/cockpit";
+import { lireReleve, vieillir, type Position, type Releve } from "@/lib/domain/cockpit";
 
 export type Meteo = { position: Position; recu: string; releve: Releve; enDirect: boolean };
 
@@ -42,12 +42,16 @@ function estRecent(meteo: Meteo, { lat, lon }: Position): boolean {
   return memeLieu && Date.now() - Date.parse(meteo.recu) < FRAICHEUR_MS;
 }
 
+function ancien(meteo: Meteo): Meteo {
+  return { ...meteo, releve: vieillir(meteo.releve, Date.now() - Date.parse(meteo.recu)) };
+}
+
 /** Météo récente ou en direct, sinon la dernière donnée réelle reçue avec son heure et sa position. */
 export async function obtenirMeteo(position: Position): Promise<Meteo | null> {
   const enregistre = dernierEnregistre();
   if (enregistre && estRecent(enregistre, position)) return { ...enregistre, enDirect: true };
   const releve = await interroger(position);
-  if (!releve) return enregistre;
+  if (!releve) return enregistre && ancien(enregistre);
   const recu = new Date().toISOString();
   getDb()
     .prepare("INSERT OR REPLACE INTO dernier_releve (id, lat, lon, recu, releve) VALUES (1, ?, ?, ?, ?)")
