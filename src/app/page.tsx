@@ -1,12 +1,16 @@
 import { Suspense } from "react";
-import { ContenuAccueil } from "./accueil";
+import { ContenuAccueil } from "@/components/accueil/contenu";
+import { EnteteAccueil, SqueletteAccueil } from "@/components/accueil/entete";
 
-/** Accueil : la carte plein écran (voir carte-accueil.tsx). Le titre reste pour les lecteurs d'écran. */
+/**
+ * Accueil : « Où aller ? » (recherche de la carte), statistiques réelles et historique des trajets en cartes.
+ * La carte plein écran vit sur /carte ; chaque carte de trajet y mène avec ?trajet=<id> (tracé chargé, suivi GPS lancé).
+ */
 export default function PageAccueil() {
   return (
     <>
-      <h1 className="sr-only">Assistance numérique de l’explorateur</h1>
-      <Suspense fallback={<p className="fixed inset-0 z-0 grid place-items-center bg-creux text-encre-2">Chargement de la carte…</p>}>
+      <EnteteAccueil />
+      <Suspense fallback={<SqueletteAccueil />}>
         <ContenuAccueil />
       </Suspense>
     </>

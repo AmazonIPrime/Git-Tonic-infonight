@@ -3,6 +3,7 @@ import { cx } from "./classes";
 
 export type NomIcone =
   | "menu"
+  | "corbeille"
   | "fermer"
   | "accueil"
   | "boussole"
@@ -25,7 +26,10 @@ export type NomIcone =
   | "prudence"
   | "ok"
   | "info"
-  | "lune";
+  | "lune"
+  | "soleil"
+  | "retour"
+  | "recherche";
 
 /** Point plein (cercles marqués « point » dans le dessin) : rempli, sans trait. */
 function Point({ cx: x, cy: y, r = 0.9 }: Readonly<{ cx: number; cy: number; r?: number }>) {
@@ -43,6 +47,14 @@ const CHEMINS: Record<NomIcone, ReactNode> = {
     </>
   ),
   fermer: <path d="M6 6l12 12M18 6 6 18" />,
+  corbeille: <path d="M4 7h16M10 7V4.5h4V7M6.5 7l.9 12.1a1 1 0 0 0 1 .9h7.2a1 1 0 0 0 1-.9L17.5 7M10 11v5.5M14 11v5.5" />,
+  retour: <path d="M19 12H5M11 6l-6 6 6 6" />,
+  recherche: (
+    <>
+      <circle cx="10.5" cy="10.5" r="6" />
+      <path d="m15 15 5 5" />
+    </>
+  ),
   accueil: <path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z" />,
   boussole: (
     <>
@@ -139,6 +151,12 @@ const CHEMINS: Record<NomIcone, ReactNode> = {
     </>
   ),
   lune: <path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" />,
+  soleil: (
+    <>
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.28 5.28l1.41 1.41M17.31 17.31l1.41 1.41M5.28 18.72l1.41-1.41M17.31 6.69l1.41-1.41" />
+    </>
+  ),
 };
 
 export const NOMS_ICONES = Object.keys(CHEMINS) as NomIcone[];

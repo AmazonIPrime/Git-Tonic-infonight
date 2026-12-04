@@ -20,7 +20,9 @@ describe("layout racine", () => {
     const evitement = [...doc.querySelectorAll("a")].find((a) => a.textContent === "Aller au contenu");
     expect(evitement?.getAttribute("href")).toBe("#contenu");
     expect(doc.querySelector("main#contenu")?.textContent).toBe("Contenu");
-    expect([...doc.querySelectorAll("button")].some((b) => b.textContent?.includes("Menu"))).toBe(true);
+    const menu = doc.querySelector('button[aria-controls="menu-rapide"]');
+    expect(menu?.getAttribute("aria-label")).toMatch(/menu/i);
+    expect(doc.querySelector("dialog#menu-rapide")).not.toBeNull();
   });
 
   it("décrit l'appli et force le thème clair", () => {

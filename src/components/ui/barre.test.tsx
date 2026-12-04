@@ -10,10 +10,26 @@ describe("Barre", () => {
     chemin = "/";
     const { container } = render(<Barre />);
     expect(screen.getByRole("link", { name: "Explorateur, accueil" })).toHaveAttribute("href", "/");
-    expect(screen.getByRole("button", { name: "Menu" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /menu/i })).toBeInTheDocument();
     expect(container.querySelector("header > div > p")).toBeNull();
-    // Sur la carte d'accueil, la barre flotte au-dessus de la carte.
-    expect(container.querySelector("header")).toHaveClass("fixed");
+    // L'accueil est une page qui défile : la barre est dans le flux.
+    expect(container.querySelector("header")).toHaveClass("sticky");
+  });
+
+  it("reste sur la carte plein écran : nom de l'appli, menu et script du thème", () => {
+    chemin = "/carte";
+    const { container } = render(<Barre />);
+    expect(container.querySelector("header")).toHaveClass("sticky");
+    expect(screen.getByRole("link", { name: "Explorateur, accueil" })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("button", { name: /menu/i })).toBeInTheDocument();
+    expect(container.querySelector("header > div > p")).toHaveTextContent("Carte");
+    expect(container.querySelector("script")?.innerHTML).toContain("sombre");
+  });
+
+  it("pose le script du thème sur toutes les pages", () => {
+    chemin = "/qg";
+    const { container } = render(<Barre />);
+    expect(container.querySelector("script")?.innerHTML).toContain("sombre");
   });
 
   it("rappelle la page courante", () => {

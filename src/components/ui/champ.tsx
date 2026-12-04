@@ -4,7 +4,10 @@ import { useId, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttribu
 import { cx } from "./classes";
 import { Icone } from "./icones";
 
-/** Classes d'un champ du kit (44 px minimum, contour ligne-forte à 3,60:1, focus accent). */
+/**
+ * Classes d'un champ du kit : 44 px minimum, contour ligne-forte (4,83:1 en clair, 4,07:1 en sombre), focus accent.
+ * Texte en text-base (17 px) : au-dessus des 16 px sous lesquels iOS zoome la page au focus.
+ */
 export function classesChamp(erreur = false): string {
   return cx(
     "block min-h-11 w-full rounded-lg border bg-surface px-3.5 py-2.5 text-base text-encre placeholder:text-encre-3 hover:border-encre-3 focus-visible:border-accent-700",

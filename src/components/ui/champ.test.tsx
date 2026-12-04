@@ -49,4 +49,8 @@ describe("classesChamp", () => {
     expect(classesChamp()).toContain("border-ligne-forte");
     expect(classesChamp(true)).toContain("border-danger");
   });
+
+  it("écrit en 17 px (text-base) : jamais sous 16 px, sinon iOS zoome au focus", () => {
+    expect(classesChamp().split(" ")).toContain("text-base");
+  });
 });
