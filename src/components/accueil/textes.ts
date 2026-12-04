@@ -38,7 +38,7 @@ export function formaterMetres(m: number): string {
   return `${entier.format(Math.round(m))}${INSECABLE}m`;
 }
 
-/** Étapes du tracé enregistré (ses points) : « 1 étape », « 3 étapes ». */
+/** Étapes de passage du trajet enregistré : « 1 étape », « 3 étapes ». */
 export function formaterNombreEtapes(n: number): string {
   return n > 1 ? `${n} étapes` : `${n} étape`;
 }

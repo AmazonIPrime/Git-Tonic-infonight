@@ -76,6 +76,22 @@ describe("cadrage d'un trajet", () => {
     expect(apercu.depart.y).toBeLessThan(apercu.arrivee.y);
     expect(apercu.tuiles.length).toBeGreaterThan(0);
     expect(apercu.tuiles.every((t) => t.z === apercu.zoom)).toBe(true);
+    expect(apercu.etapes).toEqual([]);
+  });
+
+  it("projette les étapes comme le tracé, sans changer le cadre", () => {
+    const points = [
+      { lat: -24.73, lon: 15.29 },
+      { lat: -24.75, lon: 15.35 },
+      { lat: -24.8, lon: 15.4 },
+    ];
+    const sans = cadrerTrajet(points)!;
+    const avec = cadrerTrajet(points, [points[1]])!;
+    expect(avec.zoom).toBe(sans.zoom);
+    expect(avec.chemin).toBe(sans.chemin);
+    // L'étape posée sur le 2e point du tracé tombe exactement sur son sommet dans le chemin SVG.
+    const sommet = sans.chemin.split(" L")[1];
+    expect(`${avec.etapes[0].x} ${avec.etapes[0].y}`).toBe(sommet);
   });
 });
 

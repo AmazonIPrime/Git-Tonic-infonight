@@ -18,7 +18,7 @@ export function CarteTrajet({ trajet }: Readonly<{ trajet: VueTrajet }>) {
   return (
     <article aria-labelledby={idTitre} className="@container flex h-full flex-col rounded-[1.125rem] border border-ligne bg-surface p-2 shadow-xs">
       <div className="relative h-40 shrink-0 overflow-hidden rounded-[0.875rem]">
-        <ApercuTrajet points={trajet.points} />
+        <ApercuTrajet points={trajet.points} etapes={trajet.etapes} />
       </div>
       <div className="flex flex-1 flex-col px-2 pt-3 pb-1">
         <h3 id={idTitre} title={trajet.nom} className="truncate text-lg leading-snug font-semibold tracking-[-0.01em]">

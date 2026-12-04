@@ -27,6 +27,25 @@ describe("aperçu d'un trajet", () => {
     expect(screen.getByText("© Esri © OpenStreetMap")).toBeInTheDocument();
   });
 
+  it("numérote les étapes sur le tracé, à l'encre", () => {
+    const { container } = render(
+      <ApercuTrajet
+        points={[
+          { lat: -24.73, lon: 15.29 },
+          { lat: -24.75, lon: 15.35 },
+          { lat: -24.8, lon: 15.4 },
+        ]}
+        etapes={[
+          { lat: -24.75, lon: 15.35 },
+          { lat: -24.8, lon: 15.4 },
+        ]}
+      />,
+    );
+    const pastilles = container.querySelectorAll("g[data-etape]");
+    expect([...pastilles].map((g) => g.textContent)).toEqual(["1", "2"]);
+    expect(pastilles[0].querySelector("circle")).toHaveClass("fill-encre");
+  });
+
   it("reste un simple fond sans aucun point", () => {
     const { container } = render(<ApercuTrajet points={[]} className="extra" />);
     expect(screen.getByTestId("apercu-trajet")).toHaveClass("extra");

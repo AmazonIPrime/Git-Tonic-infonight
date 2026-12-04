@@ -10,7 +10,7 @@ const TRAJET: VueTrajet = {
   nom: "De 12 Sam Nujoma Avenue, Walvis Bay à Sossusvlei, Hardap",
   titre: "Sam Nujoma Avenue → Sossusvlei",
   detail: "De 12 Sam Nujoma Avenue, Walvis Bay à Sossusvlei, Hardap",
-  sousTitre: "hier · 12 étapes",
+  sousTitre: "hier · 2 étapes",
   stats: [
     { libelle: "Distance", valeur: "12,4 km" },
     { libelle: "Durée", valeur: "4 h 10" },
@@ -21,7 +21,9 @@ const TRAJET: VueTrajet = {
   points: [
     { lat: -24.73, lon: 15.29 },
     { lat: -24.75, lon: 15.35 },
+    { lat: -24.8, lon: 15.4 },
   ],
+  etapes: [{ lat: -24.75, lon: 15.35 }],
 };
 
 describe("carte d'un trajet", () => {
@@ -32,7 +34,9 @@ describe("carte d'un trajet", () => {
     expect(titre).toHaveClass("truncate", "font-semibold");
     expect(titre).toHaveAttribute("title", TRAJET.nom);
     expect(within(carte).getByText(TRAJET.detail as string)).toHaveClass("truncate");
-    expect(within(carte).getByText("hier · 12 étapes")).toBeInTheDocument();
+    expect(within(carte).getByText("hier · 2 étapes")).toBeInTheDocument();
+    // Les étapes sont numérotées sur l'aperçu, comme sur la carte.
+    expect(carte.querySelector('g[data-etape="1"]')).toHaveTextContent("1");
     const mesures = carte.querySelector('dl[aria-label="Mesures du trajet"]') as HTMLElement;
     expect([...mesures.querySelectorAll("dt")].map((d) => d.textContent)).toEqual(["Distance", "Durée", "D+", "D−"]);
     for (const dd of mesures.querySelectorAll("dd")) expect(dd).toHaveClass("tabular-nums", "whitespace-nowrap", "font-semibold");
