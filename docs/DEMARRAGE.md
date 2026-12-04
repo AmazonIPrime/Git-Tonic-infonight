@@ -37,7 +37,7 @@ git commit -m "<pôle>: <ce qui change>"
 git push -u origin <ta-branche>
 ```
 
-Ouvre la MR dans GitLab (le modèle se remplit tout seul), mets ton prénom en première ligne, fais relire : un commentaire `OK <prénom>` d'une autre personne, pipeline verte, puis bouton Merge. Le déploiement et la synchro GitHub sont automatiques.
+Ouvre la MR dans GitLab (le modèle se remplit tout seul), mets ton prénom en première ligne, pipeline verte, sans conflit, puis bouton Merge (par toi ou par un LLM de l'équipe, sans validation humaine). Le déploiement et la synchro GitHub sont automatiques.
 
 ## 3. Prompt de départ pour ton LLM
 
@@ -51,6 +51,6 @@ Cœur C4 Sortie | Cœur C5 QG | défi UX casino | défi Data Detective | défi T
 Mon périmètre est : [chemins de la ligne de mon pôle dans REGLES.md §1, ou les fichiers de mon chantier].
 Tu ne modifies rien en dehors. Interface très basique d'abord. Jamais de données simulées :
 sources réelles (API, capteurs du téléphone, saisie enregistrée en base). Chaque changement :
-petite branche, tests, lint, typecheck, puis MR. Tu ne merges jamais toi-même.
+petite branche, tests, lint, typecheck, puis MR. Tu merges toi-même une fois la pipeline verte et sans conflit (REGLES.md §5).
 Next.js 16 : lis node_modules/next/dist/docs/ avant d'écrire du code Next.
 ```

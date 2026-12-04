@@ -26,7 +26,7 @@ git -C ../ndi-annonces push || { git -C ../ndi-annonces pull --rebase && git -C 
 
 **Le projet** (sujet national « assistance numérique d'un explorateur en conditions extrêmes » + 5 défis greffés dessus, chantiers, méthode) : [docs/SUJET.md](docs/SUJET.md). Interface basique d'abord, on améliore ensuite. **Jamais de données simulées** : sources réelles uniquement (API, capteurs du téléphone, saisie utilisateur), factices seulement dans les tests.
 
-Résumé : un seul compte GitLab (root) pour tous, donc identité Git obligatoire et approbation par commentaire `OK <prénom>` ; jamais de push ni de merge forcé sur `main`, rien sur GitHub (miroir automatique), branche `<pôle>/<type>-<sujet>`, petits commits réguliers avec tests, MR + pipeline verte + 1 approbation, déploiement uniquement par la pipeline, `.github/workflows/` figé, reste dans le périmètre de ton pôle.
+Résumé : un seul compte GitLab (root) pour tous, donc identité Git obligatoire ; jamais de push ni de merge forcé sur `main`, rien sur GitHub (miroir automatique), branche `<pôle>/<type>-<sujet>`, petits commits réguliers avec tests, MR + pipeline verte, merge par les LLM sans validation humaine (REGLES.md §5), déploiement uniquement par la pipeline, `.github/workflows/` figé, reste dans le périmètre de ton pôle.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

@@ -27,8 +27,8 @@ Remplir « Qui » avec les prénoms.
 **Un seul compte GitLab pour tous : `root`.** GitLab ne sait donc pas qui fait quoi. Conséquences :
 - l'**identité Git** de chacun (§4) est la seule trace de l'auteur : elle est obligatoire ;
 - chaque MR indique son auteur en première ligne de description : `Auteur : <prénom> (<pôle>)` ;
-- l'**approbation** se fait par un commentaire `OK <prénom>` d'une AUTRE personne sur la MR (le bouton « Approuver » ne prouve rien avec un compte partagé) ;
-- on ne ferme pas, ne merge pas, ne rebase pas la MR d'un autre sans lui demander.
+- **pas de validation humaine** : ce sont les LLM de l'équipe qui mergent les MR, les leurs comme celles des autres, dès que les conditions du §5 sont réunies ;
+- on ne ferme pas et on ne rebase pas la MR d'un autre sans lui demander (la merger est permis, §5).
 
 **Chacun possède son périmètre.** Les défis ne sont PAS posés à côté de l'appli : le jury de 3 défis sur 5 sanctionne une démo isolée. Ils s'intègrent dans les pages de l'appli (voir §2). Toucher un fichier hors de son périmètre (une page, la logique métier, la CI racine) = **petite MR séparée**, approuvée par quelqu'un qui possède ce périmètre. On ne glisse jamais ce changement dans la MR de son défi.
 
@@ -54,7 +54,7 @@ deploy/docker-compose.yml   déploiement (lancé par la CI uniquement)
 
 **Le squelette ne contient aucune fonctionnalité** : 5 pages vides (une par chantier, déjà dans le menu), une base SQLite vide, un dossier vide par défi. Chaque chantier et chaque défi construit le sien.
 
-**Brancher un défi dans une page** : le défi écrit son composant dans `src/defis/<defi>/`, puis une **petite MR** (approuvée par le responsable de la page) ajoute l'appel de ce composant dans la page du chantier concerné. Le serveur MCP du défi IA vit dans `src/defis/ia/` + `src/app/api/mcp/route.ts`.
+**Brancher un défi dans une page** : le défi écrit son composant dans `src/defis/<defi>/`, puis une **petite MR** ajoute l'appel de ce composant dans la page du chantier concerné. Le serveur MCP du défi IA vit dans `src/defis/ia/` + `src/app/api/mcp/route.ts`.
 
 **Pages et base** : une page qui lit la base est dynamique. Lire dans un composant `async` qui commence par `await connection()` (`import { connection } from "next/server"`), placé dans un `<Suspense>`. Écrire par une Server Action (`"use server"`) qui appelle `refresh()` (`next/cache`). Tests de la base : `// @vitest-environment node` en tête du fichier et `DB_PATH=":memory:"`. **Les défis appellent `src/lib/domain`, ils ne recopient jamais la logique.** Aucun défi n'importe le code interne d'un autre défi.
 
@@ -101,10 +101,9 @@ deploy/docker-compose.yml   déploiement (lancé par la CI uniquement)
 4. **Conditions de merge, toutes obligatoires** (GitLab bloque les deux premières) :
    - pipeline **verte** ;
    - toutes les discussions résolues ;
-   - **1 commentaire `OK <prénom>`** d'une autre personne que l'auteur (du pôle propriétaire si la MR touche un périmètre qui n'est pas le sien) ;
    - branche rebasée sur `main`, sans conflit. Conflit avec le code d'un autre : on le résout AVEC lui, jamais à l'aveugle.
 5. Merge par le **bouton GitLab** uniquement. Réglages du projet : merge commit avec historique semi-linéaire, **squash interdit** (chaque commit compte pour le défi TPS), branche source supprimée.
-6. Un LLM ne merge **jamais** une MR qui touche `src/app/`, `src/lib/`, `deploy/`, `.gitlab-ci.yml`, `.github/` ou `REGLES.md` sans le feu vert explicite d'un humain du pôle propriétaire.
+6. **Les LLM mergent sans attendre de validation humaine**, toute MR (y compris `src/app/`, `src/lib/`, `deploy/`, `.gitlab-ci.yml`, `REGLES.md`) dont les conditions du point 4 sont réunies. Ils respectent l'ordre des MR empilées (celle du dessous d'abord, ce que dit sa description), mergent par GitLab (bouton ou API de merge, jamais en ligne de commande vers `main`), et ne forcent jamais : pipeline rouge, conflit ou discussion ouverte = on ne merge pas, on corrige ou on prévient l'auteur. Seule exception : `.github/` reste soumis au label `toyota-ok` du responsable TPS (§7).
 
 ## 6. Pipeline CI/CD (GitLab)
 
@@ -120,7 +119,7 @@ deploy/docker-compose.yml   déploiement (lancé par la CI uniquement)
   - `allow_failure: true` tant qu'ils sont expérimentaux : un job de défi ne bloque jamais le déploiement des autres ;
   - moins de 10 min, pas de téléchargement de plusieurs Go : le runner (3 jobs en parallèle) est partagé par les 10.
 - Pipeline rouge sur `main` = **priorité absolue** de celui qui l'a cassée : correctif ou revert immédiat. Pour le défi TPS, un Quality Gate rouge plus de 30 min coûte des points.
-- **Rouge sans coupable** (nouvelle alerte `npm audit`, panne d'infra au déploiement) : un revert ne sert à rien. Le pôle Cœur prend la main : MR prioritaire `coeur/fix-audit-<dépendance>` (montée de version ou `overrides` dans `package.json`) par le circuit normal ; pour l'infra, annonce dans le canal puis exception panne du §8. Un LLM diagnostique et peut préparer la MR, il ne la merge pas sans feu vert humain.
+- **Rouge sans coupable** (nouvelle alerte `npm audit`, panne d'infra au déploiement) : un revert ne sert à rien. Le pôle Cœur prend la main : MR prioritaire `coeur/fix-audit-<dépendance>` (montée de version ou `overrides` dans `package.json`) par le circuit normal ; pour l'infra, annonce dans le canal puis exception panne du §8. Un LLM diagnostique, prépare la MR et la merge une fois sa pipeline verte.
 
 ## 7. Défi TPS : contraintes qui s'appliquent à TOUT le monde
 
@@ -174,3 +173,4 @@ Si tu es un agent IA qui travaille dans ce dépôt :
 | 2026-12-03 | Julien | Revue du squelette : runner `deploy` protégé seul à piloter Docker, couverture 80 %, audit prod, lint typé, garde des CI de défis, repli auto du déploiement, procédures (force-push, secret poussé, rouge sans coupable, label `toyota-ok`) |
 | 2026-12-03 | Saidi | Annonces obligatoires des agents dans `ANNONCES.md` (branche `annonces`, hors MR, conservée) |
 | 2026-12-03 | Saidi | SSH sur le CT `hackathon` autorisé aux LLM, sous conditions (§8) ; host et autres machines exclus |
+| 2026-12-04 | Julien | Plus de validation humaine ni de commentaire `OK <prénom>` : les LLM mergent eux-mêmes les MR dont la pipeline est verte, sans conflit, dans l'ordre des MR empilées (§1, §5, §6) |
