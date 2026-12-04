@@ -55,7 +55,7 @@ describe("détail d'un protocole", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("modifié entre-temps");
     expect(screen.getByText("CONFORME")).toBeInTheDocument();
     expect(screen.getByText("NON CONFORME")).toBeInTheDocument();
-    expect(screen.getByText("2026-12-03 08:15 UTC", { exact: false })).toBeInTheDocument();
+    expect(screen.getByText("2026-12-03 10:15 (heure du Namib)", { exact: false })).toBeInTheDocument();
     expect(screen.getByText("Mesurer la tension : 11,2 V")).toBeInTheDocument();
     expect(screen.getByText("Nettoyer").tagName).toBe("LI");
   });
