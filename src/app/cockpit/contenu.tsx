@@ -9,7 +9,7 @@ import { lireContexteCockpit } from "@/lib/data/cockpit-contexte";
 import { obtenirMeteo, type Meteo } from "@/lib/data/cockpit";
 import { alertes, lirePosition } from "@/lib/domain/cockpit";
 import { alertesActives, ecartAutreLieu, rendreVerdict, risqueDepuisConstantes } from "@/lib/domain/cockpit-synthese";
-import { constantesValides } from "@/lib/domain/sante";
+import { constantesValides, dateLisible } from "@/lib/domain/sante";
 import { BoutonPosition } from "./bouton-position";
 import { PositionManuelle } from "./position-manuelle";
 
@@ -26,7 +26,7 @@ function Avertissements({ meteo, km }: Readonly<{ meteo: Meteo | null; km: numbe
   return (
     <>
       {meteo && !meteo.enDirect && (
-        <Alerte niveau="prudence">Source météo injoignable : dernière donnée reçue le {meteo.recu} (UTC).</Alerte>
+        <Alerte niveau="prudence">Source météo injoignable : dernière donnée reçue le {dateLisible(meteo.recu)}.</Alerte>
       )}
       {km !== null && (
         <Alerte niveau="prudence">Météo et alertes ci-dessous ne décrivent pas ta position : le relevé a été pris à {Math.round(km)} km.</Alerte>

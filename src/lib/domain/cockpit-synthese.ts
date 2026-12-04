@@ -92,7 +92,8 @@ function verdictAvecMeteo(meteo: MeteoRecue, e: EntreeVerdict): Verdict {
   const d = danger(releve, repere(releve.actuel.heure) + ecoule);
   const robots = verdictRobots(e.robots);
   if (d?.enCours) return verdict("abri", `${PHRASES_DANGER[d.type].maintenant} : mets-toi à l'abri.`);
-  if (e.risque?.reporter) return verdict("reporter", `Risque de coup de chaleur ${e.risque.niveau} d'après tes dernières constantes.`);
+  const sante = verdictRisque(e.risque);
+  if (sante) return sante;
   if (d && d.dans <= HORIZON_REPORT_HEURES * HEURE_MS) {
     return verdict("reporter", `${PHRASES_DANGER[d.type].plusTard} à partir de ${heureCourte(d.heure)}.`);
   }
@@ -108,13 +109,26 @@ function verdictAvecMeteo(meteo: MeteoRecue, e: EntreeVerdict): Verdict {
   return verdict("partir", `Aucun danger annoncé sur les ${releve.previsions.length} h de prévision.`);
 }
 
-/** Verdict en tête du cockpit : puis-je partir, dois-je m'abriter, et pourquoi en une phrase. */
-export function rendreVerdict(e: EntreeVerdict): Verdict {
-  if (!e.position) return verdict("inconnu", "Position inconnue : localise-toi pour connaître la météo de ton lieu.");
-  if (!e.meteo) return verdict("inconnu", "Météo injoignable et aucune donnée déjà reçue : aucun danger ne peut être exclu.");
+function verdictRisque(risque: Risque | null): Verdict | null {
+  return risque?.reporter ? verdict("reporter", `Risque de coup de chaleur ${risque.niveau} d'après tes dernières constantes.`) : null;
+}
+
+/** Raison pour laquelle la météo ne peut pas servir ici, null si elle décrit le lieu. */
+function raisonSansMeteo(e: EntreeVerdict): string | null {
+  if (!e.position) return "Position inconnue : localise-toi pour connaître la météo de ton lieu.";
+  if (!e.meteo) return "Météo injoignable et aucune donnée déjà reçue : aucun danger ne peut être exclu.";
   const km = ecartAutreLieu(e.position, e.meteo);
-  if (km !== null) return verdict("inconnu", `Le dernier relevé météo a été pris à ${Math.round(km)} km de toi : il ne décrit pas ton lieu.`);
-  return verdictAvecMeteo(e.meteo, e);
+  return km === null ? null : `Le dernier relevé météo a été pris à ${Math.round(km)} km de toi : il ne décrit pas ton lieu.`;
+}
+
+/**
+ * Verdict en tête du cockpit : puis-je partir, dois-je m'abriter, et pourquoi en une phrase.
+ * Sans météo utilisable, les dangers qui n'en dépendent pas (constantes de santé, robot en alerte rouge) restent annoncés.
+ */
+export function rendreVerdict(e: EntreeVerdict): Verdict {
+  const sansMeteo = raisonSansMeteo(e);
+  if (sansMeteo === null && e.meteo) return verdictAvecMeteo(e.meteo, e);
+  return verdictRisque(e.risque) ?? verdictRobots(e.robots).rouge ?? verdict("inconnu", sansMeteo ?? "");
 }
 
 /** Heures encore valables sans doublon : la mesure actuelle (si elle n'est pas périmée), puis les prévisions qui la suivent. */

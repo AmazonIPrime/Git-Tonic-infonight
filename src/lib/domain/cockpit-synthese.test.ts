@@ -78,6 +78,14 @@ describe("verdict du cockpit", () => {
     expect(verdict({ risque })).toMatchObject({ niveau: "reporter", raison: "Risque de coup de chaleur critique d'après tes dernières constantes." });
   });
 
+  it("annonce un danger qui ne dépend pas de la météo même sans position ni météo", () => {
+    const risque = risqueDepuisConstantes(null, constantes({ symptomes: ["confusion"] }), MAINTENANT)!;
+    expect(verdict({ position: null, meteo: null, risque }).niveau).toBe("reporter");
+    expect(verdict({ meteo: null, robots: [robot(true)] })).toMatchObject({ niveau: "reporter", raison: "Alerte active : CH2019 : serpent, zone nord." });
+    expect(verdict({ meteo: meteo(calme, { position: { lat: -22.7, lon: 15.4 } }), robots: [robot(true)] }).niveau).toBe("reporter");
+    expect(verdict({ meteo: null, robots: [robot(false)] }).niveau).toBe("inconnu");
+  });
+
   it("tient compte des alertes des robots", () => {
     expect(verdict({ robots: [robot(true)] })).toMatchObject({ niveau: "reporter", raison: "Alerte active : CH2019 : serpent, zone nord." });
     expect(verdict({ robots: [robot(false)] }).niveau).toBe("prudence");
