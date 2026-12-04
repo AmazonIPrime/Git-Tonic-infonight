@@ -9,17 +9,26 @@ export type Theme = "clair" | "sombre";
 /** Clé localStorage du choix, et classe posée sur <html> (lue par globals.css, :root.sombre). */
 const CLE = "theme";
 const CLASSE: Theme = "sombre";
+/**
+ * Marqueur posé dans <head> par le script anti-flash, AVANT l'hydratation : globals.css lit `:root:has(#theme-precoce)`
+ * comme `.sombre`. Le script ne touche pas aux attributs de <html> : React les compare à l'hydratation (className de
+ * layout.tsx) et signalerait l'écart ; il ignore en revanche un élément de plus dans <head>. Après l'hydratation, la
+ * classe prend le relais et le marqueur est retiré.
+ */
+export const MARQUEUR = "theme-precoce";
 /** Barre d'état du téléphone (meta theme-color), alignée sur --fond de chaque thème. */
 const COULEUR_BARRE: Record<Theme, string> = { clair: "#f4f5f7", sombre: "#0f1012" };
 
 /**
- * Script inline, exécuté pendant la lecture du HTML, avant la première peinture : pose la classe si le choix mémorisé est
- * « sombre », clair sinon ; silencieux si le stockage est bloqué (navigation privée, réglages du navigateur).
+ * Script inline, exécuté pendant la lecture du HTML, avant la première peinture : si le choix mémorisé est « sombre »,
+ * pose le marqueur dans <head> (une seule fois) et la couleur de barre ; rien sinon (clair, comme le HTML du serveur).
+ * Silencieux si le stockage est bloqué (navigation privée, réglages du navigateur).
  */
-export const SCRIPT_THEME = `(function(){try{var s=localStorage.getItem(${JSON.stringify(CLE)})===${JSON.stringify(CLASSE)};document.documentElement.classList.toggle(${JSON.stringify(CLASSE)},s);var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content",s?${JSON.stringify(COULEUR_BARRE.sombre)}:${JSON.stringify(COULEUR_BARRE.clair)})}catch(e){}})()`;
+export const SCRIPT_THEME = `(function(){try{if(localStorage.getItem(${JSON.stringify(CLE)})!==${JSON.stringify(CLASSE)}||document.getElementById(${JSON.stringify(MARQUEUR)}))return;var e=document.createElement("style");e.id=${JSON.stringify(MARQUEUR)};document.head.appendChild(e);var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content",${JSON.stringify(COULEUR_BARRE.sombre)})}catch(e){}})()`;
 
 function themeAffiche(): Theme {
-  return document.documentElement.classList.contains(CLASSE) ? "sombre" : "clair";
+  const html = document.documentElement;
+  return html.classList.contains(CLASSE) || document.getElementById(MARQUEUR) ? "sombre" : "clair";
 }
 
 function themeServeur(): Theme {
@@ -37,6 +46,8 @@ function themeMemorise(): Theme {
 
 function appliquer(theme: Theme): void {
   document.documentElement.classList.toggle(CLASSE, theme === "sombre");
+  // La classe suffit désormais : le marqueur du script anti-flash n'a plus de rôle (et garderait le sombre en clair).
+  document.getElementById(MARQUEUR)?.remove();
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", COULEUR_BARRE[theme]);
 }
 
@@ -76,8 +87,8 @@ export function useTheme(): { theme: Theme; basculer: () => void } {
 /**
  * Script anti-flash, rendu par la Barre (présente sur toutes les pages) : layout.tsx n'est pas à nous.
  * Motif du guide Next « Preventing flash » : type text/javascript au serveur, text/plain au client (pas d'avertissement
- * de React, pas de seconde exécution). Le remontage du mode strict (dev) remet <html> à ses attributs JSX : on réapplique
- * le choix mémorisé avant la peinture.
+ * de React, pas de seconde exécution). Après l'hydratation (effet de mise en page, avant la peinture), la classe du choix
+ * mémorisé est posée sur <html> et remplace le marqueur ; le remontage du mode strict (dev) la repose de même.
  */
 export function ScriptTheme() {
   useLayoutEffect(() => {

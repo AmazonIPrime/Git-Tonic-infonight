@@ -4,6 +4,8 @@
  * Thème « Boîtes » (pôle UI) : le langage des boîtes de Bertillon (sections en boîte de 18 px, cartes de 14 px,
  * filets fins, pilules d'état, ombre douce), en clair pour se lire en plein soleil, accent cobalt.
  * - Clair par défaut ; sombre quand <html> porte la classe « sombre » (bascule du menu, mémorisée : src/components/ui/theme.tsx).
+ *   Avant l'hydratation, le script anti-flash pose à la place un marqueur #theme-precoce dans <head> (même effet) ;
+ *   dans les composants, écrire la variante « sombre: », qui couvre les deux cas.
  *   prefers-color-scheme n'est PAS écouté : le choix reste celui de l'explorateur.
  * - Les teintes Tailwind red-100/600/700/900, orange-500, amber-500, green-600/700, neutral-400/500 et blue-700,
  *   déjà employées par les pages des chantiers, sont REMAPPÉES : rouge (danger), ambre (prudence), vert (OK).
@@ -63,7 +65,7 @@
  * sur signal-ok 4,02 (gros texte gras du test de vigilance, seuil 3), sur neutre-500 4,83.
  * L'échelle d'accent s'inverse : 50/100 deviennent des teintes sombres (fonds), 700/800/900 des bleus clairs (texte, filets).
  */
-:root.sombre {
+:root:is(.sombre, :has(#theme-precoce)) {
   color-scheme: dark;
   --fond: #0f1012;
   --surface: #17191c;
@@ -111,6 +113,8 @@
 }
 
 /* Écran bas (téléphone de 640 à 760 px de haut, paysage) : le menu rapide se resserre pour tenir sans défiler. */
+/* Mode sombre : classe de <html>, ou marqueur du script anti-flash tant que la page n'est pas hydratée. */
+@custom-variant sombre (&:where(.sombre *, :root:has(#theme-precoce) *));
 @custom-variant court (@media (max-height: 47.5rem));
 /* Écran large ET haut : seul cas où les tuiles affichent leur résumé (sur téléphone, le titre suffit). */
 @custom-variant spacieux (@media (width >= 40rem) and (height > 47.5rem));

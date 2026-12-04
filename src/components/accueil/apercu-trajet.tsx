@@ -37,7 +37,7 @@ export function ApercuTrajet({ points, className }: Readonly<{ points: readonly 
           <span
             key={`${t.x}-${t.y}-${t.gauche}`}
             data-tuile={`${t.z}/${t.x}/${t.y}`}
-            className="absolute bg-cover [background-image:var(--tuile-clair)] in-[.sombre]:[background-image:var(--tuile-sombre)]"
+            className="absolute bg-cover [background-image:var(--tuile-clair)] sombre:[background-image:var(--tuile-sombre)]"
             style={styleTuile(t)}
           />
         ))}
