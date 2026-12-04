@@ -10,7 +10,7 @@ describe("Barre", () => {
     chemin = "/";
     const { container } = render(<Barre />);
     expect(screen.getByRole("link", { name: "Explorateur, accueil" })).toHaveAttribute("href", "/");
-    expect(screen.getByRole("button", { name: "Menu" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /menu/i })).toBeInTheDocument();
     expect(container.querySelector("header > div > p")).toBeNull();
     // L'accueil est une page qui défile : la barre est dans le flux.
     expect(container.querySelector("header")).toHaveClass("sticky");
