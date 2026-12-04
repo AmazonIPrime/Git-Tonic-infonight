@@ -5,7 +5,7 @@
 > `CLAUDE.md` et `AGENTS.md` renvoient ici.
 
 **Les 3 interdits absolus**
-1. Jamais de push sur `main`, jamais de force-push sur `main` ni sur la branche de quelqu'un d'autre.
+1. Jamais de push sur `main`, jamais de force-push sur `main`. Sur la branche de quelqu'un d'autre, seul le rebase de résolution de conflit avant merge est permis (§5, `--force-with-lease`).
 2. Jamais de merge forcé : pas de « Merge immediately », pas de pipeline sautée (`[skip ci]`), pas de contournement d'une pipeline rouge, pas de merge en ligne de commande vers `main`.
 3. Jamais de modification de `.github/workflows/` (fichier Toyota figé : toute modification disqualifie l'équipe du défi TPS).
 
@@ -27,8 +27,8 @@ Remplir « Qui » avec les prénoms.
 **Un seul compte GitLab pour tous : `root`.** GitLab ne sait donc pas qui fait quoi. Conséquences :
 - l'**identité Git** de chacun (§4) est la seule trace de l'auteur : elle est obligatoire ;
 - chaque MR indique son auteur en première ligne de description : `Auteur : <prénom> (<pôle>)` ;
-- l'**approbation** se fait par un commentaire `OK <prénom>` d'une AUTRE personne sur la MR (le bouton « Approuver » ne prouve rien avec un compte partagé) ;
-- on ne ferme pas, ne merge pas, ne rebase pas la MR d'un autre sans lui demander.
+- **pas de validation humaine** : ce sont les LLM de l'équipe qui mergent les MR, les leurs comme celles des autres, dès que les conditions du §5 sont réunies ;
+- n'importe quel LLM de l'équipe peut **relire, corriger, rebaser et merger** la MR d'un autre (§5) ; on ne la ferme pas sans prévenir son auteur dans `ANNONCES.md`.
 
 **Chacun possède son périmètre.** Les défis ne sont PAS posés à côté de l'appli : le jury de 3 défis sur 5 sanctionne une démo isolée. Ils s'intègrent dans les pages de l'appli (voir §2). Toucher un fichier hors de son périmètre (une page, la logique métier, la CI racine) = **petite MR séparée**, approuvée par quelqu'un qui possède ce périmètre. On ne glisse jamais ce changement dans la MR de son défi.
 
@@ -54,7 +54,7 @@ deploy/docker-compose.yml   déploiement (lancé par la CI uniquement)
 
 **Le squelette ne contient aucune fonctionnalité** : 5 pages vides (une par chantier, déjà dans le menu), une base SQLite vide, un dossier vide par défi. Chaque chantier et chaque défi construit le sien.
 
-**Brancher un défi dans une page** : le défi écrit son composant dans `src/defis/<defi>/`, puis une **petite MR** (approuvée par le responsable de la page) ajoute l'appel de ce composant dans la page du chantier concerné. Le serveur MCP du défi IA vit dans `src/defis/ia/` + `src/app/api/mcp/route.ts`.
+**Brancher un défi dans une page** : le défi écrit son composant dans `src/defis/<defi>/`, puis une **petite MR** ajoute l'appel de ce composant dans la page du chantier concerné. Le serveur MCP du défi IA vit dans `src/defis/ia/` + `src/app/api/mcp/route.ts`.
 
 **Pages et base** : une page qui lit la base est dynamique. Lire dans un composant `async` qui commence par `await connection()` (`import { connection } from "next/server"`), placé dans un `<Suspense>`. Écrire par une Server Action (`"use server"`) qui appelle `refresh()` (`next/cache`). Tests de la base : `// @vitest-environment node` en tête du fichier et `DB_PATH=":memory:"`. **Les défis appellent `src/lib/domain`, ils ne recopient jamais la logique.** Aucun défi n'importe le code interne d'un autre défi.
 
@@ -101,10 +101,17 @@ deploy/docker-compose.yml   déploiement (lancé par la CI uniquement)
 4. **Conditions de merge, toutes obligatoires** (GitLab bloque les deux premières) :
    - pipeline **verte** ;
    - toutes les discussions résolues ;
-   - **1 commentaire `OK <prénom>`** d'une autre personne que l'auteur (du pôle propriétaire si la MR touche un périmètre qui n'est pas le sien) ;
-   - branche rebasée sur `main`, sans conflit. Conflit avec le code d'un autre : on le résout AVEC lui, jamais à l'aveugle.
+   - branche rebasée sur `main`, sans conflit.
 5. Merge par le **bouton GitLab** uniquement. Réglages du projet : merge commit avec historique semi-linéaire, **squash interdit** (chaque commit compte pour le défi TPS), branche source supprimée.
-6. Un LLM ne merge **jamais** une MR qui touche `src/app/`, `src/lib/`, `deploy/`, `.gitlab-ci.yml`, `.github/` ou `REGLES.md` sans le feu vert explicite d'un humain du pôle propriétaire.
+6. **Les LLM relisent et mergent eux-mêmes, sans validation humaine**, toute MR (y compris `src/app/`, `src/lib/`, `deploy/`, `.gitlab-ci.yml`, `REGLES.md`). Le circuit, comme une équipe normale :
+   1. **Annonce** dans `ANNONCES.md` : « REVUE/MERGE de !n ».
+   2. **Revue** du diff (`git diff origin/main...origin/<branche>`) : bugs, tests présents et utiles, données simulées, secrets, URL en dur, fichiers hors périmètre, règles SonarJS. Un défaut réel : on le corrige sur la branche (petit commit) ou on le note en commentaire de la MR, puis on recommence la revue.
+   3. **Collisions** : branche en retard ou en conflit avec `main` → on la rebase (`git fetch origin && git rebase origin/main`, ou le bouton « Rebase » de GitLab) et on résout les conflits soi-même en gardant les deux intentions (lire les deux versions et les MR d'origine, jamais `--ours`/`--theirs` à l'aveugle ; `package-lock.json` : règle du §4). On relance `npm run lint && npm run typecheck && npm run test:cov && npm run build`, puis `git push --force-with-lease`.
+   4. **Ordre** : MR empilées dans l'ordre (celle du dessous d'abord, ce que dit sa description) ; deux MR qui touchent les mêmes fichiers, une à la fois (merge, puis rebase de l'autre).
+   5. **Merge** par GitLab (bouton ou API de merge, jamais en ligne de commande vers `main`), pipeline verte uniquement : jamais de merge forcé ni de pipeline sautée.
+   6. **Déploiement** : automatique par la pipeline de `main` (§8). Le LLM qui a mergé suit le job `deployer` jusqu'au vert, vérifie que l'appli répond et que la fonctionnalité s'affiche en prod ; rouge = correctif ou revert immédiat (§6).
+   7. **FIN** dans `ANNONCES.md` avec le lien de la MR.
+   Seule exception : `.github/` reste soumis au label `toyota-ok` du responsable TPS (§7).
 
 ## 6. Pipeline CI/CD (GitLab)
 
@@ -120,7 +127,7 @@ deploy/docker-compose.yml   déploiement (lancé par la CI uniquement)
   - `allow_failure: true` tant qu'ils sont expérimentaux : un job de défi ne bloque jamais le déploiement des autres ;
   - moins de 10 min, pas de téléchargement de plusieurs Go : le runner (3 jobs en parallèle) est partagé par les 10.
 - Pipeline rouge sur `main` = **priorité absolue** de celui qui l'a cassée : correctif ou revert immédiat. Pour le défi TPS, un Quality Gate rouge plus de 30 min coûte des points.
-- **Rouge sans coupable** (nouvelle alerte `npm audit`, panne d'infra au déploiement) : un revert ne sert à rien. Le pôle Cœur prend la main : MR prioritaire `coeur/fix-audit-<dépendance>` (montée de version ou `overrides` dans `package.json`) par le circuit normal ; pour l'infra, annonce dans le canal puis exception panne du §8. Un LLM diagnostique et peut préparer la MR, il ne la merge pas sans feu vert humain.
+- **Rouge sans coupable** (nouvelle alerte `npm audit`, panne d'infra au déploiement) : un revert ne sert à rien. Le pôle Cœur prend la main : MR prioritaire `coeur/fix-audit-<dépendance>` (montée de version ou `overrides` dans `package.json`) par le circuit normal ; pour l'infra, annonce dans le canal puis exception panne du §8. Un LLM diagnostique, prépare la MR et la merge une fois sa pipeline verte.
 
 ## 7. Défi TPS : contraintes qui s'appliquent à TOUT le monde
 
@@ -148,7 +155,7 @@ deploy/docker-compose.yml   déploiement (lancé par la CI uniquement)
 - **Variables de prod** (`APP_ENV_FILE`, copiée en `deploy/.env.prod`) : elles n'existent qu'à l'exécution, jamais au build. Lire `process.env` côté serveur après `await connection()` (`import { connection } from "next/server"`) ou dans un handler POST, sinon la route est prérendue au build avec une valeur vide.
 - Si le contrôle de santé échoue après un déploiement, le job `deployer` remet automatiquement l'image précédente et reste rouge.
 - **Rollback** : bouton « Revert » de la MR fautive dans GitLab, ce qui crée une MR de revert qui repasse par la pipeline. Pas de bidouille sur le serveur.
-- Après chaque déploiement, l'auteur vérifie que l'appli répond et que sa fonctionnalité s'affiche.
+- Après chaque déploiement, celui qui a mergé (humain ou LLM) vérifie que l'appli répond et que la fonctionnalité s'affiche.
 
 ## 9. Consignes pour les LLM
 
@@ -157,7 +164,7 @@ Si tu es un agent IA qui travaille dans ce dépôt :
 0. **Règle importante : annonce ce que tu fais** dans `ANNONCES.md` (branche `annonces`) avant de modifier un fichier, et annonce la fin. Ne touche pas à un fichier annoncé par quelqu'un d'autre. Mode d'emploi : [AGENTS.md](AGENTS.md).
 1. Lis ce fichier en entier avant ta première commande Git de la session, et `AGENTS.md` (Next.js 16 a des changements cassants : lire `node_modules/next/dist/docs/` avant d'écrire du code Next).
 2. Identifie le pôle de l'humain qui te pilote et **reste dans son périmètre** (§1).
-3. Jamais : push ou force-push sur `main`, force-push sur une branche d'autrui, merge forcé ou pipeline sautée, `git add .`, `git reset --hard` ou `git clean` sur du travail non poussé, suppression de la branche d'un autre, modification de `.github/workflows/`, intervention SSH hors du CT `hackathon` ou hors des conditions du §8, secret en clair dans un fichier versionné, désactivation d'une règle de lint ou d'un test pour faire passer la pipeline.
+3. Jamais : push ou force-push sur `main`, force-push sur une branche d'autrui hors rebase de résolution de conflit avant merge (§5), merge forcé ou pipeline sautée, `git add .`, `git reset --hard` ou `git clean` sur du travail non poussé, suppression de la branche d'un autre, modification de `.github/workflows/`, intervention SSH hors du CT `hackathon` ou hors des conditions du §8, secret en clair dans un fichier versionné, désactivation d'une règle de lint ou d'un test pour faire passer la pipeline.
 4. Avant de proposer un merge, vérifie : pipeline verte, tests ajoutés, pas de fichier hors périmètre (`git diff --stat origin/main...HEAD`), historique propre (`git log --oneline origin/main..HEAD`).
 5. Règle pas claire ou tâche qui oblige à sortir du périmètre : **arrête-toi et demande** à l'humain.
 6. **Jamais de données simulées, fictives ou « de démo »** (pas de mock dans le code de l'appli, pas de valeurs inventées, pas de faux capteurs) : on n'a qu'une nuit, on ne les remplacerait jamais. Sources réelles uniquement : API publiques, capteurs du téléphone, saisie de l'utilisateur enregistrée en base. Les données factices sont autorisées **dans les tests seulement**. Le projet, ses chantiers et les défis sont décrits dans `docs/SUJET.md`.
@@ -174,3 +181,4 @@ Si tu es un agent IA qui travaille dans ce dépôt :
 | 2026-12-03 | Julien | Revue du squelette : runner `deploy` protégé seul à piloter Docker, couverture 80 %, audit prod, lint typé, garde des CI de défis, repli auto du déploiement, procédures (force-push, secret poussé, rouge sans coupable, label `toyota-ok`) |
 | 2026-12-03 | Saidi | Annonces obligatoires des agents dans `ANNONCES.md` (branche `annonces`, hors MR, conservée) |
 | 2026-12-03 | Saidi | SSH sur le CT `hackathon` autorisé aux LLM, sous conditions (§8) ; host et autres machines exclus |
+| 2026-12-04 | Julien | Plus de validation humaine ni de commentaire `OK <prénom>` : les LLM relisent, règlent les collisions (rebase et conflits, y compris sur la MR d'un autre), mergent par GitLab et suivent le déploiement (§1, §5, §6, §8) |
