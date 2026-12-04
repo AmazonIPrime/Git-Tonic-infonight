@@ -150,7 +150,10 @@ function sAbonner(rappel: () => void) {
   };
 }
 
+/** Liste vide du rendu serveur : toujours la même référence (sinon React boucle à l'hydratation). */
+const AUCUN_CONTACT: ContactUrgence[] = [];
+
 /** Contacts suivis par tous les composants qui les lisent ; liste vide au rendu serveur. */
 export function useContactsUrgence(): ContactUrgence[] {
-  return useSyncExternalStore(sAbonner, lireContactsUrgence, () => []);
+  return useSyncExternalStore(sAbonner, lireContactsUrgence, () => AUCUN_CONTACT);
 }
