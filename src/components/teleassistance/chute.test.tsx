@@ -8,6 +8,7 @@ import { bipSiPret } from "@/app/qg/audio";
 import { magasinCapteurs } from "./capteurs";
 import { FenetreChute, secondesRestantes, useChute } from "./chute";
 import type { ContactUrgence } from "./contacts-urgence";
+import { GARDE_CLIC_MS } from "./fenetre-urgence";
 import { magasinEchec, magasinFile, viderFile } from "./file-envoi";
 
 vi.mock("@/app/qg/audio", async (original) => ({ ...(await original<typeof import("@/app/qg/audio")>()), bipSiPret: vi.fn() }));
@@ -18,8 +19,8 @@ const getCurrentPosition = vi.fn();
 
 function Banc({ active = true }: Readonly<{ active?: boolean }>) {
   const contexte = useRef<AudioContext | null>(null);
-  const { chute, maintenant, repondre } = useChute(active, contexte);
-  return chute ? <FenetreChute chute={chute} maintenantMs={maintenant} repondre={repondre} contacts={[SARAH]} /> : null;
+  const { chute, maintenant, repondre, demanderAide } = useChute(active, contexte);
+  return chute ? <FenetreChute chute={chute} maintenantMs={maintenant} repondre={repondre} demanderAide={demanderAide} contacts={[SARAH]} /> : null;
 }
 
 /** Relevés réels simulés à 50 Hz : `g` en multiples de la gravité, pendant `dureeMs`. */
@@ -95,6 +96,7 @@ describe("détection de chute sur le téléphone", () => {
   it("« Je vais bien » dans les 30 s annule la chute et vaut check-in, sans rien dire au QG d'une chute", async () => {
     render(<Banc />);
     await tomber();
+    await patienter(GARDE_CLIC_MS);
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Je vais bien" })));
     expect(fenetre()).toBeNull();
     expect(vibrate).toHaveBeenLastCalledWith(0);
@@ -115,6 +117,26 @@ describe("détection de chute sur le téléphone", () => {
     expect(evenements()).toHaveLength(1);
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Je vais bien" })));
     expect(evenements().map((e) => e.type)).toEqual(["chute", "checkin"]);
+  });
+
+  it("« J'ai besoin d'aide » envoie le SOS tout de suite avec la position, sans attendre 30 s ni envoyer la chute à part", async () => {
+    render(<Banc />);
+    await tomber();
+    expect(screen.getByRole("link", { name: "SMS à Sarah" })).toBeInTheDocument();
+    await patienter(GARDE_CLIC_MS);
+    const aide = screen.getByRole("button", { name: "J'ai besoin d'aide" });
+    await act(async () => fireEvent.click(aide));
+    expect(evenements()).toMatchObject([{ type: "sos", position: { lat: -22.5, lon: 17.1 } }]);
+    expect(screen.queryByRole("button", { name: "J'ai besoin d'aide" })).toBeNull();
+    expect(fenetre()).toHaveAccessibleDescription(/demande d'aide est envoyée au QG/);
+    await patienter(DELAI_CONFIRMATION_CHUTE_S * 1000 + 5000);
+    expect(evenements().map((e) => e.type)).toEqual(["sos"]);
+    // « Je vais bien » après une demande d'aide annule ce SOS, puis vaut check-in.
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Je vais bien" })));
+    const [sos, annulation, checkin] = evenements();
+    expect(annulation).toMatchObject({ type: "sos_annule", cible: sos.id });
+    expect(checkin.type).toBe("checkin");
+    expect(fenetre()).toBeNull();
   });
 
   it("joint une position fraîche si la dernière est trop vieille", async () => {
@@ -145,7 +167,7 @@ describe("détection de chute sur le téléphone", () => {
   });
 
   it("compte à rebours calculé sur l'horloge, jamais négatif", () => {
-    const chute = { detecteeMs: 0, chocMs: 0, position: null, idAlerte: null };
+    const chute = { detecteeMs: 0, chocMs: 0, position: null, idAlerte: null, idAide: null };
     expect(secondesRestantes(chute, 0)).toBe(30);
     expect(secondesRestantes(chute, 29_001)).toBe(1);
     expect(secondesRestantes(chute, 90_000)).toBe(0);

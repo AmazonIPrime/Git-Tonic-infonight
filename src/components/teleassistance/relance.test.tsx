@@ -3,6 +3,7 @@ import { useRef } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { DELAI_REPONSE_MIN, MOTIF_VIBRATION_ALERTE, RAPPEL_RELANCE_MS, RELANCE_INACTIVITE_MIN, formaterHorodatage } from "@/lib/domain/qg";
 import type { ContactUrgence } from "./contacts-urgence";
+import { GARDE_CLIC_MS } from "./fenetre-urgence";
 import { bipSiPret } from "@/app/qg/audio";
 import { magasinCapteurs } from "./capteurs";
 import { magasinEchec, magasinFile, viderFile } from "./file-envoi";
@@ -21,8 +22,8 @@ let reseau = true;
 
 function Banc({ active = true, contacts = [] }: Readonly<{ active?: boolean; contacts?: ContactUrgence[] }>) {
   const contexte = useRef<AudioContext | null>(null);
-  const { relance, repondre } = useRelance(active, contexte);
-  return relance ? <FenetreRelance relance={relance} repondre={repondre} contacts={contacts} /> : null;
+  const { relance, repondre, demanderAide } = useRelance(active, contexte);
+  return relance ? <FenetreRelance relance={relance} repondre={repondre} demanderAide={demanderAide} contacts={contacts} /> : null;
 }
 
 async function patienter(ms: number) {
@@ -114,11 +115,31 @@ describe("relance « Tout va bien ? » du téléphone", () => {
   it("répond par un check-in mis en file et arrête la relance", async () => {
     render(<Banc />);
     await patienter(RELANCE_INACTIVITE_MIN * MINUTE);
+    await patienter(GARDE_CLIC_MS);
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Oui, je vais bien" })));
     expect(relance()).toBeNull();
     expect(vibrate).toHaveBeenLastCalledWith(0);
     expect(types()).toEqual(["checkin"]);
     await patienter(RELANCE_INACTIVITE_MIN * MINUTE - RAPPEL_RELANCE_MS);
+    expect(relance()).toBeNull();
+  });
+
+  it("« J'ai besoin d'aide » envoie le SOS tout de suite, garde l'écran ouvert, et « Oui, je vais bien » l'annule", async () => {
+    magasinCapteurs.ecrire({ ...magasinCapteurs.initial, position: { lat: -22.5, lon: 17.1, precisionM: 8, mesureeLe: "2026-12-03T22:00:00.000Z" } });
+    render(<Banc />);
+    await patienter(RELANCE_INACTIVITE_MIN * MINUTE);
+    await patienter(GARDE_CLIC_MS);
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "J'ai besoin d'aide" })));
+    expect(types()).toEqual(["sos"]);
+    expect(magasinFile.lire()[0].donnee).toMatchObject({ position: { lat: -22.5, lon: 17.1 } });
+    expect(relance()).toHaveAccessibleDescription(/demande d'aide est envoyée au QG/);
+    expect(screen.queryByRole("button", { name: "J'ai besoin d'aide" })).toBeNull();
+    // La relance qui continue de tourner ne perd pas la demande d'aide.
+    await patienter((DELAI_REPONSE_MIN + 1) * MINUTE);
+    expect(relance()).toHaveAccessibleDescription(/demande d'aide est envoyée au QG/);
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Oui, je vais bien" })));
+    expect(types().filter((t) => t === "sos_annule")).toHaveLength(1);
+    expect(types().at(-1)).toBe("checkin");
     expect(relance()).toBeNull();
   });
 

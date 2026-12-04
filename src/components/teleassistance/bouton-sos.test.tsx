@@ -5,6 +5,7 @@ import { DUREE_APPUI_SOS_MS } from "@/lib/domain/qg-telephone";
 import { BoutonSos, VIBRATION_DEBUT_SOS, VIBRATION_SOS } from "./bouton-sos";
 import { magasinCapteurs } from "./capteurs";
 import { ajouterContactUrgence } from "./contacts-urgence";
+import { GARDE_CLIC_MS } from "./fenetre-urgence";
 import { magasinEchec, magasinFile, viderFile } from "./file-envoi";
 
 const vibrate = vi.fn();
@@ -89,6 +90,7 @@ describe("bouton SOS à appui long", () => {
     reseau = true;
     await act(async () => viderFile());
     expect(confirmation()).toHaveAccessibleName("SOS envoyé au QG");
+    await patienter(GARDE_CLIC_MS);
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Fermer (le SOS reste actif)" })));
     expect(confirmation()).toBeNull();
   });
@@ -108,10 +110,48 @@ describe("bouton SOS à appui long", () => {
     expect(evenements().map((e) => e.type)).toEqual(["sos"]);
   });
 
+  it("le doigt qui se lève après l'appui ne touche pas l'écran de confirmation, ni au-dessus d'un lien SMS", async () => {
+    ajouterContactUrgence("Sarah", "+267 12 345 678");
+    render(<BoutonSos />);
+    const sos = bouton();
+    await act(async () => fireEvent.pointerDown(sos, { pointerId: 1 }));
+    await patienter(DUREE_APPUI_SOS_MS + 1500);
+    // Le doigt se lève alors que le dialogue est ouvert : le clic tombe sur « Fermer » ou sur le lien SMS.
+    await act(async () => fireEvent.pointerUp(sos, { pointerId: 1 }));
+    const fermer = screen.getByRole("button", { name: "Fermer (le SOS reste actif)" });
+    const clic = new MouseEvent("click", { bubbles: true, cancelable: true });
+    await act(async () => void screen.getByRole("link", { name: "SMS à Sarah" }).dispatchEvent(clic));
+    expect(clic.defaultPrevented).toBe(true);
+    await act(async () => fireEvent.click(fermer));
+    expect(confirmation()).not.toBeNull();
+    await patienter(GARDE_CLIC_MS);
+    await act(async () => fireEvent.click(fermer));
+    expect(confirmation()).toBeNull();
+  });
+
+  it("une touche Espace ou Entrée gardée enfoncée jusqu'au dialogue ne le ferme pas non plus", async () => {
+    render(<BoutonSos />);
+    await act(async () => fireEvent.keyDown(bouton(), { key: "Enter" }));
+    await patienter(DUREE_APPUI_SOS_MS);
+    const fermer = screen.getByRole("button", { name: "Fermer (le SOS reste actif)" });
+    await act(async () => fireEvent.keyDown(fermer, { key: "Enter", repeat: true }));
+    await act(async () => fireEvent.click(fermer));
+    expect(confirmation()).not.toBeNull();
+    await act(async () => fireEvent.keyUp(fermer, { key: " " }));
+    await act(async () => fireEvent.click(fermer));
+    expect(confirmation()).not.toBeNull();
+    await patienter(GARDE_CLIC_MS);
+    await act(async () => fireEvent.keyDown(fermer, { key: "Enter" }));
+    await act(async () => fireEvent.keyUp(fermer, { key: "Enter" }));
+    await act(async () => fireEvent.click(fermer));
+    expect(confirmation()).toBeNull();
+  });
+
   it("annule une fausse alerte en visant ce SOS", async () => {
     render(<BoutonSos />);
     await act(async () => fireEvent.pointerDown(bouton(), { pointerId: 1 }));
     await patienter(DUREE_APPUI_SOS_MS);
+    await patienter(GARDE_CLIC_MS);
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Annuler le SOS (fausse alerte)" })));
     const [sos, annulation] = evenements();
     expect(annulation).toMatchObject({ type: "sos_annule", cible: sos.id });

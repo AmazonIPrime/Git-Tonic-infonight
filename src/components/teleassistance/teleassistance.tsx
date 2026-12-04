@@ -46,14 +46,14 @@ export function Teleassistance() {
   useVidageFile(() => {
     if (active && contactsASynchroniser()) void synchroniserContacts();
   });
-  const { relance, repondre: repondreRelance } = useRelance(active && relanceActive, contexte);
-  const { chute, maintenant, repondre: repondreChute } = useChute(active, contexte);
+  const { relance, repondre: repondreRelance, demanderAide: aideRelance } = useRelance(active && relanceActive, contexte);
+  const { chute, maintenant, repondre: repondreChute, demanderAide: aideChute } = useChute(active, contexte);
 
   return (
     <>
       <Pastille chemin={chemin} active={active} />
-      {chute && <FenetreChute chute={chute} maintenantMs={maintenant} repondre={repondreChute} contacts={contactsSms} />}
-      {!chute && relance && <FenetreRelance relance={relance} repondre={repondreRelance} contacts={contactsSms} />}
+      {chute && <FenetreChute chute={chute} maintenantMs={maintenant} repondre={repondreChute} demanderAide={aideChute} contacts={contactsSms} />}
+      {!chute && relance && <FenetreRelance relance={relance} repondre={repondreRelance} demanderAide={aideRelance} contacts={contactsSms} />}
     </>
   );
 }

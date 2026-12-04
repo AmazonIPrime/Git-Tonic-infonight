@@ -17,7 +17,7 @@ import { pauseEnCours } from "@/lib/domain/qg-telephone";
 import { bipSiPret, vibrer } from "@/app/qg/audio";
 import { magasinCapteurs, useCapteurs } from "./capteurs";
 import { composerMessageUrgence, type ContactUrgence } from "./contacts-urgence";
-import { BOUTON_URGENCE, FenetreUrgence, LiensSms } from "./fenetre-urgence";
+import { BOUTON_URGENCE, BOUTON_URGENCE_SECONDAIRE, FenetreUrgence, LiensSms } from "./fenetre-urgence";
 import { envoyerEvenement, useFileEnvoi, magasinFile } from "./file-envoi";
 import { useMagasin } from "./magasin";
 import { magasinPause } from "./reglages-memorises";
@@ -25,7 +25,13 @@ import { magasinPause } from "./reglages-memorises";
 const heure = (ms: number) => formaterHorodatage(new Date(ms), { jour: false });
 
 /** Relance affichée : son état, le dernier signe de vie local qu'elle rappelle, et l'id de l'alerte envoyée au QG. */
-export type RelanceAffichee = { etat: EtatRelance; dernierSigneMs: number; idAlerte: string | null };
+export type RelanceAffichee = {
+  etat: EtatRelance;
+  dernierSigneMs: number;
+  idAlerte: string | null;
+  /** Id du SOS envoyé tout de suite par « J'ai besoin d'aide » ; null tant qu'il n'a pas été demandé. */
+  idAide: string | null;
+};
 
 function estVisible(): boolean {
   return document.visibilityState === "visible";
@@ -59,7 +65,7 @@ export function useRelance(active: boolean, contexte: RefObject<AudioContext | n
       suivi.current = { ...suivi.current, declaree: true };
       idAlerte = envoyerEvenement("relance_sans_reponse", { position: magasinCapteurs.lire().position });
     }
-    setRelance({ etat: pas.etat, dernierSigneMs: pas.suivi.dernierSigneMs, idAlerte });
+    setRelance({ etat: pas.etat, dernierSigneMs: pas.suivi.dernierSigneMs, idAlerte, idAide: relance?.idAide ?? null });
     vibrer([...MOTIF_VIBRATION_ALERTE]);
     bipSiPret(contexte);
   });
@@ -99,19 +105,29 @@ export function useRelance(active: boolean, contexte: RefObject<AudioContext | n
     };
   }, [active]);
 
+  // « J'ai besoin d'aide » : le SOS part tout de suite, sans attendre la fin du délai de réponse.
+  function demanderAide() {
+    if (relance === null || relance.idAide !== null) return;
+    const idAide = envoyerEvenement("sos", { position: magasinCapteurs.lire().position });
+    setRelance({ ...relance, idAide });
+  }
+
   function repondre() {
+    const position = magasinCapteurs.lire().position;
     suivi.current = suiviDepuis(Date.now());
+    if (relance?.idAide) envoyerEvenement("sos_annule", { cible: relance.idAide, position });
     setRelance(null);
     vibrer(0);
-    envoyerEvenement("checkin", { position: magasinCapteurs.lire().position });
+    envoyerEvenement("checkin", { position });
   }
 
   // Relance coupée (télé-assistance arrêtée) : plus rien à l'écran.
-  return { relance: active ? relance : null, repondre };
+  return { relance: active ? relance : null, repondre, demanderAide };
 }
 
 function detailRelance(relance: RelanceAffichee, enFile: boolean, echec: boolean): string {
   const { etat } = relance;
+  if (relance.idAide !== null) return "Ta demande d'aide est envoyée au QG. Touche « Oui, je vais bien » pour l'annuler.";
   if (relance.idAlerte !== null) {
     if (!enFile) return "Pas de réponse : le QG est alerté. Touche le bouton pour le rassurer.";
     return echec
@@ -126,8 +142,9 @@ function detailRelance(relance: RelanceAffichee, enFile: boolean, echec: boolean
 export function FenetreRelance({
   relance,
   repondre,
+  demanderAide,
   contacts,
-}: Readonly<{ relance: RelanceAffichee; repondre: () => void; contacts: readonly ContactUrgence[] }>) {
+}: Readonly<{ relance: RelanceAffichee; repondre: () => void; demanderAide: () => void; contacts: readonly ContactUrgence[] }>) {
   const { echec } = useFileEnvoi();
   const file = useMagasin(magasinFile);
   const enFile = relance.idAlerte !== null && file.some((e) => e.donnee.id === relance.idAlerte);
@@ -150,6 +167,11 @@ export function FenetreRelance({
       <button type="button" onClick={repondre} className={BOUTON_URGENCE}>
         Oui, je vais bien
       </button>
+      {relance.idAide === null && (
+        <button type="button" onClick={demanderAide} className={BOUTON_URGENCE_SECONDAIRE}>
+          J&apos;ai besoin d&apos;aide
+        </button>
+      )}
       <LiensSms contacts={contacts} message={message} intro="Besoin d'aide ou pas de réseau ? Préviens :" />
     </FenetreUrgence>
   );
