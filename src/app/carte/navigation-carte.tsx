@@ -73,7 +73,8 @@ export function useNavigationCarte(affichage: Affichage | null, remplacer: (a: A
     }
     setRecalcul(AU_REPOS);
     const { itineraire, resume, troncons, manoeuvres } = r;
-    remplacer({ ...affichage, mode: itineraire.mode, source: itineraire.source, points: itineraire.points, resume, troncons, manoeuvres, etapes: r.etapes });
+    // La route part désormais d'un point du trajet : elle n'est plus proposée à l'enregistrement (nomPropose null).
+    remplacer({ ...affichage, mode: itineraire.mode, source: itineraire.source, points: itineraire.points, resume, troncons, manoeuvres, etapes: r.etapes, nomPropose: null });
   }
 
   return {
@@ -126,12 +127,15 @@ export function CoucheNavigation(p: Readonly<ProprietesCoucheNavigation>) {
   if (n.recalcul.enCours) complement = <Alerte niveau="info">Nouvel itinéraire en calcul…</Alerte>;
   else if (n.recalcul.erreur) complement = <Alerte niveau="prudence">{n.recalcul.erreur}</Alerte>;
   const ouvrirAjout = () => p.surAjoutOuvert(true);
+  // Pendant un recalcul, pas de nouvel ajout : il partirait des étapes d'avant le recalcul et en perdrait une
+  // (le bouton, sans aucun choix, est inactif ; le bandeau dit qu'un itinéraire est en calcul).
+  const libre = !n.recalcul.enCours;
   const ajout = (
     <BoutonAjouterEtape
       nombre={n.restantes.length}
-      surRechercher={ouvrirAjout}
-      surChoisirSurCarte={p.surChoisirSurCarte}
-      surLieuEnregistre={p.lieux.length > 0 ? ouvrirAjout : undefined}
+      surRechercher={libre ? ouvrirAjout : undefined}
+      surChoisirSurCarte={libre ? p.surChoisirSurCarte : undefined}
+      surLieuEnregistre={libre && p.lieux.length > 0 ? ouvrirAjout : undefined}
     />
   );
   return (

@@ -242,6 +242,29 @@ describe("EcranCarte : navigation", () => {
     expect(props().cadrer).toEqual([ici, sossus]);
   });
 
+  it("bloque l'ajout d'une étape pendant un recalcul (aucune étape perdue)", async () => {
+    const enAttente: { repondre?: (r: Response) => void } = {};
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockReturnValue(
+        new Promise<Response>((r) => {
+          enAttente.repondre = r;
+        }),
+      ),
+    );
+    const { rerender } = demarrer();
+    releve({ lat: -24.7, lon: 15.32 });
+    rerender(<EcranCarte lieux={[]} traces={[]} trajet={trajet} trajetInconnu={false} chercher={false} vers={null} />);
+    fireEvent.click(screen.getByRole("button", { name: "Recalculer depuis ici" }));
+    expect(await screen.findByText("Nouvel itinéraire en calcul…")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Ajouter une étape" })).toBeDisabled();
+    await act(async () => enAttente.repondre?.(Response.json(reponse)));
+    expect(screen.getByRole("button", { name: "Ajouter une étape" })).toBeEnabled();
+    // Après un recalcul en route, la route part du milieu du trajet : elle n'est plus proposée à l'enregistrement.
+    fireEvent.click(screen.getByRole("button", { name: "Quitter" }));
+    expect(screen.queryByRole("button", { name: "Enregistrer le trajet" })).toBeNull();
+  });
+
   it("garde l'ancienne route et le dit quand le recalcul échoue", async () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("réseau")));
     const { rerender } = demarrer();
