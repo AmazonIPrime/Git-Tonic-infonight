@@ -36,6 +36,11 @@ describe("suppression d'un trajet", () => {
     expect(screen.getByRole("button", { name: "Supprimer" })).toHaveClass("text-danger");
   });
 
+  it("garde la flèche d'un titre « Départ → Arrivée » avec le départ (pas de ligne qui commence par « → »)", () => {
+    render(<SupprimerTrajet id={8} nom="Sesriem → Sossusvlei" />);
+    expect(document.querySelector("dialog h2")?.textContent).toBe("Supprimer « Sesriem → Sossusvlei » ?");
+  });
+
   it("« Annuler » ou un clic sur le fond referment sans rien supprimer", () => {
     ouvrir();
     fireEvent.click(screen.getByRole("button", { name: "Annuler" }));

@@ -5,6 +5,9 @@ import { supprimerUnTrajet } from "@/app/trajet/actions";
 import { Bouton } from "@/components/ui/bouton";
 import { Icone } from "@/components/ui/icones";
 
+/** Espace insécable avant la flèche : à la coupure, « → » reste avec le départ au lieu d'ouvrir la ligne suivante. */
+const LIER_FLECHE = /\s→\s/gu;
+
 /**
  * Corbeille d'une carte de trajet et sa confirmation. Dialog natif modal : le reste de la page est inerte (focus piégé),
  * Échap annule, le focus revient à la corbeille. « Supprimer » appelle la Server Action supprimerUnTrajet, qui rafraîchit
@@ -46,7 +49,7 @@ export function SupprimerTrajet({ id, nom }: Readonly<{ id: number; nom: string 
           className="p-5"
         >
           <h2 id={titre} className="text-lg leading-snug font-semibold [overflow-wrap:break-word]">
-            Supprimer « {nom} » ?
+            Supprimer « {nom.replaceAll(LIER_FLECHE, " → ")} » ?
           </h2>
           <p className="mt-1 text-encre-2">Cette action est définitive.</p>
           <input type="hidden" name="id" value={id} />
