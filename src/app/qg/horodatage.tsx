@@ -1,7 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { formaterHorodatage } from "@/lib/domain/qg";
+import { decouperMessage, formaterHorodatage } from "@/lib/domain/qg";
 
 function sansAbonnement() {
   return () => {};
@@ -20,4 +20,15 @@ export function Horodatage({ date, jour = true }: Readonly<{ date: string; jour?
   );
   const texte = dansLeNavigateur ? formaterHorodatage(date, { jour }) : `${formaterHorodatage(date, { fuseau: "UTC", jour })} UTC`;
   return <time dateTime={date}>{texte}</time>;
+}
+
+/** Message du QG dont les heures marquées (`[[ISO]]`) passent à l'heure du navigateur : même heure partout, comme le journal. */
+export function MessageQg({ message }: Readonly<{ message: string }>) {
+  return (
+    <>
+      {decouperMessage(message).map((m, i) =>
+        m.date ? <Horodatage key={`${i}-${m.texte}`} date={m.texte} jour={false} /> : <span key={`${i}-${m.texte}`}>{m.texte}</span>,
+      )}
+    </>
+  );
 }

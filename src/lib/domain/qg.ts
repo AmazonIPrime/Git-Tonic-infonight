@@ -361,3 +361,27 @@ export function formaterHorodatage(date: Date | string, { fuseau, jour = true }:
   const heure = `${valeur("hour")}:${valeur("minute")}`;
   return jour ? `${valeur("day")}/${valeur("month")} à ${heure}` : heure;
 }
+
+/* Un message rendu par le serveur ne connaît pas le fuseau de l'opérateur : il porte ses heures sous la forme
+ * `[[date ISO]]`, que l'affichage remplace par l'heure du navigateur (voir MessageQg) et que le texte brut écrit en UTC. */
+const MARQUE_DATE = /\[\[(\d{4}-\d{2}-\d{2}T[\d:.]+Z)\]\]/;
+
+/** Date ISO marquée dans un message, à écrire à la place de l'heure. */
+export function dateMarquee(iso: string): string {
+  return `[[${iso}]]`;
+}
+
+/** Morceaux d'un message : texte, ou date marquée ; les dates sont aux rangs impairs. */
+export function decouperMessage(message: string): { texte: string; date: boolean }[] {
+  return message
+    .split(MARQUE_DATE)
+    .map((morceau, i) => ({ texte: morceau, date: i % 2 === 1 }))
+    .filter((m) => m.texte !== "");
+}
+
+/** Le message en texte brut (étiquettes, lecteurs d'écran) : les heures y sont en UTC, dites. */
+export function messageEnTexte(message: string): string {
+  return decouperMessage(message)
+    .map((m) => (m.date ? `${formaterHorodatage(m.texte, { fuseau: "UTC", jour: false })} UTC` : m.texte))
+    .join("");
+}

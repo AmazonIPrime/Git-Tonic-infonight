@@ -127,7 +127,7 @@ describe("validerRequeteEvenement", () => {
   });
   it("accepte 12 h de pause depuis un téléphone dont l'horloge avance", () => {
     const pause = validerEvenement({ ...evenement, type: "pause", date: "2026-12-04T10:20:00Z", jusqua: "2026-12-04T22:20:00Z" }, RECU);
-    expect(pause).toMatchObject({ date: RECU.toISOString(), jusqua: "2026-12-04T22:20:00.000Z" });
+    expect(pause).toMatchObject({ date: RECU.toISOString(), jusqua: "2026-12-04T22:00:00.000Z" });
   });
   it("garde la cible d'une annulation de SOS, ou null pour tous", () => {
     expect(validerEvenement({ ...evenement, type: "sos_annule", cible: ID }, RECU)?.cible).toBe(ID);

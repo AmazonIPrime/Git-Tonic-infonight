@@ -3,7 +3,7 @@ import { hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { formaterHorodatage } from "@/lib/domain/qg";
-import { Horodatage } from "./horodatage";
+import { Horodatage, MessageQg } from "./horodatage";
 
 const DATE = "2026-12-03T23:30:00.000Z";
 
@@ -34,5 +34,18 @@ describe("horodatage du QG", () => {
     expect(renderToString(<Horodatage date={DATE} jour={false} />)).toBe('<time dateTime="2026-12-03T23:30:00.000Z">23:30 UTC</time>');
     render(<Horodatage date={DATE} jour={false} />);
     expect(screen.getByText(formaterHorodatage(DATE, { jour: false }))).toHaveAttribute("dateTime", DATE);
+  });
+});
+
+describe("message du QG avec heures marquées", () => {
+  it("rend les heures marquées à l'heure du navigateur et le reste tel quel", () => {
+    render(<MessageQg message={`SOS à [[${DATE}]], position inconnue.`} />);
+    expect(document.body).toHaveTextContent(`SOS à ${formaterHorodatage(DATE, { jour: false })}, position inconnue.`);
+    expect(document.body).not.toHaveTextContent("UTC");
+    expect(document.querySelector("time")).toHaveAttribute("dateTime", DATE);
+  });
+
+  it("le rend en UTC côté serveur", () => {
+    expect(renderToString(<MessageQg message={`Pause jusqu'à [[${DATE}]].`} />)).toContain("23:30 UTC");
   });
 });

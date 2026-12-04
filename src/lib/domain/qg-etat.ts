@@ -7,8 +7,8 @@ import {
   constatActivite,
   constatRelance,
   constatVigilance,
+  dateMarquee,
   dernierSigneDeVie,
-  formaterHorodatage,
   LIBELLES_NIVEAU,
   minutesEcoulees,
   plusRecent,
@@ -87,10 +87,8 @@ export type EntreesEtat = {
 const MESSAGE_AUCUNE_DONNEE =
   "Aucune donnée reçue du téléphone de l'explorateur : active la télé-assistance sur son téléphone (page Ce téléphone).";
 
-/** Heure d'un message rendu par le serveur, qui ne connaît pas le fuseau de l'opérateur : toujours en UTC, et dit. */
-function heure(iso: string): string {
-  return `${formaterHorodatage(iso, { fuseau: "UTC", jour: false })} UTC`;
-}
+/** Heure d'un message rendu par le serveur, qui ne connaît pas le fuseau de l'opérateur : date marquée, que l'écran remplace par l'heure locale. */
+const heure = dateMarquee;
 
 function decrirePosition(p: PositionQg | null): string {
   if (p === null) return "position inconnue";
@@ -150,8 +148,8 @@ function dernierePause(evenements: readonly EvenementLu[], maintenant: Date): { 
  */
 function constatInactivite(dernier: SigneDeVie | null, pause: ReturnType<typeof dernierePause>, maintenant: Date): Constat | null {
   if (pause?.enCours) return null;
-  const finPause = pause?.pause.jusqua ?? null;
-  if (dernier === null || finPause === null || Date.parse(finPause) <= Date.parse(dernier.date)) return constatActivite(dernier, maintenant);
+  if (dernier === null || pause === null || Date.parse(pause.pause.jusqua) <= Date.parse(dernier.date)) return constatActivite(dernier, maintenant);
+  const finPause = pause.pause.jusqua;
   const constat = constatActivite({ type: dernier.type, date: finPause }, maintenant);
   if (constat === null) return null;
   return { ...constat, cle: `inactivite:pause:${pause.pause.depuis}`, message: `Aucun signe de vie depuis la fin de la pause (${heure(finPause)}).` };
@@ -159,16 +157,36 @@ function constatInactivite(dernier: SigneDeVie | null, pause: ReturnType<typeof 
 
 /* ------------------------------------------------------------------ Constats */
 
-function constatsUrgence(evenements: readonly EvenementLu[]): Constat[] {
-  const ouverts = chrono(
-    evenements.filter((e) => (e.type === "sos" || e.type === "chute") && e.clos === null),
+function sosOuverts(evenements: readonly EvenementLu[]): EvenementLu[] {
+  return chrono(
+    evenements.filter((e) => e.type === "sos" && e.clos === null),
     (e) => e.date,
   );
-  return ouverts.map((e) =>
-    e.type === "sos"
-      ? { cle: `sos:${e.id}`, gravite: "alerte", message: `SOS déclenché à ${heure(e.date)}, ${decrirePosition(e.position)}.` }
-      : { cle: `chute:${e.id}`, gravite: "alerte", message: `Chute détectée à ${heure(e.date)}, pas de réponse à « Tu es tombé ? ».` },
+}
+
+/** Clé du constat qui regroupe les SOS ouverts : celle du dernier, pour qu'un nouveau SOS après une prise en charge sonne de nouveau. */
+function cleSosOuverts(evenements: readonly EvenementLu[]): string | null {
+  const dernier = sosOuverts(evenements).at(-1);
+  return dernier === undefined ? null : `sos:${dernier.id}`;
+}
+
+/** Les SOS ouverts font UN constat (un SOS répété sous la panique n'empile pas de blocs), la position est celle du dernier. */
+function constatSos(evenements: readonly EvenementLu[]): Constat | null {
+  const ouverts = sosOuverts(evenements);
+  const dernier = ouverts.at(-1);
+  const cle = cleSosOuverts(evenements);
+  if (dernier === undefined || cle === null) return null;
+  const quand =
+    ouverts.length === 1 ? `déclenché à ${heure(dernier.date)}` : `${ouverts.length} fois depuis ${heure(ouverts[0].date)}, dernier à ${heure(dernier.date)}`;
+  return { cle, gravite: "alerte", message: `SOS ${quand}, ${decrirePosition(dernier.position)}.` };
+}
+
+function constatsChutes(evenements: readonly EvenementLu[]): Constat[] {
+  const ouvertes = chrono(
+    evenements.filter((e) => e.type === "chute" && e.clos === null),
+    (e) => e.date,
   );
+  return ouvertes.map((e) => ({ cle: `chute:${e.id}`, gravite: "alerte", message: `Chute détectée à ${heure(e.date)}, pas de réponse à « Tu es tombé ? ».` }));
 }
 
 function constatChaleur(chaleur: ChaleurQg | null): Constat | null {
@@ -271,9 +289,15 @@ function journalSignes(e: EntreesEtat): Brouillon[] {
   return [...signes, ...tests, ...relances];
 }
 
-function brouillonEvenement(ev: EvenementLu): Brouillon | null {
+/** Fin d'une pause enregistrée, bornée à PAUSE_MAX_HEURES après sa date : celle que le QG applique vraiment. */
+function finPauseBornee(ev: EvenementLu): string {
+  const borne = Date.parse(ev.date) + PAUSE_MAX_HEURES * 3_600_000;
+  return new Date(Math.min(Date.parse(ev.jusqua ?? ev.date), borne)).toISOString();
+}
+
+function brouillonEvenement(ev: EvenementLu, cleSos: string | null): Brouillon | null {
   const commun = { id: `${ev.type}:${ev.id}`, date: ev.date, position: ev.position && { lat: ev.position.lat, lon: ev.position.lon } };
-  const urgence = { clos: ev.clos, idEvenement: ev.clos === null ? ev.id : null, gravite: "alerte" as const, cleConstat: `${ev.type}:${ev.id}` };
+  const urgence = { clos: ev.clos, idEvenement: ev.clos === null ? ev.id : null, gravite: "alerte" as const, cleConstat: ev.type === "sos" && ev.clos === null ? (cleSos ?? `sos:${ev.id}`) : `${ev.type}:${ev.id}` };
   switch (ev.type) {
     case "sos":
       return { ...commun, ...urgence, type: "sos", titre: "SOS de l'explorateur", detail: decrirePosition(ev.position) };
@@ -284,7 +308,7 @@ function brouillonEvenement(ev: EvenementLu): Brouillon | null {
     case "chute_annulee":
       return { ...commun, type: "chute_annulee", titre: "Chute détectée, l'explorateur a répondu « Je vais bien »", gravite: "info" };
     case "pause":
-      return { ...commun, type: "pause", titre: `Pause demandée jusqu'à ${heure(ev.jusqua ?? ev.date)}`, gravite: "info" };
+      return { ...commun, type: "pause", titre: `Pause demandée jusqu'à ${heure(finPauseBornee(ev))}`, gravite: "info" };
     case "reprise":
       return { ...commun, type: "reprise", titre: "Télé-assistance reprise", gravite: "info" };
     default:
@@ -294,9 +318,10 @@ function brouillonEvenement(ev: EvenementLu): Brouillon | null {
 }
 
 function journal(e: EntreesEtat, acquittements: ReadonlyMap<string, Acquittement>): EntreeJournal[] {
+  const cleSos = cleSosOuverts(e.evenements);
   const brouillons: Brouillon[] = [
     ...journalSignes(e),
-    ...e.evenements.map(brouillonEvenement).filter((b) => b !== null),
+    ...e.evenements.map((ev) => brouillonEvenement(ev, cleSos)).filter((b) => b !== null),
     ...e.acquittements.map((a): Brouillon => {
       const prefixe = a.cle.split(":")[0];
       return {
@@ -359,7 +384,8 @@ export function consoliderEtat(e: EntreesEtat, maintenant: Date): EtatConsolide 
   const constatAucun: Constat = { cle: "aucun:donnee", gravite: "surveiller", message: MESSAGE_AUCUNE_DONNEE };
 
   const brut: (Constat | null)[] = [
-    ...constatsUrgence(e.evenements),
+    constatSos(e.evenements),
+    ...constatsChutes(e.evenements),
     constatRelance(relanceSansReponseEnCours(e.tests, e.derniersSignes, e.relances), maintenant),
     constatPause(pause),
     vide ? constatAucun : constatInactivite(dernierSigne, pause, maintenant),

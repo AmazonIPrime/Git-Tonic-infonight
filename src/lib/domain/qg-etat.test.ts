@@ -89,15 +89,33 @@ describe("état consolidé du QG", () => {
     expect(cles({ battements: [battement("09:58")] })).toEqual(["aucun:signe"]);
   });
 
-  it("SOS et chute ouverts en alerte, avant tout le reste, avec position et heure UTC", () => {
+  it("SOS et chute ouverts en alerte, avant tout le reste, avec position et heure marquée", () => {
     const sos = evenement("sos", "09:55", { position: position("09:54") });
     const chute = evenement("chute", "09:50");
     const etat = consoliderEtat(entrees({ ...checkin("09:58"), robots: [robot(4, true)], evenements: [sos, chute, evenement("sos", "09:00", { clos: { le: a("09:01"), par: "explorateur" } })] }), MAINTENANT);
     expect(etat.statut).toBe("alerte");
-    expect(etat.constats.map((c) => c.cle)).toEqual([`chute:${chute.id}`, `sos:${sos.id}`, "robot:4"]);
-    expect(etat.constats[1].message).toBe("SOS déclenché à 09:55 UTC, position -22.67000, 14.53000 (± 8 m).");
-    expect(etat.raison).toBe("Chute détectée à 09:50 UTC, pas de réponse à « Tu es tombé ? ».");
+    expect(etat.constats.map((c) => c.cle)).toEqual([`sos:${sos.id}`, `chute:${chute.id}`, "robot:4"]);
+    expect(etat.constats[0].message).toBe(`SOS déclenché à [[${a("09:55")}]], position -22.67000, 14.53000 (± 8 m).`);
+    expect(etat.constats[1].message).toBe(`Chute détectée à [[${a("09:50")}]], pas de réponse à « Tu es tombé ? ».`);
+    expect(etat.raison).toBe(etat.constats[0].message);
     expect(etat.alerteNonAcquittee).toBe(true);
+  });
+
+  it("plusieurs SOS ouverts font un seul constat, à la clé du dernier : un nouveau SOS après une prise en charge sonne de nouveau", () => {
+    const premier = evenement("sos", "09:50", { position: position("09:49") });
+    const dernier = evenement("sos", "09:55", { position: position("09:54") });
+    const etat = consoliderEtat(entrees({ ...checkin("09:58"), evenements: [premier, dernier] }), MAINTENANT);
+    expect(etat.constats).toHaveLength(1);
+    expect(etat.constats[0].cle).toBe(`sos:${dernier.id}`);
+    expect(etat.constats[0].message).toBe(`SOS 2 fois depuis [[${a("09:50")}]], dernier à [[${a("09:55")}]], position -22.67000, 14.53000 (± 8 m).`);
+    const pris = [{ cle: `sos:${dernier.id}`, par: "Léa", le: a("09:56") }];
+    const acquitte = consoliderEtat(entrees({ ...checkin("09:58"), evenements: [premier, dernier], acquittements: pris }), MAINTENANT);
+    expect(acquitte.alerteNonAcquittee).toBe(false);
+    expect(acquitte.journal.filter((j) => j.type === "sos").map((j) => j.acquittement?.par)).toEqual(["Léa", "Léa"]);
+    const encore = evenement("sos", "09:57");
+    const nouveau = consoliderEtat(entrees({ ...checkin("09:58"), evenements: [premier, dernier, encore], acquittements: pris }), MAINTENANT);
+    expect(nouveau.alerteNonAcquittee).toBe(true);
+    expect(nouveau.constats[0].cle).toBe(`sos:${encore.id}`);
   });
 
   it("SOS sans position", () => {
@@ -126,7 +144,7 @@ describe("état consolidé du QG", () => {
   it("téléphone muet depuis 15 min : à surveiller", () => {
     expect(cles({ ...checkin("09:55"), battements: [battement("09:46")] })).toEqual([]);
     const etat = consoliderEtat(entrees({ ...checkin("09:55"), battements: [battement("09:45")] }), MAINTENANT);
-    expect(etat.constats).toMatchObject([{ cle: `silence:${a("09:45")}`, message: "Téléphone de l'explorateur muet depuis 15 min (dernier envoi à 09:45 UTC)." }]);
+    expect(etat.constats).toMatchObject([{ cle: `silence:${a("09:45")}`, message: `Téléphone de l'explorateur muet depuis 15 min (dernier envoi à [[${a("09:45")}]]).` }]);
   });
 
   it.each([
@@ -156,7 +174,7 @@ describe("état consolidé du QG", () => {
 
     it("pendant : ni inactivité ni silence, mais la pause est dite", () => {
       const etat = consoliderEtat(entrees({ ...situation, evenements: [pause] }), MAINTENANT);
-      expect(etat.constats).toMatchObject([{ cle: `pause:${a("06:00")}`, gravite: "surveiller", message: "Télé-assistance en pause jusqu'à 12:00 UTC, demandée par l'explorateur." }]);
+      expect(etat.constats).toMatchObject([{ cle: `pause:${a("06:00")}`, gravite: "surveiller", message: `Télé-assistance en pause jusqu'à [[${a("12:00")}]], demandée par l'explorateur.` }]);
       expect(etat.telephone.pause).toEqual({ depuis: a("06:00"), jusqua: a("12:00") });
     });
 
@@ -169,7 +187,7 @@ describe("état consolidé du QG", () => {
     it("après : alerte 30 min après la fin si rien n'a suivi, pas avant", () => {
       expect(cles({ ...situation, evenements: [pause] }, new Date(a("12:29")))).toEqual([`silence:${a("05:55")}`]);
       const etat = consoliderEtat(entrees({ ...situation, evenements: [pause] }), new Date(a("12:30")));
-      expect(etat.constats[0]).toMatchObject({ cle: `inactivite:pause:${a("06:00")}`, message: "Aucun signe de vie depuis la fin de la pause (12:00 UTC)." });
+      expect(etat.constats[0]).toMatchObject({ cle: `inactivite:pause:${a("06:00")}`, message: `Aucun signe de vie depuis la fin de la pause ([[${a("12:00")}]]).` });
       expect(etat.telephone.pause).toBeNull();
     });
 
@@ -186,6 +204,12 @@ describe("état consolidé du QG", () => {
       expect(avant).toEqual([`inactivite:${a("05:50")}`, `silence:${a("05:55")}`]);
       expect(apres[0]).toBe(`inactivite:pause:${a("06:00")}`);
       expect(apres).not.toContain(avant[0]);
+    });
+
+    it("le journal affiche la fin de pause bornée à 12 h", () => {
+      const longue = evenement("pause", "06:00", { jusqua: "2026-12-05T06:00:00.000Z" });
+      const titre = consoliderEtat(entrees({ evenements: [longue] }), MAINTENANT).journal.find((j) => j.type === "pause")?.titre;
+      expect(titre).toBe(`Pause demandée jusqu'à [[${a("18:00")}]]`);
     });
 
     it("borne une pause enregistrée trop longue à 12 h", () => {
@@ -279,7 +303,7 @@ describe("état consolidé du QG", () => {
     const parType = (type: string) => etat.journal.find((j) => j.type === type);
     expect(parType("sos")).toMatchObject({ idEvenement: sos.id, acquittement: { par: "Buzz" }, position: { lat: -22.67, lon: 14.53 }, gravite: "alerte" });
     expect(parType("chute")).toMatchObject({ idEvenement: null, clos: { par: "explorateur" } });
-    expect(parType("pause")?.titre).toBe("Pause demandée jusqu'à 11:00 UTC");
+    expect(parType("pause")?.titre).toBe(`Pause demandée jusqu'à [[${a("11:00")}]]`);
     expect(parType("mouvement")).toMatchObject({ detail: "intensité 2.4 m/s²", gravite: "info" });
     expect(etat.journal.filter((j) => j.type === "acquittement").map((j) => j.detail)).toEqual(["Alerte robot", "Alerte SOS"]);
     expect(etat.journal.find((j) => j.id === "test:3")).toMatchObject({ gravite: "alerte", titre: "Test de vigilance : dégradée" });

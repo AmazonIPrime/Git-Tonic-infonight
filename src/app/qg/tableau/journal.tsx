@@ -2,11 +2,12 @@
 
 import { useState } from "react";
 import type { EntreeJournal } from "@/lib/domain/qg-contrat";
+import { messageEnTexte } from "@/lib/domain/qg";
 import { Boite } from "@/components/ui/boite";
 import { Bouton } from "@/components/ui/bouton";
 import { GroupeBascule, type OptionBascule } from "@/components/ui/groupe-bascule";
 import { Icone } from "@/components/ui/icones";
-import { Horodatage } from "../horodatage";
+import { Horodatage, MessageQg } from "../horodatage";
 import { filtrerJournal, journalVide, type FiltreJournal } from "./textes";
 
 const OPTIONS: readonly OptionBascule<FiltreJournal>[] = [
@@ -51,7 +52,7 @@ function Ligne({ entree, operateur, enCours, surClore }: Readonly<{ entree: Entr
       </span>
       <div className="flex min-w-0 flex-col gap-1">
         <p className="flex flex-wrap items-center gap-x-2 font-medium">
-          {entree.titre}
+          <MessageQg message={entree.titre} />
           <Marque gravite={entree.gravite} />
         </p>
         {entree.detail && <p className="text-sm text-encre-2">{entree.detail}</p>}
@@ -76,7 +77,7 @@ function Ligne({ entree, operateur, enCours, surClore }: Readonly<{ entree: Entr
             className="mt-1 self-start"
             disabled={operateur === "" || enCours !== null}
             onClick={() => surClore(entree.idEvenement as number)}
-            aria-label={`Clore : ${entree.titre}`}
+            aria-label={`Clore : ${messageEnTexte(entree.titre)}`}
           >
             {enCours === entree.idEvenement ? "Envoi…" : "Clore"}
           </Bouton>

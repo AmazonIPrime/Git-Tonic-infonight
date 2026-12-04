@@ -4,7 +4,8 @@ import { Bouton } from "@/components/ui/bouton";
 import { cx } from "@/components/ui/classes";
 import { Icone } from "@/components/ui/icones";
 import { NIVEAUX } from "@/components/ui/niveaux";
-import { Horodatage } from "../horodatage";
+import { messageEnTexte } from "@/lib/domain/qg";
+import { Horodatage, MessageQg } from "../horodatage";
 import { STATUTS_QG } from "./textes";
 
 export type ProprietesStatut = {
@@ -31,7 +32,7 @@ function PriseEnCharge({ constat, operateur, enCours, surPrendreEnCharge }: Read
       variante="primaire"
       disabled={operateur === "" || enCours !== null}
       onClick={() => surPrendreEnCharge(constat.cle)}
-      aria-label={`Prendre en charge : ${constat.message}`}
+      aria-label={`Prendre en charge : ${messageEnTexte(constat.message)}`}
       className="self-start"
     >
       {enCours === constat.cle ? "Envoi…" : "Pris en charge"}
@@ -67,7 +68,9 @@ export function Statut({ etat, ...prise }: Readonly<ProprietesStatut>) {
         {style.libelle}
       </p>
       <div className="flex flex-col gap-2">
-        <p className="text-xl leading-snug font-semibold md:text-2xl">{etat.raison}</p>
+        <p className="text-xl leading-snug font-semibold md:text-2xl">
+          <MessageQg message={etat.raison} />
+        </p>
         {principal && <PriseEnCharge constat={principal} {...prise} />}
       </div>
       {reste.length > 0 && (
@@ -78,7 +81,7 @@ export function Statut({ etat, ...prise }: Readonly<ProprietesStatut>) {
                 <Icone nom={c.gravite === "alerte" ? "danger" : "prudence"} className={c.gravite === "alerte" ? "mt-0.5 text-danger" : "mt-0.5 text-prudence-texte"} />
                 <span>
                   <span className="sr-only">{c.gravite === "alerte" ? "Alerte : " : "À surveiller : "}</span>
-                  {c.message}
+                  <MessageQg message={c.message} />
                 </span>
               </p>
               <PriseEnCharge constat={c} {...prise} />
