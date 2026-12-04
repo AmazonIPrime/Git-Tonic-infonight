@@ -314,6 +314,41 @@ describe("EcranCarte : navigation", () => {
     expect(screen.queryByRole("region", { name: "Ajouter une étape" })).toBeNull();
   });
 
+  it("mode immersif : la boussole met la carte nord en haut puis la remet dans le sens de la marche", () => {
+    demarrer();
+    const boussole = () => screen.getByRole("button", { name: /^Boussole/ });
+    expect(boussole()).toHaveAttribute("aria-pressed", "false");
+    // Un glisser a coupé le suivi : toucher la boussole recentre aussi, carte nord en haut (cap 0).
+    act(() => props().surSuivi?.(false));
+    fireEvent.click(boussole());
+    expect(props()).toMatchObject({ navigation: { cap: 0 }, suivre: true });
+    expect(boussole()).toHaveAttribute("aria-pressed", "true");
+    // Second toucher : retour au suivi du cap (inconnu ici : la caméra garde l'orientation).
+    fireEvent.click(boussole());
+    expect(props().navigation).toMatchObject({ cap: null });
+    expect(boussole()).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("mode immersif : « Recentrer » apparaît quand la carte a été déplacée et relance le suivi", () => {
+    demarrer();
+    expect(screen.queryByRole("button", { name: "Recentrer" })).toBeNull();
+    act(() => props().surSuivi?.(false));
+    expect(props().suivre).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Recentrer" }));
+    expect(props().suivre).toBe(true);
+    expect(screen.queryByRole("button", { name: "Recentrer" })).toBeNull();
+  });
+
+  it("quitter le mode immersif remet la boussole au suivi du cap pour la prochaine navigation", () => {
+    demarrer();
+    fireEvent.click(screen.getByRole("button", { name: /^Boussole/ }));
+    expect(props().navigation).toMatchObject({ cap: 0 });
+    fireEvent.click(screen.getByRole("button", { name: "Quitter" }));
+    expect(props().navigation).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Démarrer la navigation" }));
+    expect(props().navigation).toMatchObject({ cap: null });
+  });
+
   it("annonce l'arrivée et termine la navigation", () => {
     const { rerender } = demarrer();
     releve(sossus);
@@ -382,6 +417,23 @@ describe("EcranCarte : étapes en route", () => {
     await waitFor(() => expect(appel).toHaveBeenCalled());
     expect(nomsEnvoyes(appel)).toEqual(["Refuge", "Gué"]);
     await waitFor(() => expect(props().itineraire).toEqual([ici, sossus]));
+  });
+
+  it("notifie la sortie de l'itinéraire dans un bandeau au-dessus de la consigne, qu'un balayage ferme", () => {
+    const marcher = demarrerSur(droite);
+    marcher(decale(10, 0));
+    marcher(decale(500, 0));
+    expect(screen.queryByRole("region", { name: "Notification" })).toBeNull();
+    marcher(decale(520, 90));
+    const bandeau = screen.getByRole("region", { name: "Notification" });
+    expect(bandeau).toHaveTextContent("Hors itinéraire");
+    // Posé au-dessus de la consigne, dans le même cadre.
+    const consigne = screen.getByRole("region", { name: "Navigation" });
+    expect(bandeau.compareDocumentPosition(consigne) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.pointerDown(bandeau, { pointerId: 1, clientX: 100, clientY: 100 });
+    fireEvent.pointerMove(bandeau, { pointerId: 1, clientX: 100, clientY: 30 });
+    fireEvent.pointerUp(bandeau, { pointerId: 1, clientX: 100, clientY: 30 });
+    expect(screen.queryByRole("region", { name: "Notification" })).toBeNull();
   });
 
   it("sur une boucle, sortir de la route près du départ ne fait perdre aucune étape au recalcul", async () => {

@@ -92,13 +92,17 @@ function EnRoute({ vue }: Readonly<{ vue: VueNavigation }>) {
 /**
  * Bandeau du haut pendant la navigation : flèche de direction, distance et instruction, prochaine étape ;
  * hors itinéraire, bandeau de prudence avec « Recalculer ». Rien une fois arrivé (EcranArrivee prend le relais).
+ * `alerte` : notification de trajet, qui glisse au-dessus de la consigne ; `commandes` : boussole et « Recentrer »,
+ * sous la consigne.
  */
 export function BandeauNavigation({
   vue,
   surRecalculer,
   recalculEnCours = false,
   complement,
-}: Readonly<{ vue: VueNavigation; surRecalculer: () => void; recalculEnCours?: boolean; complement?: ReactNode }>) {
+  alerte,
+  commandes,
+}: Readonly<{ vue: VueNavigation; surRecalculer: () => void; recalculEnCours?: boolean; complement?: ReactNode; alerte?: ReactNode; commandes?: ReactNode }>) {
   if (vue.statut === "arrive") return null;
   let contenu;
   if (vue.statut === "attente") contenu = <Attente erreur={vue.erreurGps} />;
@@ -107,8 +111,10 @@ export function BandeauNavigation({
   return (
     <div data-obstacle-carte="" className={CADRE_HAUT}>
       <div className="mx-auto max-w-xl space-y-2">
+        {alerte}
         {contenu}
         {complement && <div className="pointer-events-auto">{complement}</div>}
+        {commandes}
       </div>
     </div>
   );

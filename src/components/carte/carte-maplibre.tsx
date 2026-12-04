@@ -49,10 +49,14 @@ const LIBELLES_MOTEUR = {
 };
 /** Zoom de marche (échelle de la rue) quand on active le suivi depuis une vue large. */
 const ZOOM_SUIVI = 14;
-/** Navigation : assez près pour lire le chemin, carte inclinée, point GPS aux deux tiers bas de la zone utile. */
-const ZOOM_NAVIGATION = { min: 16, max: 17 } as const;
-const INCLINAISON_NAVIGATION = 45;
-const PART_HAUTE_NAVIGATION = 0.4;
+/**
+ * Mode immersif : plan rapproché (zoom 17, on peut s'approcher jusqu'à 18), carte inclinée de 50°, point GPS bas dans
+ * la zone utile (la moitié haute est de la route devant soi). Le minimum est le zoom visé : le zoom lu pendant que la
+ * carte s'approche (premiers relevés) est plus bas, et un minimum plus bas l'arrêterait en chemin.
+ */
+const ZOOM_NAVIGATION = { min: 17, max: 18 } as const;
+const INCLINAISON_NAVIGATION = 50;
+const PART_HAUTE_NAVIGATION = 0.5;
 /** Hors itinéraire : marge haute (sous le bandeau) et latérale du cadrage de la position et du point de retour. */
 const PART_HAUTE_HORS_ITINERAIRE = 0.3;
 const MARGE_COTES_HORS_ITINERAIRE = 48;
@@ -282,7 +286,7 @@ function useCameraNavigation(carte: CarteGl | null, { actif, cap, retour, suivre
         absolutePadding: true,
         bearing,
         pitch: 0,
-        maxZoom: ZOOM_NAVIGATION.max,
+        maxZoom: ZOOM_NAVIGATION.min,
         linear: true,
         duration,
       });

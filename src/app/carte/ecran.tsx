@@ -103,10 +103,10 @@ function etapesAMontrer(e: SourcesEtapes): readonly EtapePassage[] {
   return e.affichage.etapes;
 }
 
-/** Caméra de navigation : le cap et, hors itinéraire, le point où rejoindre la ligne (cadré avec la position). */
+/** Caméra de navigation : le cap (0 si la boussole a mis le nord en haut) et, hors itinéraire, le point où rejoindre la ligne (cadré avec la position). */
 function cameraNavigation(n: NavigationCarte) {
   const retour = n.nav.vue.statut === "hors-itineraire" ? (n.nav.suivi?.pointProjete ?? null) : null;
-  return { cap: n.nav.cap.cap, retour };
+  return { cap: n.nord ? 0 : n.nav.cap.cap, retour };
 }
 
 /** Étapes de l'écran : celles qu'on prépare dans la recherche (avant le calcul) et le refus du dernier ajout. */
@@ -329,6 +329,8 @@ export function EcranCarte(p: Readonly<ProprietesEcranCarte>) {
           surChoisirSurCarte={choisirEtapeSurCarte}
           surQuitter={quitter}
           lieux={p.lieux}
+          suivre={suivre}
+          surRecentrer={() => setSuivre(true)}
         />
       )}
       {/* Toujours montée : une zone aria-live doit exister avant que son texte change. */}

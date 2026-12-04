@@ -2,10 +2,13 @@
 
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { BandeauNavigation } from "@/components/navigation-gps/bandeau-navigation";
+import { CommandesImmersives } from "@/components/navigation-gps/commandes-immersives";
 import { EcranArrivee } from "@/components/navigation-gps/ecran-arrivee";
 import { PiedNavigation } from "@/components/navigation-gps/pied-navigation";
 import { useNavigation, type Navigation } from "@/components/navigation-gps/use-navigation";
 import { BoutonAjouterEtape } from "@/components/etapes/bouton-ajouter-etape";
+import { BandeauNotification } from "@/components/notifications-trajet/bandeau-notification";
+import { useNotificationsTrajet } from "@/components/notifications-trajet/use-notifications-trajet";
 import { Alerte } from "@/components/ui/alerte";
 import type { Lieu } from "@/lib/data/trajet";
 import { vitesseTheorique } from "@/lib/domain/navigation";
@@ -30,6 +33,11 @@ export type NavigationCarte = {
   recalcul: Recalcul;
   /** Étapes pas encore atteintes, dans l'ordre : celles qu'un recalcul garde et que la carte montre en route. */
   restantes: EtapePassage[];
+  /** Mode immersif : la carte est tenue nord en haut (boussole touchée) au lieu de tourner avec le cap. */
+  nord: boolean;
+  basculerNord: () => void;
+  /** Orientation que la carte a réellement (0 nord en haut, sinon le dernier cap connu) : la rose de la boussole la montre. */
+  capCarte: number | null;
   /** À appeler sur le geste « Démarrer » : la boussole d'iPhone ne s'autorise que pendant ce geste. */
   demarrer: () => void;
   quitter: () => void;
@@ -51,6 +59,8 @@ export type NavigationCarte = {
 export function useNavigationCarte(affichage: Affichage | null, remplacer: (a: Affichage) => void): NavigationCarte {
   const [actif, setActif] = useState(false);
   const [recalcul, setRecalcul] = useState<Recalcul>(AU_REPOS);
+  const [nord, setNord] = useState(false);
+  const [dernierCap, setDernierCap] = useState<number | null>(null);
   // Numéro de la dernière demande : une réponse d'un autre numéro est périmée.
   const demande = useRef(0);
   const route = affichage?.points ?? AUCUN_POINT;
@@ -113,14 +123,25 @@ export function useNavigationCarte(affichage: Affichage | null, remplacer: (a: A
     nav,
     recalcul,
     restantes,
+    nord,
+    capCarte: nord ? 0 : dernierCap,
+    basculerNord() {
+      // Carte nord en haut, la caméra garde cette orientation même sans cap : la rose repart de 0.
+      if (!nord) setDernierCap(0);
+      setNord(!nord);
+    },
     demarrer() {
       // En premier et sans attendre : Safari n'accorde la boussole que dans le geste de l'utilisateur.
       void nav.cap.demander();
       annuler();
+      setNord(false);
+      setDernierCap(null);
       setActif(true);
     },
     quitter() {
       setActif(false);
+      setNord(false);
+      setDernierCap(null);
       annuler();
     },
     annuler,
@@ -145,15 +166,19 @@ export type ProprietesCoucheNavigation = {
   surChoisirSurCarte: () => void;
   surQuitter: () => void;
   lieux: readonly Lieu[];
+  /** La carte suit l'explorateur ; faux après un glissé de l'utilisateur (« Recentrer » apparaît). */
+  suivre: boolean;
+  surRecentrer: () => void;
 };
 
 /**
- * Habillage de la navigation : bandeau du haut (instruction, flèche, recalcul ; masqué pendant l'ajout d'une étape),
- * pied (reste, durée, arrivée, « Ajouter une étape », « Quitter ») ou écran d'arrivée, et panneau d'ajout d'une étape.
+ * Habillage de la navigation (mode immersif) : bandeau du haut (instruction, flèche, recalcul ; masqué pendant l'ajout
+ * d'une étape) avec les notifications de trajet au-dessus et, dessous, la boussole et « Recentrer »; pied (reste, durée, arrivée, « Ajouter une étape », « Quitter ») ou écran d'arrivée, et panneau d'ajout d'une étape.
  */
 export function CoucheNavigation(p: Readonly<ProprietesCoucheNavigation>) {
   const { n } = p;
   const { vue } = n.nav;
+  const notifications = useNotificationsTrajet({ nav: n.nav, recalcul: n.recalcul, restantes: n.restantes, actif: true });
   let complement: ReactNode = null;
   if (n.recalcul.enCours) complement = <Alerte niveau="info">Nouvel itinéraire en calcul…</Alerte>;
   else if (n.recalcul.erreur) complement = <Alerte niveau="prudence">{n.recalcul.erreur}</Alerte>;
@@ -172,7 +197,25 @@ export function CoucheNavigation(p: Readonly<ProprietesCoucheNavigation>) {
   return (
     <>
       {!p.choixEnCours && !p.ajoutOuvert && (
-        <BandeauNavigation vue={vue} surRecalculer={() => void n.recalculer()} recalculEnCours={n.recalcul.enCours} complement={complement} />
+        <BandeauNavigation
+          vue={vue}
+          surRecalculer={() => void n.recalculer()}
+          recalculEnCours={n.recalcul.enCours}
+          complement={complement}
+          alerte={notifications.courante && <BandeauNotification key={notifications.courante.id} notification={notifications.courante} surFermer={() => notifications.fermer(notifications.courante?.id ?? 0)} />}
+          commandes={
+            <CommandesImmersives
+              capCarte={n.capCarte}
+              nordEnHaut={n.nord}
+              surBasculerNord={() => {
+                n.basculerNord();
+                p.surRecentrer();
+              }}
+              suivre={p.suivre}
+              surRecentrer={p.surRecentrer}
+            />
+          }
+        />
       )}
       {vue.statut === "arrive" ? <EcranArrivee nomArrivee={p.nomArrivee} surTerminer={p.surQuitter} /> : <PiedNavigation vue={vue} surQuitter={p.surQuitter} ajout={ajout} />}
       {p.ajoutOuvert && (
