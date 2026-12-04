@@ -79,7 +79,10 @@ export function useMeteoVue(bornes: Bornes | null, actif: boolean): MeteoVue {
       try {
         const reponse = await fetch(url, { signal: controleur.signal });
         if (reponse.status === 422) {
-          setMeteo((m) => ({ ...m, etat: "trop-large" }));
+          // Zone trop large : on efface la grille (sinon les anciennes mailles restent étalées
+          // sur la carte) et on réarme le cache pour re-télécharger en re-zoomant.
+          derniere.current = null;
+          setMeteo({ etat: "trop-large", grille: null });
           return;
         }
         if (!reponse.ok) {

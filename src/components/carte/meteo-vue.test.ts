@@ -81,6 +81,20 @@ describe("useMeteoVue", () => {
     expect(result.current.grille?.points).toHaveLength(1);
   });
 
+  it("efface la grille quand la vue devient trop large", async () => {
+    const appel = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json(grille()))
+      .mockResolvedValueOnce(Response.json({ erreur: "trop grande" }, { status: 422 }));
+    vi.stubGlobal("fetch", appel);
+    const { result, rerender } = renderHook(({ b }) => useMeteoVue(b, true), { initialProps: { b: vue } });
+    await waitFor(() => expect(result.current.etat).toBe("ok"));
+    expect(result.current.grille?.points).toHaveLength(1);
+    rerender({ b: { ...vue, nord: -20 } });
+    await waitFor(() => expect(result.current.etat).toBe("trop-large"));
+    expect(result.current.grille).toBeNull();
+  });
+
   it.each([
     [Response.json({ erreur: "trop grande" }, { status: 422 }), "trop-large"],
     [new Response("", { status: 500 }), "erreur"],
