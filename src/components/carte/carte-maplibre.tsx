@@ -28,7 +28,7 @@ import { classerMailles, cleMaille, mailleTouchee, memesElements, obstaclesSur }
 import { AUCUNE_PLACE_ETAPE, elementBulleMeteo, placerEtape, synchroniserEtapes, synchroniserLieux, type PlacesEtapes } from "./marqueurs";
 import { doitRedemander, useMeteoVue, zoneDemandee, type ZoneMeteo } from "./meteo-vue";
 import { HAUTEUR_FEUILLE_FERMEE, Panneau } from "./panneau";
-import { nuitSurLaZone, PanneauMeteo, resumeMeteo } from "./panneau-meteo";
+import { LegendeNuages, nuitSurLaZone, PanneauMeteo, resumeMeteo } from "./panneau-meteo";
 import { cleStyle, MONDE, palette, styleDe, VUE_INITIALE, ZOOM_MIN } from "./style";
 import type { ProprietesCarte } from "./types";
 
@@ -346,6 +346,11 @@ function useSources(carte: CarteGl | null, interneRef: RefObject<Interne>, p: Pr
   useSource(carte, interneRef, SOURCES.precision, useMemo(() => precisionGeo(position, precisionM), [position, precisionM]));
 }
 
+/** Sur l'imagerie satellite, les nuages sont un peu moins couvrants (leur transparence propre reste lisible). */
+const OPACITE_SATELLITE = 0.85;
+/** Classement terre/eau ignoré hors satellite : le plan découpe la côte avec la couche d'eau, rien à recalculer. */
+const SANS_EAU: ReadonlyMap<string, boolean> = new Map();
+
 type GrilleAffichee = { points: readonly PointMeteo[]; pas: number } | null;
 
 /**
@@ -365,7 +370,7 @@ function useZones(carte: CarteGl | null, interneRef: RefObject<Interne>, grille:
   // Moins couvrant sur l'imagerie satellite.
   useEffect(() => {
     const i = interneRef.current;
-    i.zones = { ...i.zones, opacite: fond === "satellite" ? 0.6 : 1 };
+    i.zones = { ...i.zones, opacite: fond === "satellite" ? OPACITE_SATELLITE : 1 };
     appliquerOpaciteZones(carte, i.zones);
   }, [carte, interneRef, fond]);
 }
@@ -470,7 +475,7 @@ export default function CarteMaplibre(proprietes: Readonly<ProprietesCarte>) {
 
   useStyle(carte, interneRef, fond, sombre);
   useSources(carte, interneRef, proprietes);
-  useZones(carte, interneRef, grille, zones, fond, eau);
+  useZones(carte, interneRef, grille, zones, fond, fond === "satellite" ? eau : SANS_EAU);
   // Étiquettes des seules mailles classées terre et placées entières dans la zone utile de l'écran.
   const etiquettes = useMemo(
     () => (grille ? etiquettesMeteo(grille.points, couche, (k) => visibles.has(cleMaille(grille.points[k]))) : collection()),
@@ -491,6 +496,13 @@ export default function CarteMaplibre(proprietes: Readonly<ProprietesCarte>) {
   useCentrer(carte, interneRef, centrerSur);
   useCadrer(carte, interneRef, enNavigation ? null : cadrer);
   useCameraNavigation(carte, { actif: enNavigation, cap: navigation?.cap ?? null, retour: navigation?.retour ?? null, suivre, position, reserve });
+
+  // Zone trop grande : la grille est effacée, la zone « déjà demandée » est oubliée, sinon re-zoomer d'un niveau
+  // sans sortir de cette zone ne redemanderait rien et les nuages ne reviendraient jamais.
+  const tropLarge = donneesMeteo.etat === "trop-large";
+  useEffect(() => {
+    if (tropLarge) interneRef.current.zone = null;
+  }, [tropLarge]);
 
   // La météo suit la zone visible : première demande dès que la carte et la météo sont là.
   useEffect(() => {
@@ -522,6 +534,7 @@ export default function CarteMaplibre(proprietes: Readonly<ProprietesCarte>) {
         suivre={suivre}
         surSuivi={surSuivi}
       />
+      {zones && grille && grille.points.length > 0 && <LegendeNuages />}
       {avecPanneau && (
         <Panneau titre={titrePanneau} resume={resumePanneau ?? (meteo ? resumeMeteo(donneesMeteo) : null)} ouvrirSur={ouvrirPanneau}>
           {panneau}

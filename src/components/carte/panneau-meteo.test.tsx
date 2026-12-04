@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { pointMeteo } from "@/test/meteo-carte";
-import { nuitSurLaZone, PanneauMeteo, resumeMeteo } from "./panneau-meteo";
+import { LegendeNuages, nuitSurLaZone, PanneauMeteo, resumeMeteo } from "./panneau-meteo";
 
 const grille = (points = [pointMeteo(0, 0, { temperature: 20, ressenti: 19 }), pointMeteo(1, 1, { temperature: 24, ressenti: 23 })], manquants = 0) => ({
   pas: 1,
@@ -13,8 +13,18 @@ const grille = (points = [pointMeteo(0, 0, { temperature: 20, ressenti: 19 }), p
 const jour = { releveA: "2026-03-20T12:00:00Z" };
 const nuit = { releveA: "2026-03-20T00:00:00Z" };
 
+describe("LegendeNuages", () => {
+  it("dit en une ligne les deux extrêmes du dégradé froid vers chaud, sans pastille par niveau", () => {
+    render(<LegendeNuages />);
+    const legende = screen.getByRole("img", { name: "Couleurs des nuages de chaleur : du bleu sous 5 °C au rouge sombre à partir de 45 °C" });
+    expect(legende).toHaveTextContent("<5°");
+    expect(legende).toHaveTextContent("45°+");
+    expect(legende.querySelector("[style]")?.getAttribute("style")).toContain("linear-gradient");
+  });
+});
+
 describe("PanneauMeteo", () => {
-  it("montre les maxima en boîtes, la source et l'heure en une ligne, l'aide repliée et la légende sur une ligne", () => {
+  it("montre les maxima en boîtes, la source et l'heure en une ligne, l'aide repliée, sans légende dans la feuille (elle est sur la carte)", () => {
     render(<PanneauMeteo meteo={{ etat: "ok", grille: grille(undefined, 2) }} />);
     expect(screen.queryByRole("status")).toBeNull();
     const maxima = screen.getByLabelText("Maxima de la zone visible");
@@ -22,11 +32,11 @@ describe("PanneauMeteo", () => {
     expect(maxima).toHaveTextContent(/Rafales max25\skm\/h/);
     expect(maxima).not.toHaveTextContent("Pluie");
     expect(screen.getByText(/^Open-Meteo · \d{2}:\d{2} · 2 sans donnée$/)).toBeInTheDocument();
-    expect(screen.getByLabelText("Légende des zones de chaleur").children).toHaveLength(4);
+    expect(screen.queryByLabelText(/Couleurs des nuages de chaleur/)).toBeNull();
     const aide = screen.getByText("Comment lire");
     expect(aide.closest("details")).not.toHaveAttribute("open");
     fireEvent.click(aide);
-    expect(screen.getByText(/au soleil, compte jusqu.à 8/)).toBeInTheDocument();
+    expect(screen.getByText(/au soleil, jusqu.à 8/)).toBeInTheDocument();
   });
 
   it("met l'alerte de chaleur en tête et la pluie quand il pleut", () => {

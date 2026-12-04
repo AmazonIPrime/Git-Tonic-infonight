@@ -62,16 +62,40 @@ describe("météo en couches", () => {
   const chaud = pointMeteo(-24.75, 15.25, { temperature: 44, ressenti: 42 });
   const doux = pointMeteo(-24.75, 15.75, { temperature: 22, ressenti: 21 });
 
-  it("dessine des formes par niveau de chaleur (et rien sous la prudence), couleur douce et contour plus foncé", () => {
-    expect(zonesMeteo([doux], 0.5).features).toHaveLength(0);
+  it("dessine un nuage par palier de température, du froid au chaud, couleur douce et contour plus marqué", () => {
     expect(zonesMeteo([], 0.5).features).toHaveLength(0);
     const z = zonesMeteo([chaud, doux], 0.5);
-    expect(z.features.map((f) => f.properties.niveau)).toEqual([1, 2, 3]);
-    expect(z.features[2].geometry.type).toBe("MultiPolygon");
-    expect(z.features[2].properties.couleur).toBe("rgba(180, 68, 44, 0.34)");
-    expect(z.features[2].properties.bord).toBe("rgba(107, 36, 21, 0.5)");
+    // 22 °C (palier 20) puis 44 °C, dont la chaleur retenue passe 45 °C (dernier palier), et, entre eux, les paliers que le dégradé traverse.
+    const niveaux = z.features.map((f) => f.properties.niveau as number);
+    expect(niveaux).toEqual([...niveaux].sort((x, y) => x - y));
+    expect(niveaux[0]).toBe(5);
+    expect(niveaux.at(-1)).toBe(10);
+    expect(z.features.every((f) => f.geometry.type === "MultiPolygon")).toBe(true);
+    // Dernier palier : rouge sombre, 0,4 de transparence ; contour à 0,55.
+    const chaudNuage = z.features.find((f) => f.properties.niveau === 10);
+    expect(chaudNuage?.properties.couleur).toBe("rgba(154, 27, 34, 0.4)");
+    expect(chaudNuage?.properties.bord).toBe("rgba(154, 27, 34, 0.55)");
     // Écarter la maille chaude (sur l'eau, en satellite) efface ses formes.
-    expect(zonesMeteo([chaud, doux], 0.5, (p) => p === chaud).features).toHaveLength(0);
+    expect(zonesMeteo([chaud, doux], 0.5, (p) => p === chaud).features.map((f) => f.properties.niveau)).toEqual([5]);
+  });
+
+  // Non-régression : la carte restait vide sous 27 °C (premier seuil du NWS). Relevé réel de la prod, Namib avant l'aube.
+  it("colore la carte même par temps frais : mailles de 15 à 18 °C = des nuages vert à turquoise, jamais une carte vide", () => {
+    const frais = [
+      pointMeteo(-25.5, 14.5, { temperature: 14.6, ressenti: 8.3, humidite: 86 }),
+      pointMeteo(-25.5, 15.5, { temperature: 17.6, ressenti: 13.6, humidite: 35 }),
+      pointMeteo(-24.5, 14.5, { temperature: 16.8, ressenti: 13.2, humidite: 32 }),
+      pointMeteo(-24.5, 15.5, { temperature: 17.1, ressenti: 14.9, humidite: 30 }),
+    ];
+    const z = zonesMeteo(frais, 1);
+    expect(z.features.length).toBeGreaterThan(0);
+    expect(z.features.every((f) => f.geometry.type === "MultiPolygon")).toBe(true);
+    // Bleu-vert au-dessous de 15 °C, vert au-dessus : le froid se lit autrement que le chaud.
+    const couleurs = z.features.map((f) => f.properties.couleur);
+    expect(couleurs).toContain("rgba(109, 187, 176, 0.4)");
+    expect(couleurs).toContain("rgba(156, 207, 119, 0.4)");
+    // Une maille écartée (sur l'eau) ne colore rien.
+    expect(zonesMeteo(frais, 1, () => true).features).toHaveLength(0);
   });
 
   it("porte le texte, le ton et l'ordre (plus chaud d'abord) dans chaque étiquette retenue", () => {

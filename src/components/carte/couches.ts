@@ -32,8 +32,29 @@ export const COUCHES: { id: Couche; nom: string }[] = [
   { id: "aucune", nom: "Aucune" },
 ];
 
-/** Couleurs des niveaux de chaleur (normal à danger extrême) : zones de chaleur et légende. */
-export const COULEURS_CHALEUR = ["#FFFDF8", "#EFC75E", "#E3924A", "#B4442C", "#6B2415"];
+/** Palier des nuages de chaleur : la couleur vaut à partir de `depuis` (°C de chaleur retenue), jusqu'au palier suivant. */
+export type PalierNuage = { depuis: number; couleur: string };
+
+/**
+ * Dégradé froid vers chaud des nuages de chaleur, un palier tous les 5 °C de 5 à 45 °C, sur toute la plage réelle :
+ * la carte se colore partout, même par temps frais ou la nuit (un palier réservé aux seuils de danger laissait la
+ * carte vide sous 27 °C). Couleurs de luminosité moyenne : lisibles sur le plan clair, le plan sombre et le satellite.
+ * Les niveaux de danger du NWS restent portés par les étiquettes et le panneau.
+ */
+export const NUAGES_CHALEUR: readonly PalierNuage[] = [
+  { depuis: Number.NEGATIVE_INFINITY, couleur: "#3F6FB5" },
+  { depuis: 5, couleur: "#5A98CC" },
+  { depuis: 10, couleur: "#6DBBB0" },
+  { depuis: 15, couleur: "#9CCF77" },
+  { depuis: 20, couleur: "#D6DB5E" },
+  { depuis: 25, couleur: "#F3C541" },
+  { depuis: 30, couleur: "#F29A38" },
+  { depuis: 35, couleur: "#E56A2C" },
+  { depuis: 40, couleur: "#C93A29" },
+  { depuis: 45, couleur: "#9A1B22" },
+];
+/** Transparence des nuages : assez pour qu'on voie la carte au travers, assez pour que la couleur se lise. */
+export const ALPHA_NUAGES = 0.4;
 
 /** Espace insécable : un nombre et son unité ne sont jamais coupés en fin de ligne (« 31 °C », « 58 km/h »). */
 export const INSECABLE = "\u00A0";

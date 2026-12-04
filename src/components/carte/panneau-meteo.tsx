@@ -4,7 +4,8 @@ import type { ReactNode } from "react";
 import { cx } from "@/components/ui/classes";
 import { Icone } from "@/components/ui/icones";
 import { chaleurRetenue, NIVEAUX_CHALEUR, resumerVue, type PointMeteo } from "@/lib/domain/meteo-carte";
-import { COULEURS_CHALEUR, formaterHeure, INSECABLE } from "./couches";
+import { ALPHA_NUAGES, formaterHeure, INSECABLE, NUAGES_CHALEUR } from "./couches";
+import { rgba } from "./geojson";
 import type { MeteoVue } from "./meteo-vue";
 import { faitNuit } from "./soleil";
 
@@ -17,8 +18,6 @@ const MESSAGES: Record<MeteoVue["etat"], string | null> = {
   erreur: "Météo indisponible pour le moment.",
 };
 
-/** Libellés courts de la légende (une ligne à 360 px) ; le nom complet reste dans le nom accessible. */
-const LEGENDE_COURTE = ["", "Prudence", "Prudence +", "Danger", "Danger +"];
 /** Couleur du texte d'alerte par niveau : prudence (1 et 2), danger (3 et 4). */
 const TON_NIVEAU = ["text-encre-2", "text-prudence-texte", "text-prudence-texte", "text-danger", "text-danger"];
 
@@ -56,16 +55,30 @@ export function resumeMeteo({ etat, grille }: MeteoVue): ReactNode {
   );
 }
 
-function Legende() {
+const PALIERS = NUAGES_CHALEUR.length;
+const PREMIER = NUAGES_CHALEUR[1].depuis;
+const DERNIER = NUAGES_CHALEUR[PALIERS - 1].depuis;
+/** Dégradé de la barre : un segment net par palier, aux mêmes couleurs et à la même transparence que les nuages. */
+const DEGRADE = `linear-gradient(to right, ${NUAGES_CHALEUR.map(
+  (p, i) => `${rgba(p.couleur, ALPHA_NUAGES)} ${(i * 100) / PALIERS}% ${((i + 1) * 100) / PALIERS}%`,
+).join(", ")})`;
+
+/**
+ * Légende discrète des nuages de chaleur, posée sur la carte : une barre du froid au chaud, bornée par ses deux
+ * extrêmes (« 5° » : en dessous, « 45° » : à partir de). Les nuages suivent la chaleur retenue (voir l'aide du panneau).
+ */
+export function LegendeNuages() {
   return (
-    <ul aria-label="Légende des zones de chaleur" className="flex flex-nowrap items-center gap-x-3 overflow-hidden text-xs text-encre-2">
-      {LEGENDE_COURTE.slice(1).map((nom, i) => (
-        <li key={nom} className="flex shrink-0 items-center gap-1" aria-label={NIVEAUX_CHALEUR[i + 1]}>
-          <span aria-hidden="true" className="inline-block size-2.5 rounded-full" style={{ background: COULEURS_CHALEUR[i + 1] }} />
-          <span aria-hidden="true">{nom}</span>
-        </li>
-      ))}
-    </ul>
+    <div
+      data-obstacle-carte=""
+      role="img"
+      aria-label={`Couleurs des nuages de chaleur : du bleu sous ${PREMIER} °C au rouge sombre à partir de ${DERNIER} °C`}
+      className="pointer-events-none absolute bottom-[calc(var(--decalage-bas,0px)+3.5rem)] left-3 z-20 flex items-center gap-1.5 rounded-xl border border-ligne bg-surface/90 px-2.5 py-1.5 text-xs text-encre-2 tabular-nums"
+    >
+      <span aria-hidden="true">{`<${PREMIER}°`}</span>
+      <span aria-hidden="true" className="h-2 w-20 rounded-full" style={{ background: DEGRADE }} />
+      <span aria-hidden="true">{`${DERNIER}°+`}</span>
+    </div>
   );
 }
 
@@ -132,9 +145,8 @@ export function PanneauMeteo({ meteo }: Readonly<{ meteo: MeteoVue }>) {
               {manquants > 0 && ` · ${manquants} sans donnée`}
             </p>
           )}
-          <Legende />
           <Aide>
-            Ressenti = indice de chaleur à l&apos;ombre ; au soleil, compte jusqu&apos;à 8{INSECABLE}°C de plus. Touche la carte pour le détail
+            Couleurs = chaleur ressentie à l&apos;ombre, du bleu (frais) au rouge (brûlant) ; au soleil, jusqu&apos;à 8{INSECABLE}°C de plus. Touche la carte pour le détail
             d&apos;un endroit.
           </Aide>
         </>

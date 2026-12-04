@@ -1,7 +1,7 @@
 /** Données GeoJSON des couches de l'appli (tracés, position, météo). Fonctions pures : testables sans moteur de carte. */
-import { chaleurRetenue, SEUILS_CHALEUR_C, type PointMeteo } from "@/lib/domain/meteo-carte";
+import { chaleurRetenue, type PointMeteo } from "@/lib/domain/meteo-carte";
 import { RAYON_TERRE_M, type PointGps } from "@/lib/domain/trajet";
-import { COULEURS_CHALEUR, etiquette, type Couche } from "./couches";
+import { ALPHA_NUAGES, etiquette, NUAGES_CHALEUR, type Couche } from "./couches";
 import { grilleDepuisPoints, isobandes } from "./isobandes";
 import type { TraceCarte } from "./types";
 
@@ -73,9 +73,9 @@ export function precisionGeo(position: PointGps | null | undefined, precisionM: 
   return position && precisionM && precisionM > 0 ? collection([cercleMetres(position, precisionM)]) : collection();
 }
 
-/** Alpha du remplissage et du contour par niveau de chaleur (1 à 4) : doux, plus marqué quand le danger monte. */
-const ALPHA_ZONES = [0, 0.22, 0.28, 0.34, 0.4];
-const ALPHA_BORDS = [0, 0.35, 0.4, 0.5, 0.6];
+/** Transparence du contour d'un nuage : un peu plus marqué que son remplissage, pour lire les paliers. */
+const ALPHA_BORD = 0.55;
+const SEUILS_NUAGES = NUAGES_CHALEUR.map((p) => p.depuis);
 
 /** Couleur hexadécimale (#RRGGBB) avec transparence, lue telle quelle par MapLibre. */
 export function rgba(hex: string, alpha: number): string {
@@ -84,23 +84,18 @@ export function rgba(hex: string, alpha: number): string {
 }
 
 /**
- * Zones de chaleur en formes lissées : une isobande par niveau (seuils du NWS sur la chaleur retenue), un
- * MultiPolygon chacune. `exclure` écarte une maille (sur l'eau, en satellite) : la forme s'arrête à son bord.
+ * Nuages de chaleur en formes lissées : une isobande par palier de température (chaleur retenue, voir
+ * `NUAGES_CHALEUR`), un MultiPolygon chacune, du froid au chaud. `exclure` écarte une maille (sur l'eau, en
+ * satellite) : la forme s'arrête à son bord.
  */
 export function zonesMeteo(liste: readonly PointMeteo[], pas: number, exclure: (p: PointMeteo) => boolean = () => false): Collection {
   const grille = grilleDepuisPoints(liste, pas, (p) => (exclure(p) ? Number.NaN : chaleurRetenue(p)));
   if (!grille) return collection();
   return collection(
-    isobandes(grille, SEUILS_CHALEUR_C).map(({ niveau, polygones }) =>
-      entite(
-        { type: "MultiPolygon", coordinates: polygones },
-        {
-          niveau,
-          couleur: rgba(COULEURS_CHALEUR[niveau], ALPHA_ZONES[niveau]),
-          bord: rgba(COULEURS_CHALEUR[Math.min(niveau + 1, 4)], ALPHA_BORDS[niveau]),
-        },
-      ),
-    ),
+    isobandes(grille, SEUILS_NUAGES).map(({ niveau, polygones }) => {
+      const { couleur } = NUAGES_CHALEUR[niveau - 1];
+      return entite({ type: "MultiPolygon", coordinates: polygones }, { niveau, couleur: rgba(couleur, ALPHA_NUAGES), bord: rgba(couleur, ALPHA_BORD) });
+    }),
   );
 }
 
