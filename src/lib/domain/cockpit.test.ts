@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alertes, lirePosition, lireReleve } from "./cockpit";
+import { alertes, distanceKm, lirePosition, lireReleve } from "./cockpit";
 
 const reponse = {
   current: { time: "2026-12-03T21:15", temperature_2m: 26.7, relative_humidity_2m: 26, wind_speed_10m: 19, weather_code: 0 },
@@ -12,6 +12,11 @@ describe("cockpit", () => {
     for (const [lat, lon] of [["", "1"], ["91", "0"], ["0", "181"], ["a", "0"], [undefined, "0"]]) {
       expect(lirePosition(lat, lon)).toBeNull();
     }
+  });
+
+  it("mesure la distance entre deux positions, antiméridien compris", () => {
+    expect(distanceKm({ lat: 0, lon: 0 }, { lat: 0, lon: 0 })).toBe(0);
+    expect(distanceKm({ lat: 0, lon: 179.5 }, { lat: 0, lon: -179.5 })).toBeCloseTo(111.2, 1);
   });
 
   it("traduit la réponse météo et signale les dangers", () => {
