@@ -6,6 +6,7 @@
  * Temps de marche : la formule de Tobler de trajet.ts (troncons), réutilisée telle quelle.
  */
 import { creerEtape, estDoublon, MAX_ETAPES, MAX_LONGUEUR_NOM_ETAPE, surUneExtremite, type Etape } from "@/lib/domain/etapes";
+import { cumulsMetres } from "@/lib/domain/navigation";
 import { distanceMetres, estPointGps, troncons, type PointGps, type PointTrajet, type Troncon } from "@/lib/domain/trajet";
 
 /** Heures de marche par jour : 6 par défaut, bornées entre 2 et 10. */
@@ -247,13 +248,6 @@ export function estTypeLieu(type: string): type is TypeLieu {
   return Object.hasOwn(PRIORITE_TYPE_LIEU, type);
 }
 
-/** Distance cumulée depuis le départ à chaque point de la route (même formule que le découpage). */
-function abscisses(route: readonly PointGps[]): number[] {
-  const cumul = [0];
-  for (let i = 1; i < route.length; i++) cumul.push(cumul[i - 1] + distanceMetres(route[i - 1], route[i]));
-  return cumul;
-}
-
 /** Paramètre (non borné) de la projection de p sur la droite a → b, en projection plane locale. */
 function parametreProjection(a: PointGps, b: PointGps, p: PointGps): number {
   const k = Math.cos((a.lat * Math.PI) / 180);
@@ -335,7 +329,7 @@ export type OptionsLieu = { detourMaxM?: number };
 export function choisirLieuEtape(coupe: Coupe, candidats: readonly CandidatLieu[], route: readonly PointGps[], options: OptionsLieu = {}): ChoixLieu | null {
   if (route.length < 2) return null;
   const detourMaxM = nombreFini(options.detourMaxM) && options.detourMaxM >= 0 ? options.detourMaxM : DETOUR_MAX_M;
-  const cumul = abscisses(route);
+  const cumul = cumulsMetres(route);
   let meilleur: ChoixLieu | null = null;
   for (const c of candidats) {
     const choix = evaluer(c, coupe, route, cumul, detourMaxM);
