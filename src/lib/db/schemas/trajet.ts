@@ -1,4 +1,8 @@
-/** Tables du trajet : lieux de repère posés par l'explorateur et trajets planifiés (voir src/lib/domain/trajet.ts). */
+/**
+ * Tables du trajet : lieux de repère posés par l'explorateur et trajets planifiés (voir src/lib/domain/trajet.ts).
+ * trajets.etapes : points de passage en JSON [{ lat, lon, nom }] (voir src/lib/domain/etapes.ts). Les bases créées
+ * avant cette colonne la reçoivent une fois, par la migration gardée de src/lib/data/trajet.ts.
+ */
 export const schemaTrajet = `
 CREATE TABLE IF NOT EXISTS lieux (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -10,7 +14,8 @@ CREATE TABLE IF NOT EXISTS lieux (
 CREATE TABLE IF NOT EXISTS trajets (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   nom TEXT NOT NULL,
-  cree_le TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+  cree_le TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  etapes TEXT NOT NULL DEFAULT '[]'
 );
 CREATE TABLE IF NOT EXISTS points_trajet (
   trajet_id INTEGER NOT NULL REFERENCES trajets(id) ON DELETE CASCADE,

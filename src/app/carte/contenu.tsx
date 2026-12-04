@@ -16,7 +16,7 @@ export function lireIdTrajet(v: string | undefined): number | null {
 
 /**
  * Lit en base les lieux et trajets enregistrés (lecture dynamique) et les paramètres de l'adresse :
- * ?trajet=<id> (trajet à suivre), ?chercher=1 (recherche ouverte), ?vers=lat,lon (arrivée pré-remplie).
+ * ?trajet=<id> (trajet à suivre, avec ses étapes), ?chercher=1 (recherche ouverte), ?vers=lat,lon (arrivée pré-remplie).
  */
 export async function ContenuCarte({ searchParams }: Readonly<{ searchParams: Parametres }>) {
   await connection();
@@ -38,6 +38,7 @@ export async function ContenuCarte({ searchParams }: Readonly<{ searchParams: Pa
         dureeH: r.dureeH,
         altitudesIncompletes: r.altitudesIncompletes,
       },
+      etapes: trouve.etapes,
     };
   }
   return (

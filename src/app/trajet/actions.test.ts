@@ -43,10 +43,31 @@ describe("actions du trajet", () => {
     expect(listerTrajets()).toHaveLength(0);
   });
 
+  it("enregistre les étapes envoyées avec le trajet, dans l'ordre", async () => {
+    altitudes.mockResolvedValue([null, null]);
+    await enregistrer(formulaire({ nom: "Par le puits", points: POINTS, etapes: "-24.705,15.305,Puits%2C%20col|-24.702,15.301,Abri" }));
+    const [trajet] = listerTrajets();
+    expect(trajet.etapes.map((e) => [e.lat, e.lon, e.nom])).toEqual([
+      [-24.705, 15.305, "Puits, col"],
+      [-24.702, 15.301, "Abri"],
+    ]);
+  });
+
   it("refuse un trajet sans nom ou avec un seul point", async () => {
     await expect(enregistrer(formulaire({ nom: "", points: POINTS }))).rejects.toThrow("redirection /trajet?erreur=trajet");
     await expect(enregistrer(formulaire({ nom: "A", points: "[]" }))).rejects.toThrow("redirection /trajet?erreur=trajet");
     expect(altitudes).not.toHaveBeenCalled();
+  });
+
+  it("refuse des étapes invalides plutôt que d'en perdre une", async () => {
+    await expect(enregistrer(formulaire({ nom: "A", points: POINTS, etapes: "-24.705,15.305,Puits|95,0,Faux" }))).rejects.toThrow(
+      "redirection /trajet?erreur=trajet",
+    );
+    const avecFichier = formulaire({ nom: "A", points: POINTS });
+    avecFichier.set("etapes", new Blob(["x"]));
+    await expect(enregistrer(avecFichier)).rejects.toThrow("redirection /trajet?erreur=trajet");
+    expect(altitudes).not.toHaveBeenCalled();
+    expect(listerTrajets()).toHaveLength(0);
   });
 
   it("ajoute puis supprime un lieu", async () => {

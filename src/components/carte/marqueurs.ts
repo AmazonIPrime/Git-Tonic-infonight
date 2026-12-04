@@ -3,8 +3,10 @@
  * en texte réel, et survivent aux changements de style. Les mailles météo, nombreuses, restent en couches GL.
  */
 import type { Map as CarteGl, Marker } from "maplibre-gl";
+import { elementPastilleEtape } from "@/components/etapes/pastille";
 import type { Lieu } from "@/lib/data/trajet";
 import type { PointGps } from "@/lib/domain/trajet";
+import type { EtapeCarte } from "./types";
 
 /** Anneau clair et ombre : le marqueur se détache du plan comme du satellite. */
 const SOCLE = "grid size-[26px] place-items-center border-2 border-[#FFFDF8] text-white shadow-[0_1px_4px_rgb(22_21_15/0.45)]";
@@ -99,6 +101,21 @@ export function placerEtape(
   }
   if (actuel) return actuel.setLngLat([point.lon, point.lat]);
   return fabrique(elementEtape(lettre)).setLngLat([point.lon, point.lat]).addTo(carte);
+}
+
+/** Pastilles d'étapes affichées et la liste qu'elles montrent. */
+export type PlacesEtapes = { cle: string; marqueurs: Marker[] };
+export const AUCUNE_PLACE_ETAPE: PlacesEtapes = { cle: "", marqueurs: [] };
+
+/**
+ * Pastilles numérotées des étapes (8 au plus) : refaites d'un bloc quand la liste change (ordre, ajout, retrait),
+ * rien ne bouge sinon. Renvoie les pastilles affichées.
+ */
+export function synchroniserEtapes(carte: CarteGl, etapes: readonly EtapeCarte[], actuel: PlacesEtapes, fabrique: FabriqueMarqueur): PlacesEtapes {
+  const cle = etapes.map((e) => `${e.lat},${e.lon},${e.nom}`).join("|");
+  if (cle === actuel.cle) return actuel;
+  for (const m of actuel.marqueurs) m.remove();
+  return { cle, marqueurs: etapes.map((e, i) => fabrique(elementPastilleEtape(i + 1, e.nom)).setLngLat([e.lon, e.lat]).addTo(carte)) };
 }
 
 /** Contenu de la bulle d'une maille météo touchée : titre puis lignes libellé / valeur (texte réel, jamais de HTML injecté). */

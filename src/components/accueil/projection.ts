@@ -21,7 +21,7 @@ const LAT_MAX = 85.051_128_78;
 
 export type PointPlan = { x: number; y: number };
 export type Tuile = { z: number; x: number; y: number; gauche: number; haut: number };
-export type Apercu = { zoom: number; tuiles: Tuile[]; chemin: string; depart: PointPlan; arrivee: PointPlan };
+export type Apercu = { zoom: number; tuiles: Tuile[]; chemin: string; depart: PointPlan; arrivee: PointPlan; etapes: PointPlan[] };
 export type FondTuiles = "clair" | "sombre";
 
 /** Coordonnées mercator normalisées : (0, 0) = coin nord-ouest du monde, (1, 1) = coin sud-est. */
@@ -59,8 +59,11 @@ export function tuilesDuCadre(z: number, origineX: number, origineY: number): Tu
   return tuiles;
 }
 
-/** Cadre le trajet dans la zone utile : zoom, tuiles, chemin SVG et extrémités. null sans aucun point. */
-export function cadrerTrajet(points: readonly PointGps[]): Apercu | null {
+/**
+ * Cadre le trajet dans la zone utile : zoom, tuiles, chemin SVG, extrémités et étapes (projetées comme le tracé, sur
+ * lequel elles se trouvent : elles ne changent pas le cadre). null sans aucun point.
+ */
+export function cadrerTrajet(points: readonly PointGps[], etapes: readonly PointGps[] = []): Apercu | null {
   if (points.length === 0) return null;
   const plan = points.map(mercator);
   const xs = plan.map((p) => p.x);
@@ -70,9 +73,17 @@ export function cadrerTrajet(points: readonly PointGps[]): Apercu | null {
   const monde = TUILE * 2 ** zoom;
   const origineX = ((minX + maxX) / 2) * monde - (ZONE.gauche + ZONE.droite) / 2;
   const origineY = ((minY + maxY) / 2) * monde - (ZONE.haut + ZONE.bas) / 2;
-  const cadre = plan.map((p) => ({ x: arrondi(p.x * monde - origineX), y: arrondi(p.y * monde - origineY) }));
+  const projeter = (p: PointPlan) => ({ x: arrondi(p.x * monde - origineX), y: arrondi(p.y * monde - origineY) });
+  const cadre = plan.map(projeter);
   const chemin = cadre.map((p, i) => `${i === 0 ? "M" : "L"}${p.x} ${p.y}`).join(" ");
-  return { zoom, tuiles: tuilesDuCadre(zoom, origineX, origineY), chemin, depart: cadre[0], arrivee: cadre[cadre.length - 1] };
+  return {
+    zoom,
+    tuiles: tuilesDuCadre(zoom, origineX, origineY),
+    chemin,
+    depart: cadre[0],
+    arrivee: cadre[cadre.length - 1],
+    etapes: etapes.map((e) => projeter(mercator(e))),
+  };
 }
 
 /**

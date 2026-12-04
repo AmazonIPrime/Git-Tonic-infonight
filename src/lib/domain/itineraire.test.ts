@@ -4,8 +4,10 @@ import {
   ECART_ROUTE_MAX_M,
   echantillonner,
   LIMITE_RESULTATS,
+  ecartTropGrand,
   lireItineraireOsrm,
   lirePointParam,
+  lireRouteOsrm,
   lireResultatsPhoton,
   longueurMetres,
   MAX_POINTS_VOL_OISEAU,
@@ -87,6 +89,36 @@ const osrm = (coordinates: unknown, ecarts: unknown[] = [54.4, 70.5]) => ({
   code: "Ok",
   routes: [{ geometry: { type: "LineString", coordinates }, distance: 736.8, duration: 591.5 }],
   waypoints: ecarts.map((distance) => ({ name: "Rue", location: [14.53, -22.67], distance })),
+});
+
+describe("lireRouteOsrm", () => {
+  it("lit le tracé, l'écart et le point de raccrochage de chaque point demandé, sans juger", () => {
+    const json = osrm([[15, -24], [15.1, -24]], [12, ECART_ROUTE_MAX_M + 1, 3]);
+    expect(lireRouteOsrm(json)).toEqual({
+      trace: [{ lat: -24, lon: 15 }, { lat: -24, lon: 15.1 }],
+      ecarts: [12, ECART_ROUTE_MAX_M + 1, 3],
+      ancrages: [{ lat: -22.67, lon: 14.53 }, { lat: -22.67, lon: 14.53 }, { lat: -22.67, lon: 14.53 }],
+    });
+  });
+
+  it("donne un écart infini et un raccrochage nul aux waypoints illisibles", () => {
+    const json = { ...osrm([[15, -24], [15.1, -24]]), waypoints: [null, { distance: "12" }, { distance: Number.NaN, location: [15, 95] }] };
+    expect(lireRouteOsrm(json)).toMatchObject({ ecarts: [Infinity, Infinity, Infinity], ancrages: [null, null, null] });
+  });
+
+  it("garde ecarts et ancrages à null sans waypoints, et refuse une réponse sans route", () => {
+    expect(lireRouteOsrm({ code: "Ok", routes: osrm([[15, -24], [15.1, -24]]).routes })).toMatchObject({ ecarts: null, ancrages: null });
+    expect(lireRouteOsrm({ code: "NoRoute", routes: [] })).toBeNull();
+    expect(lireRouteOsrm(osrm([[15, -24]]))).toBeNull();
+  });
+});
+
+describe("ecartTropGrand", () => {
+  it("accepte la limite et refuse au-delà ou une distance illisible", () => {
+    expect(ecartTropGrand(ECART_ROUTE_MAX_M)).toBe(false);
+    expect(ecartTropGrand(ECART_ROUTE_MAX_M + 0.1)).toBe(true);
+    expect(ecartTropGrand(Infinity)).toBe(true);
+  });
 });
 
 describe("lireItineraireOsrm", () => {

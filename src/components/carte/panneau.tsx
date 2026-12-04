@@ -13,7 +13,8 @@ export const HAUTEUR_FEUILLE_FERMEE = "4.5rem";
  * pour laisser la carte au pouce ; panneau latéral ouvert sur grand écran.
  */
 export function Panneau({ titre, resume, ouvrirSur, children }: Readonly<{ titre: string; resume: ReactNode; ouvrirSur?: string | number | null; children: ReactNode }>) {
-  const [ouvert, setOuvert] = useState(grandEcran);
+  // Ouvert d'emblée sur grand écran, ou quand la page le demande dès l'ouverture (trajet chargé depuis l'accueil).
+  const [ouvert, setOuvert] = useState(() => grandEcran() || (ouvrirSur !== undefined && ouvrirSur !== null));
   // Une nouvelle valeur (itinéraire calculé, trajet chargé) ouvre la feuille : ajustement pendant le rendu.
   const [declencheur, setDeclencheur] = useState(ouvrirSur);
   if (ouvrirSur !== declencheur) {

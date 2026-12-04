@@ -17,12 +17,14 @@ export type VueTrajet = {
   titre: string;
   /** Nom complet quand le titre l'a raccourci, null sinon. */
   detail: string | null;
-  /** Ligne discrète : « hier · 14 étapes » (la distance est dans les stats). */
+  /** Ligne discrète : « hier · 2 étapes », ou la date seule sans étape (la distance est dans les stats). */
   sousTitre: string;
   stats: StatTrajet[];
   /** Réserve si des altitudes manquent, null sinon. */
   note: string | null;
   points: PointGps[];
+  /** Étapes de passage, dans l'ordre (pastilles numérotées de l'aperçu). */
+  etapes: PointGps[];
 };
 export type StatsGlobales = { trajets: number; distanceM: number; monteeM: number; lieux: number };
 
@@ -44,7 +46,8 @@ export function vueTrajet(t: Trajet, maintenant: Date): VueTrajet {
     id: t.id,
     nom: t.nom,
     ...titreTrajet(t.nom),
-    sousTitre: `${dateRelative(cree, maintenant)} · ${formaterNombreEtapes(t.points.length)}`,
+    // Les étapes sont les points de passage choisis (pastilles de l'aperçu), pas les points du tracé.
+    sousTitre: t.etapes.length > 0 ? `${dateRelative(cree, maintenant)} · ${formaterNombreEtapes(t.etapes.length)}` : dateRelative(cree, maintenant),
     stats: [
       { libelle: "Distance", valeur: formaterDistance(r.distanceM) },
       { libelle: "Durée", valeur: formaterDuree(r.dureeH) },
@@ -53,6 +56,7 @@ export function vueTrajet(t: Trajet, maintenant: Date): VueTrajet {
     ],
     note: noteAltitudes(r, aucuneAltitude),
     points: t.points.map(({ lat, lon }) => ({ lat, lon })),
+    etapes: t.etapes.map(({ lat, lon }) => ({ lat, lon })),
   };
 }
 

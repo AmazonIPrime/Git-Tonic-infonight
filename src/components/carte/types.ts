@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 import type { Lieu } from "@/lib/data/trajet";
 import type { PointGps } from "@/lib/domain/trajet";
 
+export type EtapeCarte = PointGps & { nom: string };
+
 export type TraceCarte = { id: number | string; points: readonly PointGps[]; couleur?: string };
 
 export type ProprietesCarte = {
@@ -35,6 +37,16 @@ export type ProprietesCarte = {
   /** Pastilles A (départ) et B (arrivée). */
   depart?: PointGps | null;
   arrivee?: PointGps | null;
+  /** Étapes de passage, dans l'ordre : pastilles numérotées 1, 2… à l'encre (jamais à l'accent). */
+  etapes?: readonly EtapeCarte[];
+  /**
+   * Navigation en cours : tant que `suivre` est vrai, la caméra suit la position, tournée selon le cap (null : on garde
+   * l'orientation), inclinée, point GPS placé bas dans l'écran. `retour` (hors itinéraire) : point où rejoindre la
+   * ligne, cadré avec la position. Absente ou null : carte à plat, nord en haut.
+   */
+  navigation?: { cap: number | null; retour?: PointGps | null } | null;
+  /** Masque la feuille d'infos (pendant la navigation, le bandeau et le pied la remplacent). */
+  masquerPanneau?: boolean;
   /** Cercle de précision (mètres) autour de la position. */
   precisionM?: number | null;
   /** Suivi : la carte suit la position ; un glisser de l'utilisateur appelle surSuivi(false). */
