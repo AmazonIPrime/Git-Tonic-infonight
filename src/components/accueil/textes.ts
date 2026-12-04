@@ -1,5 +1,4 @@
 /** Textes de l'accueil, calculés côté serveur (jamais pendant le rendu client : pas d'écart d'hydratation). */
-import { formaterDistance, formaterDuree } from "@/app/trajet/format";
 import type { ResumeTrajet } from "@/lib/domain/trajet";
 
 /** Fuseau de l'explorateur (désert du Namib) : « aujourd'hui » et « hier » se comptent à son heure, pas à celle du serveur. */
@@ -39,14 +38,16 @@ export function formaterMetres(m: number): string {
   return `${entier.format(Math.round(m))}${INSECABLE}m`;
 }
 
-export function formaterNombrePoints(n: number): string {
-  return n > 1 ? `${n} points` : `${n} point`;
+/** Étapes du tracé enregistré (ses points) : « 1 étape », « 3 étapes ». */
+export function formaterNombreEtapes(n: number): string {
+  return n > 1 ? `${n} étapes` : `${n} étape`;
 }
 
-/** Phrase factuelle du résumé : durée Tobler, distance, montée ; signale les altitudes manquantes. */
-export function phraseResume(r: ResumeTrajet, aucuneAltitude: boolean): string {
-  const base = `Environ ${insecable(formaterDuree(r.dureeH))} de marche pour ${insecable(formaterDistance(r.distanceM))}`;
-  if (aucuneAltitude) return `${base}. Altitudes indisponibles : durée calculée sans la pente.`;
-  const montee = r.deniveleMonteeM >= 1 ? `, ${formaterMetres(r.deniveleMonteeM)} de montée.` : ", sans montée.";
-  return `${base}${montee}${r.altitudesIncompletes ? " Altitudes en partie indisponibles." : ""}`;
+/**
+ * Réserve sur les mesures quand des altitudes manquent (les stats disent déjà distance, durée et dénivelé) ;
+ * null si toutes les altitudes sont connues.
+ */
+export function noteAltitudes(r: ResumeTrajet, aucuneAltitude: boolean): string | null {
+  if (aucuneAltitude) return "Altitudes indisponibles : durée calculée sans la pente.";
+  return r.altitudesIncompletes ? "Altitudes en partie indisponibles." : null;
 }

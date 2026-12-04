@@ -28,10 +28,10 @@ const sansAltitude: Trajet = {
 describe("vue d'un trajet", () => {
   it("résume le trajet en textes prêts à afficher", () => {
     const v = vueTrajet(montee, MAINTENANT);
-    expect(v).toMatchObject({ id: 7, nom: "Vers la dune 45", sousTitre: "hier · 3 points" });
+    expect(v).toMatchObject({ id: 7, nom: "Vers la dune 45", titre: "Vers la dune 45", detail: null, sousTitre: "hier · 3 étapes" });
     expect(v.stats.map((s) => s.libelle)).toEqual(["Distance", "Durée", "D+", "D−"]);
     expect(v.stats.map((s) => s.valeur.replaceAll(insecable(" "), " "))).toEqual(["1,1 km", "15 min", "+50 m", "−20 m"]);
-    expect(v.resume).toMatch(/^Environ 15\smin de marche pour 1,1\skm, 50\sm de montée\.$/);
+    expect(v.note).toBeNull();
     expect(v.points).toEqual([
       { lat: -24.73, lon: 15.47 },
       { lat: -24.725, lon: 15.47 },
@@ -39,11 +39,22 @@ describe("vue d'un trajet", () => {
     ]);
   });
 
+  it("écrit « 0 m » sans signe pour un dénivelé nul", () => {
+    const plat = vueTrajet({ ...montee, points: montee.points.map((p) => ({ ...p, altitude: 600 })) }, MAINTENANT);
+    expect(plat.stats.slice(2).map((s) => s.valeur.replaceAll(insecable(" "), " "))).toEqual(["0 m", "0 m"]);
+  });
+
   it("n'invente pas de dénivelé sans altitude et tolère une date illisible", () => {
     const v = vueTrajet({ ...sansAltitude, creeLe: "illisible" }, MAINTENANT);
     expect(v.stats.slice(2).map((s) => s.valeur)).toEqual([INCONNU, INCONNU]);
-    expect(v.sousTitre).toBe("date inconnue · 2 points");
-    expect(v.resume).toMatch(/Altitudes indisponibles/);
+    expect(v.sousTitre).toBe("date inconnue · 2 étapes");
+    expect(v.note).toMatch(/Altitudes indisponibles/);
+  });
+
+  it("raccourcit un nom d'adresse brute en titre, le nom complet passant en sous-titre", () => {
+    const v = vueTrajet({ ...montee, nom: "De 12 Sam Nujoma Avenue, Walvis Bay à Sossusvlei, Hardap" }, MAINTENANT);
+    expect(v.titre).toBe("Sam Nujoma Avenue → Sossusvlei");
+    expect(v.detail).toBe("De 12 Sam Nujoma Avenue, Walvis Bay à Sossusvlei, Hardap");
   });
 });
 

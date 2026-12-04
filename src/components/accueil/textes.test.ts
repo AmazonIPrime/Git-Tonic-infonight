@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ResumeTrajet } from "@/lib/domain/trajet";
-import { dateRelative, formaterMetres, formaterNombrePoints, insecable, phraseResume } from "./textes";
+import { dateRelative, formaterMetres, formaterNombreEtapes, noteAltitudes } from "./textes";
 
 const MAINTENANT = new Date("2026-12-04T10:00:00Z");
 
@@ -34,16 +34,13 @@ describe("formats", () => {
     expect(formaterMetres(12)).toBe(`12${String.fromCodePoint(0xa0)}m`);
   });
 
-  it("accorde le nombre de points", () => {
-    expect(formaterNombrePoints(1)).toBe("1 point");
-    expect(formaterNombrePoints(14)).toBe("14 points");
+  it("accorde le nombre d'étapes", () => {
+    expect(formaterNombreEtapes(1)).toBe("1 étape");
+    expect(formaterNombreEtapes(14)).toBe("14 étapes");
   });
 });
 
-/** Les espaces insécables redeviennent ordinaires pour comparer la phrase. */
-const normale = (texte: string) => texte.replaceAll(insecable(" "), " ");
-
-describe("phrase du résumé", () => {
+describe("réserve sur les altitudes", () => {
   const resume = (r: Partial<ResumeTrajet>): ResumeTrajet => ({
     distanceM: 12_400,
     deniveleMonteeM: 380,
@@ -54,23 +51,15 @@ describe("phrase du résumé", () => {
     ...r,
   });
 
-  it("ne coupe jamais une valeur de son unité", () => {
-    expect(phraseResume(resume({}), false)).toContain(`${insecable("4 h 10")} de marche pour ${insecable("12,4 km")}, ${insecable("380 m")}`);
+  it("ne dit rien quand toutes les altitudes sont connues", () => {
+    expect(noteAltitudes(resume({}), false)).toBeNull();
   });
 
-  it("donne durée, distance et montée", () => {
-    expect(normale(phraseResume(resume({}), false))).toBe("Environ 4 h 10 de marche pour 12,4 km, 380 m de montée.");
+  it("signale les altitudes en partie manquantes", () => {
+    expect(noteAltitudes(resume({ altitudesIncompletes: true }), false)).toBe("Altitudes en partie indisponibles.");
   });
 
-  it("dit « sans montée » et signale les altitudes en partie manquantes", () => {
-    expect(normale(phraseResume(resume({ deniveleMonteeM: 0.4, altitudesIncompletes: true }), false))).toBe(
-      "Environ 4 h 10 de marche pour 12,4 km, sans montée. Altitudes en partie indisponibles.",
-    );
-  });
-
-  it("ne parle pas de montée quand aucune altitude n'est connue", () => {
-    expect(normale(phraseResume(resume({ deniveleMonteeM: 0, altitudesIncompletes: true }), true))).toBe(
-      "Environ 4 h 10 de marche pour 12,4 km. Altitudes indisponibles : durée calculée sans la pente.",
-    );
+  it("dit que la durée ignore la pente quand aucune altitude n'est connue", () => {
+    expect(noteAltitudes(resume({ altitudesIncompletes: true }), true)).toBe("Altitudes indisponibles : durée calculée sans la pente.");
   });
 });

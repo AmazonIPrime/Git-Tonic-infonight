@@ -50,7 +50,7 @@ export function SqueletteAccueil() {
       </div>
       <div className={`mt-8 ${GRILLE_HISTORIQUE}`}>
         {["a", "b", "c"].map((k) => (
-          <div key={k} className={`${bloc} h-[21.5rem] rounded-2xl`} />
+          <div key={k} className={`${bloc} h-[27rem] rounded-[1.125rem]`} />
         ))}
       </div>
     </div>

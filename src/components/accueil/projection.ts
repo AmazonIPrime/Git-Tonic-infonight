@@ -9,10 +9,10 @@ export const TUILE = 256;
 /** Cadre logique de l'aperçu (3:2). Le composant le pose « en couverture » : rogné sur les côtés, jamais en haut. */
 export const CADRE = { largeur: 480, hauteur: 320 } as const;
 /**
- * Zone où le tracé doit tenir : la partie de l'image visible carte fermée (au-dessus du voile et du texte)
- * ET carte ouverte (le cadre arrondi du haut), quelle que soit la largeur de la carte (310 à 600 px).
+ * Zone où le tracé doit tenir : la partie du cadre visible dans l'image de la carte (bandeau de 160 px de haut, posé
+ * en couverture), quelle que soit la largeur de la carte (280 à 600 px) : au pire les 133 premières unités en hauteur.
  */
-export const ZONE = { gauche: 112, droite: 368, haut: 16, bas: 94 } as const;
+export const ZONE = { gauche: 64, droite: 416, haut: 22, bas: 116 } as const;
 export const ZOOM_MIN = 0;
 /** Trajet d'un seul point ou boîte nulle : on ne descend pas sous l'échelle d'une rue. */
 export const ZOOM_MAX = 15;

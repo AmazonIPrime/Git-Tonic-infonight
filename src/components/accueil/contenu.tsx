@@ -13,8 +13,8 @@ import { statsGlobales, trierParDate, vueTrajet, type StatsGlobales } from "./vu
 function BoiteStat({ libelle, valeur }: Readonly<{ libelle: string; valeur: string }>) {
   return (
     <div className="flex flex-col-reverse gap-0.5 rounded-xl border border-ligne bg-surface px-4 py-3 shadow-xs">
-      <dt className="text-sm text-encre-2">{libelle}</dt>
-      <dd className="text-xl font-semibold">{valeur}</dd>
+      <dt className="text-xs font-medium text-encre-3">{libelle}</dt>
+      <dd className="text-2xl leading-tight font-semibold tracking-[-0.02em] whitespace-nowrap tabular-nums">{valeur}</dd>
     </div>
   );
 }

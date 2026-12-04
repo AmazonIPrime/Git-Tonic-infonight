@@ -5,6 +5,7 @@ import { ContenuAccueil } from "./contenu";
 
 vi.mock("next/server", () => ({ connection: vi.fn() }));
 vi.mock("@/lib/data/trajet", () => ({ listerLieux: vi.fn(), listerTrajets: vi.fn() }));
+vi.mock("@/app/trajet/actions", () => ({ supprimerUnTrajet: vi.fn() }));
 
 const trajet = (id: number, nom: string, creeLe: string, altitude: number | null): Trajet => ({
   id,

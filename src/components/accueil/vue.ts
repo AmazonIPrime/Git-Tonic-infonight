@@ -2,7 +2,8 @@
 import { formaterDistance, formaterDuree } from "@/app/trajet/format";
 import type { Trajet } from "@/lib/data/trajet";
 import { resumerTrajet, type PointGps } from "@/lib/domain/trajet";
-import { dateRelative, formaterMetres, formaterNombrePoints, phraseResume } from "./textes";
+import { dateRelative, formaterMetres, formaterNombreEtapes, noteAltitudes } from "./textes";
+import { titreTrajet } from "./titre-trajet";
 
 /** Valeur absente (aucune altitude connue) : jamais de zéro inventé. */
 export const INCONNU = "—";
@@ -10,11 +11,17 @@ export const INCONNU = "—";
 export type StatTrajet = { libelle: string; valeur: string };
 export type VueTrajet = {
   id: number;
+  /** Nom enregistré, tel quel. */
   nom: string;
-  /** « hier · 14 points ». */
+  /** Titre d'une ligne : le nom, ou « Lieu A → Lieu B » si le nom est une adresse brute. */
+  titre: string;
+  /** Nom complet quand le titre l'a raccourci, null sinon. */
+  detail: string | null;
+  /** Ligne discrète : « hier · 14 étapes » (la distance est dans les stats). */
   sousTitre: string;
   stats: StatTrajet[];
-  resume: string;
+  /** Réserve si des altitudes manquent, null sinon. */
+  note: string | null;
   points: PointGps[];
 };
 export type StatsGlobales = { trajets: number; distanceM: number; monteeM: number; lieux: number };
@@ -28,18 +35,23 @@ export function vueTrajet(t: Trajet, maintenant: Date): VueTrajet {
   const cree = new Date(t.creeLe);
   const r = resumerTrajet(t.points, Number.isNaN(cree.getTime()) ? maintenant : cree);
   const aucuneAltitude = t.points.every((p) => p.altitude === null);
-  const denivele = (m: number, signe: string) => (aucuneAltitude ? INCONNU : `${signe}${formaterMetres(m)}`);
+  // Arrondi à 0 : « 0 m », jamais « −0 m ».
+  const denivele = (m: number, signe: string) => {
+    if (aucuneAltitude) return INCONNU;
+    return Math.round(m) === 0 ? formaterMetres(0) : `${signe}${formaterMetres(m)}`;
+  };
   return {
     id: t.id,
     nom: t.nom,
-    sousTitre: `${dateRelative(cree, maintenant)} · ${formaterNombrePoints(t.points.length)}`,
+    ...titreTrajet(t.nom),
+    sousTitre: `${dateRelative(cree, maintenant)} · ${formaterNombreEtapes(t.points.length)}`,
     stats: [
       { libelle: "Distance", valeur: formaterDistance(r.distanceM) },
       { libelle: "Durée", valeur: formaterDuree(r.dureeH) },
       { libelle: "D+", valeur: denivele(r.deniveleMonteeM, "+") },
       { libelle: "D−", valeur: denivele(r.deniveleDescenteM, "−") },
     ],
-    resume: phraseResume(r, aucuneAltitude),
+    note: noteAltitudes(r, aucuneAltitude),
     points: t.points.map(({ lat, lon }) => ({ lat, lon })),
   };
 }

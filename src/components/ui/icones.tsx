@@ -3,6 +3,7 @@ import { cx } from "./classes";
 
 export type NomIcone =
   | "menu"
+  | "corbeille"
   | "fermer"
   | "accueil"
   | "boussole"
@@ -46,6 +47,7 @@ const CHEMINS: Record<NomIcone, ReactNode> = {
     </>
   ),
   fermer: <path d="M6 6l12 12M18 6 6 18" />,
+  corbeille: <path d="M4 7h16M10 7V4.5h4V7M6.5 7l.9 12.1a1 1 0 0 0 1 .9h7.2a1 1 0 0 0 1-.9L17.5 7M10 11v5.5M14 11v5.5" />,
   retour: <path d="M19 12H5M11 6l-6 6 6 6" />,
   recherche: (
     <>
