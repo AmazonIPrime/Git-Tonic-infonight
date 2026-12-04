@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { Bouton } from "@/components/ui/bouton";
 import { cx } from "@/components/ui/classes";
 import { Icone } from "@/components/ui/icones";
@@ -7,9 +8,12 @@ import { formaterDistanceNav } from "@/lib/domain/navigation";
 import { FlecheDirection } from "./fleche";
 import type { VueNavigation } from "./use-navigation";
 
-/** Bandeau collé en haut, sous l'encoche : pleine largeur, marges de la zone sûre. */
+/**
+ * Bandeau collé en haut, sous la barre de l'appli (nom « explorateur » et menu, qui restent accessibles et couvrent
+ * déjà l'encoche) : pleine largeur, marges latérales de la zone sûre.
+ */
 export const CADRE_HAUT =
-  "pointer-events-none fixed inset-x-0 top-0 z-40 pt-[max(0.75rem,env(safe-area-inset-top))] pr-[max(0.75rem,env(safe-area-inset-right))] pl-[max(0.75rem,env(safe-area-inset-left))]";
+  "pointer-events-none fixed inset-x-0 top-(--hauteur-barre) z-40 pt-3 pr-[max(0.75rem,env(safe-area-inset-right))] pl-[max(0.75rem,env(safe-area-inset-left))]";
 const BOITE = "pointer-events-auto rounded-2xl border p-4 shadow-md";
 
 const majuscule = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -93,7 +97,8 @@ export function BandeauNavigation({
   vue,
   surRecalculer,
   recalculEnCours = false,
-}: Readonly<{ vue: VueNavigation; surRecalculer: () => void; recalculEnCours?: boolean }>) {
+  complement,
+}: Readonly<{ vue: VueNavigation; surRecalculer: () => void; recalculEnCours?: boolean; complement?: ReactNode }>) {
   if (vue.statut === "arrive") return null;
   let contenu;
   if (vue.statut === "attente") contenu = <Attente erreur={vue.erreurGps} />;
@@ -101,7 +106,10 @@ export function BandeauNavigation({
   else contenu = <EnRoute vue={vue} />;
   return (
     <div data-obstacle-carte="" className={CADRE_HAUT}>
-      <div className="mx-auto max-w-xl">{contenu}</div>
+      <div className="mx-auto max-w-xl space-y-2">
+        {contenu}
+        {complement && <div className="pointer-events-auto">{complement}</div>}
+      </div>
     </div>
   );
 }

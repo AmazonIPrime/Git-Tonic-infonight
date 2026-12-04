@@ -88,6 +88,13 @@ describe("BandeauNavigation", () => {
     expect(screen.queryByText(/dernière position connue/)).not.toBeInTheDocument();
   });
 
+  it("se pose sous la barre de l'appli (nom et menu restent accessibles) et accueille un complément", () => {
+    const { container } = render(<BandeauNavigation vue={vue()} surRecalculer={vi.fn()} complement={<p>Nouvel itinéraire en calcul…</p>} />);
+    expect(container.firstElementChild).toHaveClass("top-(--hauteur-barre)");
+    expect(container.firstElementChild).not.toHaveClass("top-0");
+    expect(screen.getByText("Nouvel itinéraire en calcul…")).toBeInTheDocument();
+  });
+
   it("disparaît à l'arrivée", () => {
     const { container } = render(<BandeauNavigation vue={vue({ statut: "arrive" })} surRecalculer={vi.fn()} />);
     expect(container).toBeEmptyDOMElement();
@@ -126,6 +133,13 @@ describe("PiedNavigation", () => {
     expect(screen.getByText("Durée à ton allure actuelle.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Quitter" }));
     expect(surQuitter).toHaveBeenCalledTimes(1);
+  });
+
+  it("pose une action à côté de « Quitter » (ajouter une étape en route)", () => {
+    render(<PiedNavigation vue={vue()} surQuitter={vi.fn()} ajout={<button type="button">Ajouter une étape</button>} />);
+    expect(screen.getByRole("button", { name: "Ajouter une étape" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Quitter" })).toBeInTheDocument();
+    expect(screen.getByText("Durée à ton allure actuelle.")).toBeInTheDocument();
   });
 
   it("dit d'où vient la durée prévue", () => {

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Bouton } from "@/components/ui/bouton";
 import { formaterDistanceNav, formaterDureeNav, formaterHeure } from "@/lib/domain/navigation";
 import type { VueNavigation } from "./use-navigation";
@@ -25,8 +26,11 @@ function Mesure({ libelle, valeur }: Readonly<{ libelle: string; valeur: string 
   );
 }
 
-/** Pied de navigation : distance et durée restantes, heure d'arrivée, progression, « Quitter ». */
-export function PiedNavigation({ vue, surQuitter }: Readonly<{ vue: VueNavigation; surQuitter: () => void }>) {
+/**
+ * Pied de navigation : distance et durée restantes, heure d'arrivée, progression, « Quitter ». `ajout` : action posée
+ * à gauche de « Quitter » (« Ajouter une étape » en route), l'origine de la durée passe alors au-dessus.
+ */
+export function PiedNavigation({ vue, surQuitter, ajout }: Readonly<{ vue: VueNavigation; surQuitter: () => void; ajout?: ReactNode }>) {
   const pourcent = Math.round(Math.min(1, Math.max(0, vue.progression)) * 100);
   const e = vue.estimation;
   let source = "Durée inconnue : pas encore de vitesse.";
@@ -43,8 +47,9 @@ export function PiedNavigation({ vue, surQuitter }: Readonly<{ vue: VueNavigatio
           <Mesure libelle="Durée" valeur={e ? formaterDureeNav(e.dureeS) : null} />
           <Mesure libelle="Arrivée" valeur={e ? formaterHeure(e.heure) : null} />
         </dl>
-        <div className="mt-3 flex items-center justify-between gap-3">
-          <p className="min-w-0 text-sm text-encre-3">{source}</p>
+        {ajout && <p className="mt-2 text-sm text-encre-3">{source}</p>}
+        <div className={ajout ? "mt-2 flex items-start gap-2" : "mt-3 flex items-center justify-between gap-3"}>
+          {ajout ? <div className="min-w-0 flex-1">{ajout}</div> : <p className="min-w-0 text-sm text-encre-3">{source}</p>}
           <Bouton variante="secondaire" icone="fermer" onClick={surQuitter}>
             Quitter
           </Bouton>
