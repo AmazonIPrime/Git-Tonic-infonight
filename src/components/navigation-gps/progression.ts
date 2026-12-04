@@ -22,6 +22,11 @@ import { distanceMetres, type PointGps } from "@/lib/domain/trajet";
 
 /** Déplacement minimal (ou précision du GPS si elle est pire) pour mesurer une vitesse et un cap : sinon c'est le bruit. */
 export const BOUGE_MIN_M = 10;
+/**
+ * Vitesse la plus haute crédible à pied (4 m/s, plus de 14 km/h) : au-delà, c'est un saut du GPS (premier relevé
+ * satellite après un relevé par antenne, multitrajet), pas un déplacement. La vitesse d'avant est gardée.
+ */
+export const VITESSE_MAX_MS = 4;
 /** Sans déplacement pendant ce temps, l'explorateur est arrêté. */
 export const ARRET_S = 30;
 /** Une fois hors itinéraire, on n'en sort qu'en revenant sous 60 % du seuil : pas de rafale d'alertes à la limite. */
@@ -72,6 +77,9 @@ function mouvementSuivant(prec: Mouvement | null, releve: Releve, suivi: EtatSui
   if (deplacementM >= Math.max(BOUGE_MIN_M, releve.precisionM ?? 0)) {
     // Sur la route, la vitesse utile est celle qui rapproche de l'arrivée ; hors route, le déplacement lui-même.
     const avanceM = suivi.horsItineraire ? deplacementM : Math.max(0, suivi.distanceParcourueM - prec.ancre.parcourueM);
+    // Saut impossible à pied : l'ancre passe au nouveau point (le relevé suivant se mesure depuis lui), mais ni la
+    // vitesse ni le cap ne bougent (sans vitesse mesurée, l'heure d'arrivée reste sur la vitesse prévue).
+    if (Math.max(avanceM, deplacementM) / dt > VITESSE_MAX_MS) return { ancre: ici, vitesseMs: prec.vitesseMs, capGps: prec.capGps };
     const precedente = prec.vitesseMs === 0 ? null : prec.vitesseMs;
     return { ancre: ici, vitesseMs: lisserVitesse(precedente, avanceM / dt), capGps: capVers(prec.ancre.point, releve.position) };
   }

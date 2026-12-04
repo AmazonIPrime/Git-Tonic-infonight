@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PointGps } from "@/lib/domain/trajet";
-import { ARRET_S, avancer, messageAlerte, preparerRoute, type Progression, type Releve } from "./progression";
+import { ARRET_S, avancer, VITESSE_MAX_MS, messageAlerte, preparerRoute, type Progression, type Releve } from "./progression";
 
 /** Point décalé de `est` et `nord` mètres (données de test, Namib). */
 const O = { lat: -24.7, lon: 15.3 };
@@ -74,6 +74,27 @@ describe("avancer : mouvement", () => {
     expect(arret.mouvement).toMatchObject({ vitesseMs: 0, capGps: null });
     const reprise = suite([[42, 0, 20 + ARRET_S]], arret);
     expect(reprise.mouvement.vitesseMs).toBeCloseTo(2, 1);
+  });
+
+  it("ignore un saut du GPS impossible à pied, puis mesure depuis le nouveau point", () => {
+    const avant = suite([
+      [0, 0, 0],
+      [20, 0, 10],
+    ]);
+    // 1 km en 5 s sur la route (200 m/s) : ni la vitesse ni le cap ne changent, l'ancre passe au nouveau point.
+    const saut = suite([[1020, 0, 15]], avant);
+    expect(saut.mouvement).toMatchObject({ vitesseMs: avant.mouvement.vitesseMs, capGps: avant.mouvement.capGps });
+    expect(saut.mouvement.ancre.parcourueM).toBeCloseTo(1020, -1);
+    // Le pas suivant, normal, se mesure depuis le point du saut (2 m/s), pas depuis l'ancre d'avant.
+    const ensuite = suite([[1040, 0, 25]], saut);
+    expect(ensuite.mouvement.vitesseMs).toBeCloseTo(2, 1);
+    // Premier relevé précis loin du relevé par antenne : pas de vitesse inventée, l'heure reste sur la vitesse prévue.
+    const premier = suite([
+      [0, 0, 0],
+      [500, 0, 5],
+    ]);
+    expect(premier.mouvement.vitesseMs).toBeNull();
+    expect(VITESSE_MAX_MS).toBeGreaterThan(3);
   });
 
   it("prend le déplacement brut hors itinéraire", () => {
