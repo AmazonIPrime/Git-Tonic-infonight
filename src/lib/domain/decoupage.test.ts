@@ -5,6 +5,7 @@ import {
   distanceLisible,
   estTypeLieu,
   etapesDepuisDecoupage,
+  journeesAuxEtapes,
   limitesJournee,
   nomEtapeLieu,
   type CandidatLieu,
@@ -163,6 +164,15 @@ describe("decouperTrajet", () => {
     expect(coupes.at(-1)?.fenetreM[1]).toBeLessThanOrEqual(total(points).distanceM);
   });
 
+  it("un saut d'altitude aberrant ne bloque pas le découpage (durée plafonnée, pas infinie)", () => {
+    // Pente de 10 000 m par km : Tobler donne une vitesse nulle, donc une durée infinie sans plafond.
+    const points = [0, 1, 2].map((i) => ({ ...point(i), altitude: i * 1e7 }));
+    const { journees } = decouperTrajet(points);
+    expect(journees.length).toBeGreaterThan(0);
+    expect(journees.every((j) => Number.isFinite(j.dureeH) && j.dureeH <= 6 + 1e-6 || j.index === journees.length)).toBe(true);
+    expect(somme(journees.map((j) => j.distanceM))).toBeCloseTo(distanceMetres(points[0], points[2]), 3);
+  }, 5000);
+
   it("pause chaleur : journées plus courtes", () => {
     expect(decouperTrajet(ligne(100), { pauseChaleur: true }).journees[0].dureeH).toBeCloseTo(4, 6);
   });
@@ -235,6 +245,8 @@ describe("choisirLieuEtape", () => {
     expect(choisir([lieu("a", "point-eau", 30, 300)])?.nonVerifie).toBe(true);
     expect(choisir([lieu("a", "source", 30, 300)])).toMatchObject({ nonVerifie: true, raison: "source à 300 m de la route, km 30, eau non vérifiée" });
     expect(choisir([lieu("a", "eau-potable", 30, 300, { nonVerifie: true })])?.raison).toMatch(/, eau non vérifiée$/);
+    // OSM dit « potable » : ce n'est jamais présenté comme sûr, même sans nonVerifie dans la source.
+    expect(choisir([lieu("a", "eau-potable", 30, 300, { nonVerifie: false })])).toMatchObject({ nonVerifie: true, raison: "point d'eau signalé potable à 300 m de la route, km 30, eau non vérifiée" });
     expect(choisir([lieu("a", "hameau", 30, 300, { nonVerifie: true })])?.raison).toMatch(/, non vérifié$/);
     expect(choisir([lieu("a", "camping", 30, 300)])?.nonVerifie).toBe(false);
   });
@@ -327,5 +339,46 @@ describe("etapesDepuisDecoupage", () => {
     const coupe: Coupe = { ...COUPE, point: { lat: 200, lon: 0 } };
     const decoupage: Decoupage = { ...DECOUPAGE, coupes: [coupe] };
     expect(() => etapesDepuisDecoupage(decoupage, [], ROUTE)).toThrow(RangeError);
+  });
+});
+
+describe("journeesAuxEtapes", () => {
+  it("sans coupe : les journées du découpage telles quelles", () => {
+    const d = decouperTrajet(ligne(10));
+    expect(journeesAuxEtapes(d, [], ligne(10))).toBe(d.journees);
+  });
+
+  it("sans lieu (bivouacs aux coupes) : mêmes distances et durées que le découpage", () => {
+    const { etapes } = etapesDepuisDecoupage(DECOUPAGE, [], ROUTE);
+    const journees = journeesAuxEtapes(DECOUPAGE, etapes, ROUTE);
+    expect(journees).toHaveLength(DECOUPAGE.journees.length);
+    journees.forEach((j, k) => {
+      expect(j.distanceM).toBeCloseTo(DECOUPAGE.journees[k].distanceM, 3);
+      expect(j.dureeH).toBeCloseTo(DECOUPAGE.journees[k].dureeH, 6);
+    });
+  });
+
+  it("un lieu à 3 km après la coupe : la journée qui s'y termine fait 3 km de plus, la suivante 3 km de moins", () => {
+    const { etapes } = etapesDepuisDecoupage(DECOUPAGE, [lieu("a", "camping", KM_COUPE + 3, 100)], ROUTE);
+    expect(etapes[0].sansLieu).toBe(false);
+    const journees = journeesAuxEtapes(DECOUPAGE, etapes, ROUTE);
+    const position = etapes[0].choix?.positionM ?? 0;
+    expect(position).toBeGreaterThan(COUPE.distanceDepuisDepartM + 2900);
+    expect(journees[0].finM).toBeCloseTo(position, 3);
+    expect(journees[0].distanceM).toBeCloseTo(position, 3);
+    expect(journees[0].dureeH).toBeGreaterThan(DECOUPAGE.journees[0].dureeH);
+    expect(journees[1].debutM).toBeCloseTo(position, 3);
+    expect(somme(journees.map((j) => j.distanceM))).toBeCloseTo(total(ROUTE).distanceM, 3);
+    expect(somme(journees.map((j) => j.dureeH))).toBeCloseTo(total(ROUTE).dureeH, 6);
+  });
+
+  it("au-delà de MAX_ETAPES : les coupes sans étape gardent leur position, tout le trajet reste couvert", () => {
+    const longue = ligne(700, 5);
+    const d = decouperTrajet(longue);
+    const { etapes } = etapesDepuisDecoupage(d, [], longue);
+    expect(etapes).toHaveLength(MAX_ETAPES);
+    const journees = journeesAuxEtapes(d, etapes, longue);
+    expect(journees).toHaveLength(d.journees.length);
+    expect(journees.at(-1)?.finM).toBeCloseTo(total(longue).distanceM, 3);
   });
 });

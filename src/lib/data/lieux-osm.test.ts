@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fermerDb, getDb } from "@/lib/db/connexion";
 import { cleTuile, tuilesCouloir } from "@/lib/domain/lieux-osm";
-import { interrogerOverpass, MAX_TUILES_PAR_APPEL, rechercherLieuxCouloir, URL_OVERPASS_DEFAUT, URL_OVERPASS_SECOURS_DEFAUT, VALIDITE_CACHE_MS } from "./lieux-osm";
+import { interrogerOverpass, MAX_REQUETES_EN_ATTENTE, MAX_TUILES_PAR_APPEL, PAUSE_APRES_ECHEC_MS, reinitialiserOverpass, rechercherLieuxCouloir, URL_OVERPASS_DEFAUT, URL_OVERPASS_SECOURS_DEFAUT, VALIDITE_CACHE_MS } from "./lieux-osm";
 
 const MAINTENANT = new Date("2026-12-04T01:00:00Z");
 const JOUR_MS = 24 * 3600 * 1000;
@@ -26,6 +26,7 @@ const urlAppelee = (appel: ReturnType<typeof vi.fn>, n = 0) => String(appel.mock
 const initAppel = (appel: ReturnType<typeof vi.fn>, n = 0) => appel.mock.calls[n][1] as RequestInit & { headers: Record<string, string> };
 
 beforeEach(() => {
+  reinitialiserOverpass();
   process.env.DB_PATH = ":memory:";
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
@@ -68,9 +69,13 @@ describe("interrogerOverpass", () => {
     const delai = () => Promise.reject(new DOMException("Délai dépassé", "TimeoutError"));
     const nonJson = () => Promise.resolve(new Response("<html>maintenance</html>", { status: 200 }));
     const partielle = () => Promise.resolve(overpass([camp], { remark: "runtime error: Query run out of memory" }));
+    // Chaque échec des deux serveurs déclenche une pause : on la lève entre deux cas.
     expect(await interrogerOverpass([{ lat: -99, lon: 63 }], vi.fn(delai))).toBeNull();
+    reinitialiserOverpass();
     expect(await interrogerOverpass([{ lat: -99, lon: 63 }], vi.fn(nonJson))).toBeNull();
+    reinitialiserOverpass();
     expect(await interrogerOverpass([{ lat: -99, lon: 63 }], vi.fn(partielle))).toBeNull();
+    reinitialiserOverpass();
     const appel = vi.fn().mockImplementationOnce(partielle).mockResolvedValueOnce(overpass([camp]));
     expect((await interrogerOverpass([{ lat: -99, lon: 63 }], appel))?.length).toBe(1);
   });
@@ -82,6 +87,65 @@ describe("interrogerOverpass", () => {
     await interrogerOverpass([{ lat: -99, lon: 63 }], appel);
     expect(urlAppelee(appel, 0)).toBe("https://overpass.exemple.test/api/interpreter");
     expect(urlAppelee(appel, 1)).toBe("https://secours.exemple.test/api/interpreter");
+  });
+});
+
+describe("respect du service Overpass", () => {
+  const tuile = (n: number) => [{ lat: -99 + n, lon: 63 }];
+
+  it("la même requête en même temps n'est envoyée qu'une fois", async () => {
+    const appel = vi.fn().mockImplementation(() => Promise.resolve(overpass([camp])));
+    const [a, b] = await Promise.all([interrogerOverpass(tuile(0), appel), interrogerOverpass(tuile(0), appel)]);
+    expect(appel).toHaveBeenCalledTimes(1);
+    expect(a).toEqual(b);
+  });
+
+  it("des requêtes différentes passent l'une après l'autre, jamais en parallèle", async () => {
+    let actives = 0;
+    let maxActives = 0;
+    const appel = vi.fn().mockImplementation(async () => {
+      actives++;
+      maxActives = Math.max(maxActives, actives);
+      await new Promise((r) => setTimeout(r, 5));
+      actives--;
+      return overpass([]);
+    });
+    await Promise.all([0, 1, 2].map((n) => interrogerOverpass(tuile(n), appel)));
+    expect(appel).toHaveBeenCalledTimes(3);
+    expect(maxActives).toBe(1);
+  });
+
+  it(`au plus ${MAX_REQUETES_EN_ATTENTE} requêtes en file : la suivante est refusée tout de suite, sans appel réseau`, async () => {
+    const appel = vi.fn().mockImplementation(() => new Promise((r) => setTimeout(() => r(overpass([])), 5)));
+    const files = Array.from({ length: MAX_REQUETES_EN_ATTENTE + 2 }, (_, n) => interrogerOverpass(tuile(n), appel));
+    const resultats = await Promise.all(files);
+    expect(resultats.filter((r) => r === null)).toHaveLength(2);
+    expect(appel).toHaveBeenCalledTimes(MAX_REQUETES_EN_ATTENTE);
+  });
+
+  it("après un échec des deux serveurs : aucune requête pendant la pause, puis reprise", async () => {
+    const echec = vi.fn().mockResolvedValue(new Response("", { status: 502 }));
+    expect(await interrogerOverpass(tuile(0), echec, MAINTENANT)).toBeNull();
+    expect(echec).toHaveBeenCalledTimes(2);
+    const intact = vi.fn().mockResolvedValue(overpass([camp]));
+    expect(await interrogerOverpass(tuile(1), intact, new Date(MAINTENANT.getTime() + PAUSE_APRES_ECHEC_MS - 1))).toBeNull();
+    expect(intact).not.toHaveBeenCalled();
+    expect(await interrogerOverpass(tuile(1), intact, new Date(MAINTENANT.getTime() + PAUSE_APRES_ECHEC_MS))).toHaveLength(1);
+  });
+
+  it("le serveur principal en échec n'impose pas de pause quand le secours répond", async () => {
+    const appel = vi.fn().mockResolvedValueOnce(new Response("", { status: 502 })).mockImplementation(() => Promise.resolve(overpass([camp])));
+    expect(await interrogerOverpass(tuile(0), appel, MAINTENANT)).toHaveLength(1);
+    expect(await interrogerOverpass(tuile(1), appel, MAINTENANT)).toHaveLength(1);
+  });
+
+  it("rechercherLieuxCouloir pendant la pause : zones non chargées, message, aucun appel réseau, cache périmé conservé", async () => {
+    expect(await interrogerOverpass(tuile(0), vi.fn().mockResolvedValue(new Response("", { status: 429 })), MAINTENANT)).toBeNull();
+    const appel = vi.fn();
+    const r = await rechercherLieuxCouloir(ROUTE, 3000, appel, MAINTENANT);
+    expect(appel).not.toHaveBeenCalled();
+    expect(r.tuilesNonChargees).toBe(r.tuiles);
+    expect(r.message).toContain("injoignables");
   });
 });
 
