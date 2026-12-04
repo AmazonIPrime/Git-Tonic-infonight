@@ -325,8 +325,9 @@ function journal(e: EntreesEtat, acquittements: ReadonlyMap<string, Acquittement
 
 /* ------------------------------------------------------------------ Téléphone, position, trace */
 
-function positionLaPlusRecente(e: EntreesEtat): PositionQg | null {
-  const positions = [...e.battements.map((b) => b.position), ...e.evenements.map((ev) => ev.position)].filter((p) => p !== null);
+/** Position réelle la plus récente, d'un battement ou d'un événement (SOS, chute...). */
+export function positionLaPlusRecente(battements: readonly BattementLu[], evenements: readonly EvenementLu[]): PositionQg | null {
+  const positions = [...battements.map((b) => b.position), ...evenements.map((ev) => ev.position)].filter((p) => p !== null);
   return chrono(positions, (p) => p.mesureeLe).at(-1) ?? null;
 }
 
@@ -390,7 +391,7 @@ export function consoliderEtat(e: EntreesEtat, maintenant: Date): EtatConsolide 
       batterie: avecBatterie?.batterie ? { ...avecBatterie.batterie, mesureeLe: avecBatterie.mesureLe } : null,
       pause: enPause && pause ? pause.pause : null,
     },
-    position: positionLaPlusRecente(e),
+    position: positionLaPlusRecente(e.battements, e.evenements),
     trace: trace(battements, maintenant),
     chaleur: e.chaleur,
     robots: [...e.robots],
