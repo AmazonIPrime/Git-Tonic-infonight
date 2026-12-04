@@ -2,6 +2,8 @@
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as osm from "@/lib/data/lieux-osm";
+import { distanceMetres } from "@/lib/domain/trajet";
+import { MAX_CORPS_OCTETS } from "@/lib/domain/decoupage-entree";
 import { POST } from "./route";
 
 vi.mock("next/server", async (original) => ({ ...(await original<typeof import("next/server")>()), connection: vi.fn() }));
@@ -35,7 +37,7 @@ const resultatLieux = (extra: Partial<osm.ResultatLieuxCouloir> = {}): osm.Resul
   ...extra,
 });
 
-type Corps = { journees: { index: number }[]; etapes: { nom: string; sansLieu: boolean }[]; avertissement: string | null; source: string };
+type Corps = { journees: { index: number; finM: number; distanceM: number }[]; etapes: { nom: string; sansLieu: boolean; choix: { positionM: number } | null }[]; avertissement: string | null; source: string };
 
 describe("POST /api/geo/decouper", () => {
   beforeEach(() => {
@@ -52,6 +54,8 @@ describe("POST /api/geo/decouper", () => {
     ["un seul point", { points: route().slice(0, 1) }],
     ["un point invalide", { points: [...route().slice(0, 3), { lat: 200, lon: 0 }] }],
     ["des heures invalides", { points: route(), maxHeuresParJour: "six" }],
+    ["une altitude impossible (durée infinie sinon)", { points: [{ lat: -24, lon: 15, altitude: 0 }, { lat: -24.001, lon: 15, altitude: 1e7 }, { lat: -24.002, lon: 15, altitude: 0 }] }],
+    ["un corps de plus de 400 Ko", { points: route(), remplissage: "x".repeat(MAX_CORPS_OCTETS) }],
     ["trop de points", { points: Array.from({ length: 2001 }, (_, i) => ({ lat: -24 - i * 1e-5, lon: 15 })) }],
   ])("refuse %s par un 400, sans appeler de source", async (_nom, corps) => {
     const appel = vi.fn();
@@ -96,6 +100,39 @@ describe("POST /api/geo/decouper", () => {
     expect(appel).toHaveBeenCalledTimes(2);
     const lat = (new URL(String(appel.mock.calls[0][0])).searchParams.get("latitude") ?? "").split(",");
     expect(lat).toHaveLength(100);
+  });
+
+  it("refuse un corps annoncé trop gros par Content-Length sans le lire", async () => {
+    const r = await POST(new NextRequest("https://app.test/api/geo/decouper", { method: "POST", body: "{}", headers: { "content-length": String(MAX_CORPS_OCTETS + 1) } }));
+    expect(r.status).toBe(400);
+  });
+
+  it("garde la géométrie entière de l'itinéraire : l'échantillon ne sert qu'aux altitudes", async () => {
+    const longue = Array.from({ length: 600 }, (_, i) => ({ lat: -24 - i * 0.001, lon: 15.5 + Math.sin(i / 10) * 0.002 }));
+    vi.stubGlobal("fetch", vi.fn().mockImplementation(altitudesPlates));
+    const corps = (await (await POST(requete({ points: longue }))).json()) as Corps;
+    const vue = vi.mocked(osm.rechercherLieuxCouloir).mock.calls[0]?.[0] ?? [];
+    expect(vue.length).toBeGreaterThan(200);
+    const distance = (pts: readonly { lat: number; lon: number }[]) => pts.slice(1).reduce((s, q, i) => s + distanceMetres(pts[i], q), 0);
+    expect(corps.journees.reduce((s, j) => s + j.distanceM, 0)).toBeCloseTo(distance(longue), 0);
+  });
+
+  it("ne cherche des lieux que sur la partie du trajet qui reçoit des arrêts (8 au plus)", async () => {
+    vi.stubGlobal("fetch", vi.fn());
+    const tresLong = Array.from({ length: 400 }, (_, i) => ({ lat: -10 - i * 0.05, lon: 15.5, altitude: 100 }));
+    await POST(requete({ points: tresLong }));
+    const vue = vi.mocked(osm.rechercherLieuxCouloir).mock.calls[0]?.[0] ?? [];
+    const distance = (pts: readonly { lat: number; lon: number }[]) => pts.slice(1).reduce((s, q, i) => s + distanceMetres(pts[i], q), 0);
+    expect(distance(vue)).toBeLessThan(distance(tresLong) / 3);
+    expect(distance(vue)).toBeGreaterThan(distance(tresLong) / 20);
+  });
+
+  it("les journées finissent là où les étapes sont posées, pas à la coupe idéale", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockImplementation(altitudesPlates));
+    const corps = (await (await POST(requete({ points: route() }))).json()) as Corps;
+    expect(corps.etapes[0].choix).not.toBeNull();
+    expect(corps.journees[0].finM).toBeCloseTo(corps.etapes[0].choix?.positionM ?? -1, 3);
+    expect(corps.journees[0].distanceM).toBeCloseTo(corps.journees[0].finM, 3);
   });
 
   it("OSM indisponible : des bivouacs « Bivouac, km n » et l'avertissement, jamais une erreur", async () => {

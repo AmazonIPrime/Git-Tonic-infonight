@@ -74,12 +74,42 @@ async function interrogerServeur(url: string, requete: string, appel: typeof fet
   }
 }
 
+/**
+ * Respect du service public Overpass : une requête à la fois (file), jamais deux fois la même en même temps, au plus
+ * MAX_REQUETES_EN_ATTENTE en file (au-delà : refus immédiat), et plus aucune requête pendant PAUSE_APRES_ECHEC_MS
+ * après un échec des deux serveurs, pour ne pas marteler un serveur saturé.
+ */
+export const MAX_REQUETES_EN_ATTENTE = 3;
+export const PAUSE_APRES_ECHEC_MS = 60_000;
+
+const etatOverpass = { pauseJusquaMs: 0, file: Promise.resolve() as Promise<unknown>, enCours: new Map<string, Promise<LieuOsm[] | null>>() };
+
+/** Remet à zéro la file, les requêtes en cours et la pause (pour les tests). */
+export function reinitialiserOverpass(): void {
+  etatOverpass.pauseJusquaMs = 0;
+  etatOverpass.file = Promise.resolve();
+  etatOverpass.enCours.clear();
+}
+
 /** Lieux de ces tuiles : serveur principal, puis serveur de secours s'il échoue ; null si les deux échouent. */
-export async function interrogerOverpass(tuiles: readonly Tuile[], appel: typeof fetch = fetch): Promise<LieuOsm[] | null> {
+export function interrogerOverpass(tuiles: readonly Tuile[], appel: typeof fetch = fetch, maintenant: Date = new Date()): Promise<LieuOsm[] | null> {
   const requete = requeteOverpass(tuiles.map(boiteTuile));
+  if (maintenant.getTime() < etatOverpass.pauseJusquaMs) return Promise.resolve(null);
+  const enCours = etatOverpass.enCours.get(requete);
+  if (enCours) return enCours;
+  if (etatOverpass.enCours.size >= MAX_REQUETES_EN_ATTENTE) return Promise.resolve(null);
   const principal = process.env.OVERPASS_URL || URL_OVERPASS_DEFAUT;
   const secours = process.env.OVERPASS_SECOURS_URL || URL_OVERPASS_SECOURS_DEFAUT;
-  return (await interrogerServeur(principal, requete, appel)) ?? interrogerServeur(secours, requete, appel);
+  const suite = etatOverpass.file
+    .then(async () => (await interrogerServeur(principal, requete, appel)) ?? interrogerServeur(secours, requete, appel))
+    .then((lieux) => {
+      if (lieux === null) etatOverpass.pauseJusquaMs = maintenant.getTime() + PAUSE_APRES_ECHEC_MS;
+      return lieux;
+    })
+    .finally(() => etatOverpass.enCours.delete(requete));
+  etatOverpass.enCours.set(requete, suite);
+  etatOverpass.file = suite;
+  return suite;
 }
 
 type TuileEnCache = { luLe: number; lieux: LieuOsm[] };
@@ -133,7 +163,7 @@ export async function rechercherLieuxCouloir(
   const fraiche = (t: Tuile) => (cache.get(cleTuile(t))?.luLe ?? -Infinity) > maintenant.getTime() - VALIDITE_CACHE_MS;
   const aCharger = tuiles.filter((t) => !fraiche(t));
   const demandees = aCharger.slice(0, MAX_TUILES_PAR_APPEL);
-  const recues = demandees.length > 0 ? await interrogerOverpass(demandees, appel) : null;
+  const recues = demandees.length > 0 ? await interrogerOverpass(demandees, appel, maintenant) : null;
   const nouvelles = recues ? rangerParTuile(recues, demandees) : new Map<string, LieuOsm[]>();
   if (nouvelles.size > 0) ecrireCache(nouvelles, maintenant);
 

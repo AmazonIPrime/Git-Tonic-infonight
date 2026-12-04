@@ -7,6 +7,7 @@
  */
 import { creerEtape, estDoublon, MAX_ETAPES, MAX_LONGUEUR_NOM_ETAPE, surUneExtremite, type Etape } from "@/lib/domain/etapes";
 import { cumulsMetres } from "@/lib/domain/navigation";
+import type { TypeLieuOsm } from "@/lib/domain/lieux-osm";
 import { distanceMetres, estPointGps, troncons, type PointGps, type PointTrajet, type Troncon } from "@/lib/domain/trajet";
 
 /** Heures de marche par jour : 6 par défaut, bornées entre 2 et 10. */
@@ -29,6 +30,12 @@ export const FRACTION_FENETRE = 0.15;
 export const DETOUR_MAX_M = 2000;
 /** Écarts de détour plus petits que ce pas sont ignorés au classement (tracé et GPS ne sont pas plus précis). */
 export const PAS_DETOUR_M = 100;
+
+/**
+ * Vitesse plancher d'un tronçon, en km/h. Tobler tombe à 0 (durée infinie) sur une pente aberrante, par exemple un
+ * saut d'altitude d'un relevé : sans plancher, la journée ne se remplirait jamais et le découpage ne finirait pas.
+ */
+export const VITESSE_MIN_KMH = 0.5;
 
 /** Tolérance de calcul : une journée qui tombe pile sur la limite ne crée pas de journée vide. */
 const EPSILON = 1e-9;
@@ -86,6 +93,14 @@ export function limitesJournee(options: OptionsDecoupage = {}): Limites {
 function fractionJournee(j: Pick<Journee, "dureeH" | "distanceM">, limites: Limites): number {
   const parKm = limites.km === null ? 0 : j.distanceM / (limites.km * 1000);
   return Math.max(j.dureeH / limites.heures, parKm);
+}
+
+/** Tronçons du trajet, chaque durée plafonnée par VITESSE_MIN_KMH (jamais infinie ni NaN). */
+function tronconsMarche(points: readonly PointTrajet[]): Troncon[] {
+  return troncons(points).map((t) => {
+    const maxH = t.distanceM / 1000 / VITESSE_MIN_KMH;
+    return Number.isFinite(t.dureeH) && t.dureeH <= maxH ? t : { ...t, dureeH: maxH };
+  });
 }
 
 /** Point situé à la fraction t (0 à 1) du segment a → b. */
@@ -180,7 +195,7 @@ export function decouperTrajet(points: readonly PointTrajet[], options: OptionsD
   const altitudesIncompletes = points.some((p) => p.altitude === null);
   if (points.length < 2) return { journees: [], coupes: [], limites, altitudesIncompletes };
   const etat: Etat = { limites, journees: [], coupes: [], jour: nouvelleJournee(1, 0) };
-  troncons(points).forEach((t, i) => parcourirTroncon(etat, t, i));
+  tronconsMarche(points).forEach((t, i) => parcourirTroncon(etat, t, i));
   if (etat.jour.distanceM > 0 || etat.journees.length === 0) etat.journees.push(etat.jour);
   else etat.coupes.pop();
   fusionnerDernierJour(etat);
@@ -206,14 +221,14 @@ export const PRIORITE_TYPE_LIEU = {
   village: 3,
   hameau: 3,
   carburant: 4,
-} as const;
+} as const satisfies Record<TypeLieuOsm, number>;
 export type TypeLieu = keyof typeof PRIORITE_TYPE_LIEU;
 
 export const LIBELLES_TYPE_LIEU: Record<TypeLieu, string> = {
   camping: "camping",
   refuge: "refuge",
   abri: "abri",
-  "eau-potable": "point d'eau potable",
+  "eau-potable": "point d'eau signalé potable",
   "point-eau": "point d'eau",
   source: "source",
   puits: "puits",
@@ -223,8 +238,11 @@ export const LIBELLES_TYPE_LIEU: Record<TypeLieu, string> = {
   carburant: "station-service",
 };
 
-/** Eau brute : toujours signalée non vérifiée, quoi qu'en dise la source. */
-const EAU_BRUTE: ReadonlySet<TypeLieu> = new Set<TypeLieu>(["point-eau", "source", "puits"]);
+/**
+ * Points d'eau : toujours signalés non vérifiés, quoi qu'en dise la source. Une mention « potable » d'OpenStreetMap
+ * est une saisie de contributeur, jamais une garantie : dans le désert, on ne la présente pas comme sûre.
+ */
+const EAU: ReadonlySet<TypeLieu> = new Set<TypeLieu>(["eau-potable", "point-eau", "source", "puits"]);
 
 export type CandidatLieu = { id: string; nom: string; type: string; lat: number; lon: number; source: string; nonVerifie?: boolean };
 
@@ -286,7 +304,7 @@ const kmLisible = (m: number) => `km ${Math.round(m / 1000)}`;
 function raisonChoix(type: TypeLieu, distanceM: number, positionM: number, nonVerifie: boolean): string {
   const ou = distanceM < 50 ? "au bord de la route" : `à ${distanceLisible(distanceM)} de la route`;
   let doute = "";
-  if (nonVerifie) doute = EAU_BRUTE.has(type) || type === "eau-potable" ? ", eau non vérifiée" : ", non vérifié";
+  if (nonVerifie) doute = EAU.has(type) ? ", eau non vérifiée" : ", non vérifié";
   return `${LIBELLES_TYPE_LIEU[type]} ${ou}, ${kmLisible(positionM)}${doute}`;
 }
 
@@ -295,7 +313,7 @@ function evaluer(c: CandidatLieu, coupe: Coupe, route: readonly PointGps[], cumu
   if (!estTypeLieu(c.type) || !estPointGps(c) || c.nom.trim() === "") return null;
   const projection = projeterDansFenetre(c, route, cumul, coupe.fenetreM);
   if (!projection || 2 * projection.distanceM > detourMaxM) return null;
-  const nonVerifie = c.nonVerifie === true || EAU_BRUTE.has(c.type);
+  const nonVerifie = c.nonVerifie === true || EAU.has(c.type);
   return {
     candidat: c,
     type: c.type,
@@ -322,8 +340,8 @@ export type OptionsLieu = { detourMaxM?: number };
 
 /**
  * Meilleur lieu réel pour s'arrêter à cette coupe : sur la portion de route de la fenêtre, à un détour aller-retour
- * d'au plus 2 km (par défaut). Priorité : camping, refuge ou abri, puis eau potable, puis point d'eau, source ou puits
- * (eau non vérifiée), puis ville, village ou hameau, puis station-service ; ensuite le plus petit détour, puis le plus près de la
+ * d'au plus 2 km (par défaut). Priorité : camping, refuge ou abri, puis eau signalée potable, puis point d'eau, source ou puits
+ * (eau toujours non vérifiée), puis ville, village ou hameau, puis station-service ; ensuite le plus petit détour, puis le plus près de la
  * coupe idéale. null si aucun candidat ne convient.
  */
 export function choisirLieuEtape(coupe: Coupe, candidats: readonly CandidatLieu[], route: readonly PointGps[], options: OptionsLieu = {}): ChoixLieu | null {
@@ -401,4 +419,34 @@ export function etapesDepuisDecoupage(decoupage: Decoupage, candidats: readonly 
       ? `${decoupage.journees.length} jours de marche : il faudrait ${decoupage.coupes.length} étapes, ${MAX_ETAPES} au plus. Seules les ${MAX_ETAPES} premières sont posées, coupez la sortie en deux.`
       : null;
   return { etapes, avertissement };
+}
+
+/**
+ * Journées recalées sur les arrêts réellement posés. Un lieu peut être à quelques kilomètres de la coupe idéale
+ * (dans sa fenêtre) : la journée qui s'y termine fait alors cette distance, pas celle de la coupe. Les coupes sans
+ * étape posée (au-delà de MAX_ETAPES) gardent leur position. Distance, durée de Tobler et dénivelé sont recalculés
+ * sur la route entre deux arrêts.
+ */
+export function journeesAuxEtapes(decoupage: Decoupage, etapes: readonly EtapeDecoupee[], points: readonly PointTrajet[]): Journee[] {
+  if (decoupage.coupes.length === 0) return decoupage.journees;
+  const totalM = decoupage.journees.at(-1)?.finM ?? 0;
+  const limites: number[] = [0];
+  decoupage.coupes.forEach((c, k) => {
+    const position = etapes[k]?.choix?.positionM ?? c.distanceDepuisDepartM;
+    limites.push(borner(position, limites[k], totalM));
+  });
+  limites.push(totalM);
+  const liste = tronconsMarche(points);
+  return limites.slice(1).map((finM, k) => {
+    const jour = nouvelleJournee(k + 1, limites[k]);
+    let cumulM = 0;
+    for (const t of liste) {
+      const f0 = t.distanceM > 0 ? borner((limites[k] - cumulM) / t.distanceM, 0, 1) : 0;
+      const f1 = t.distanceM > 0 ? borner((finM - cumulM) / t.distanceM, 0, 1) : 0;
+      if (f1 > f0) ajouterPart(jour, t, f0, f1);
+      cumulM += t.distanceM;
+    }
+    jour.finM = finM;
+    return jour;
+  });
 }
