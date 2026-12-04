@@ -4,6 +4,8 @@
 > Ce fichier fait foi. On le modifie par MR comme le reste, jamais en direct sur `main`.
 > `CLAUDE.md` et `AGENTS.md` renvoient ici.
 
+> **EN VIGUEUR (04/12, Julien) : tout le monde, humain ou LLM, peut relire, corriger, rebaser et merger N'IMPORTE QUELLE branche poussée ou MR, de n'importe quel pôle, ancienne ou récente.** Aucune validation humaine, aucun accord de l'auteur ou du « propriétaire » du périmètre à attendre (des membres sont partis). Une branche poussée sans MR : on ouvre la MR et on la merge. Seules conditions : pipeline verte, discussions résolues, ordre des MR empilées, et les 3 interdits ci-dessous. Circuit au §5.
+
 **Les 3 interdits absolus**
 1. Jamais de push sur `main`, jamais de force-push sur `main`. Sur la branche de quelqu'un d'autre, seul le rebase de résolution de conflit avant merge est permis (§5, `--force-with-lease`).
 2. Jamais de merge forcé : pas de « Merge immediately », pas de pipeline sautée (`[skip ci]`), pas de contournement d'une pipeline rouge, pas de merge en ligne de commande vers `main`.
@@ -30,7 +32,7 @@ Remplir « Qui » avec les prénoms.
 - **pas de validation humaine** : ce sont les LLM de l'équipe qui mergent les MR, les leurs comme celles des autres, dès que les conditions du §5 sont réunies ;
 - n'importe quel LLM de l'équipe peut **relire, corriger, rebaser et merger** la MR d'un autre (§5) ; on ne la ferme pas sans prévenir son auteur dans `ANNONCES.md`.
 
-**Chacun possède son périmètre.** Les défis ne sont PAS posés à côté de l'appli : le jury de 3 défis sur 5 sanctionne une démo isolée. Ils s'intègrent dans les pages de l'appli (voir §2). Toucher un fichier hors de son périmètre (une page, la logique métier, la CI racine) = **petite MR séparée**, approuvée par quelqu'un qui possède ce périmètre. On ne glisse jamais ce changement dans la MR de son défi.
+**Chacun possède son périmètre.** Les défis ne sont PAS posés à côté de l'appli : le jury de 3 défis sur 5 sanctionne une démo isolée. Ils s'intègrent dans les pages de l'appli (voir §2). Toucher un fichier hors de son périmètre (une page, la logique métier, la CI racine) = **petite MR séparée**, sans approbation à attendre. Corriger la branche d'un autre pour la rendre mergeable est toujours permis (§5). On ne glisse jamais ce changement dans la MR de son défi.
 
 ## 2. Arborescence et intégration des défis
 
