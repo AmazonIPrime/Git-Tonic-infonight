@@ -1,5 +1,5 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { CHANTIERS } from "@/components/navigation";
 import { MenuRapide } from "./menu-rapide";
 
@@ -18,108 +18,175 @@ beforeAll(() => {
   };
 });
 
-const boutonMenu = () => screen.getByRole("button", { name: "Menu" });
+beforeEach(() => {
+  localStorage.clear();
+  document.documentElement.classList.remove("sombre");
+});
+
+const declencheur = () => document.querySelector<HTMLButtonElement>('[aria-controls="menu-rapide"]') as HTMLButtonElement;
 const dialogue = () => document.getElementById("menu-rapide") as HTMLDialogElement;
 /** Clic sur un lien sans laisser jsdom tenter une vraie navigation. */
 const toucher = (el: HTMLElement) => el.addEventListener("click", (e) => e.preventDefault(), { once: true });
 
 function ouvrir() {
-  fireEvent.click(boutonMenu());
+  fireEvent.click(screen.getByRole("button", { name: "Ouvrir le menu" }));
   expect(dialogue().open).toBe(true);
 }
 
+function attendreFerme() {
+  expect(dialogue().open).toBe(false);
+  expect(declencheur()).toHaveAttribute("aria-expanded", "false");
+  expect(declencheur()).toHaveAccessibleName("Ouvrir le menu");
+}
+
 describe("MenuRapide", () => {
-  it("s'ouvre sur toutes les pages, la page courante en évidence et sous le focus", () => {
+  it("s'ouvre en boîte : bouton burger devenu « Fermer le menu », accueil et carte puis les chantiers, focus sur la première rangée", () => {
     chemin = "/trajet";
     render(<MenuRapide />);
-    expect(boutonMenu()).toHaveAttribute("aria-expanded", "false");
+    expect(declencheur()).toHaveAttribute("aria-expanded", "false");
+    expect(declencheur()).toHaveAccessibleName("Ouvrir le menu");
+    expect(declencheur()).toHaveClass("size-11");
     expect(dialogue().open).toBe(false);
     ouvrir();
-    expect(boutonMenu()).toHaveAttribute("aria-expanded", "true");
+    expect(declencheur()).toHaveAttribute("aria-expanded", "true");
+    expect(declencheur()).toHaveAccessibleName("Fermer le menu");
     const liens = screen.getAllByRole("link");
     expect(liens.map((l) => l.getAttribute("href"))).toEqual(["/", "/carte", ...CHANTIERS.map((c) => c.href)]);
-    const courant = screen.getByRole("link", { name: /Planifier un trajet/ });
-    expect(courant).toHaveAttribute("aria-current", "page");
-    expect(courant).toHaveFocus();
-    expect(liens.filter((l) => l.hasAttribute("aria-current"))).toHaveLength(1);
+    expect(liens[0]).toHaveFocus();
+    // Rangées sobres : titre seul, sans résumé ni pastille « Tu es ici ».
+    expect(screen.queryByText("Carte, distance et dénivelé")).toBeNull();
+    expect(screen.queryByText("Tu es ici")).toBeNull();
   });
 
-  it("offre la bascule du mode sombre en haut du panneau, sans fermer le menu", () => {
+  it("marque la page courante d'un fond creux et d'aria-current, une seule fois", () => {
     chemin = "/trajet";
     render(<MenuRapide />);
     ouvrir();
-    const bascule = screen.getByRole("button", { name: "Mode sombre" });
+    const courant = screen.getByRole("link", { name: "Planifier un trajet" });
+    expect(courant).toHaveAttribute("aria-current", "page");
+    expect(courant.className).toContain("aria-[current=page]:bg-creux");
+    expect(screen.getAllByRole("link").filter((l) => l.hasAttribute("aria-current"))).toHaveLength(1);
+  });
+
+  it("ancre la boîte sous le bouton, bord droit aligné, sans voile sombre", () => {
+    render(<MenuRapide />);
+    vi.spyOn(declencheur(), "getBoundingClientRect").mockReturnValue({ top: 8, bottom: 52, left: 330, right: 374, width: 44, height: 44, x: 330, y: 8, toJSON: () => ({}) });
+    vi.spyOn(document.documentElement, "clientWidth", "get").mockReturnValue(390);
+    ouvrir();
+    expect(dialogue().style.top).toBe("60px");
+    expect(dialogue().style.right).toBe("16px");
+    expect(dialogue()).toHaveClass("origin-top-right", "backdrop:bg-transparent", "w-[min(17.5rem,calc(100vw-4.5rem))]");
+    // La rotation du téléphone redéclenche la mesure.
+    vi.spyOn(document.documentElement, "clientWidth", "get").mockReturnValue(844);
+    act(() => {
+      window.dispatchEvent(new Event("resize"));
+    });
+    expect(dialogue().style.right).toBe("470px");
+  });
+
+  it("sur ordinateur, aligne la boîte sur le bouton malgré la gouttière de défilement (bloc conteneur lu sur la boîte)", () => {
+    render(<MenuRapide />);
+    // Bouton à 1176,5 px ; clientWidth annonce 1280 mais la boîte, à right: 104px, finit à 1161 : bloc conteneur à 1265 px.
+    vi.spyOn(declencheur(), "getBoundingClientRect").mockReturnValue({ top: 10, bottom: 54, left: 1132.5, right: 1176.5, width: 44, height: 44, x: 1132.5, y: 10, toJSON: () => ({}) });
+    vi.spyOn(document.documentElement, "clientWidth", "get").mockReturnValue(1280);
+    dialogue().style.right = "104px";
+    vi.spyOn(dialogue(), "getBoundingClientRect").mockReturnValue({ top: 62, bottom: 516, left: 881, right: 1161, width: 280, height: 454, x: 881, y: 62, toJSON: () => ({}) });
+    ouvrir();
+    expect(dialogue().style.top).toBe("62px");
+    expect(dialogue().style.right).toBe("89px");
+  });
+
+  it("porte l'interrupteur du mode sombre, qui bascule sans fermer le menu", async () => {
+    render(<MenuRapide />);
+    ouvrir();
+    const bascule = screen.getByRole("switch", { name: "Mode sombre" });
     expect(dialogue()).toContainElement(bascule);
+    expect(bascule).toHaveAttribute("aria-checked", "false");
     fireEvent.click(bascule);
     expect(document.documentElement).toHaveClass("sombre");
+    await waitFor(() => expect(bascule).toHaveAttribute("aria-checked", "true"));
     expect(dialogue().open).toBe(true);
     fireEvent.click(bascule);
     expect(document.documentElement).not.toHaveClass("sombre");
   });
 
-  it("reste ouvert au clic dans le contenu et se ferme au clic sur le fond", () => {
+  it("reste ouvert au clic dans la boîte, se ferme au clic dehors et rend le focus au bouton", () => {
     render(<MenuRapide />);
     ouvrir();
-    fireEvent.click(screen.getByRole("heading", { name: "Aller à" }));
+    fireEvent.click(screen.getByRole("navigation", { name: "Navigation principale" }));
     expect(dialogue().open).toBe(true);
-    fireEvent.click(dialogue());
-    expect(dialogue().open).toBe(false);
-    expect(boutonMenu()).toHaveAttribute("aria-expanded", "false");
+    // Clic sur le fond transparent : la cible est le dialog lui-même, hors de sa boîte.
+    vi.spyOn(dialogue(), "getBoundingClientRect").mockReturnValue({ top: 60, bottom: 500, left: 94, right: 374, width: 280, height: 440, x: 94, y: 60, toJSON: () => ({}) });
+    fireEvent.click(dialogue(), { clientX: 200, clientY: 380 });
+    expect(dialogue().open).toBe(true);
+    fireEvent.click(dialogue(), { clientX: 20, clientY: 700 });
+    attendreFerme();
+    expect(declencheur()).toHaveFocus();
   });
 
-  it("se ferme par son bouton et après le choix d'une tuile", () => {
+  it("se ferme par la croix, par Échap (cancel puis close natifs) et après le choix d'un lien", () => {
     render(<MenuRapide />);
     ouvrir();
     fireEvent.click(screen.getByRole("button", { name: "Fermer le menu" }));
-    expect(dialogue().open).toBe(false);
+    attendreFerme();
 
     ouvrir();
-    const qg = screen.getByRole("link", { name: /Télé-assistance et QG/ });
+    act(() => {
+      dialogue().dispatchEvent(new Event("cancel", { cancelable: true }));
+      dialogue().close();
+    });
+    attendreFerme();
+
+    ouvrir();
+    const qg = screen.getByRole("link", { name: "Télé-assistance et QG" });
     toucher(qg);
     fireEvent.click(qg);
-    expect(dialogue().open).toBe(false);
+    attendreFerme();
+  });
+
+  it("se ferme aussi au choix de la page courante (le chemin ne change pas)", () => {
+    chemin = "/trajet";
+    render(<MenuRapide />);
+    ouvrir();
+    const courant = screen.getByRole("link", { name: "Planifier un trajet" });
+    toucher(courant);
+    fireEvent.click(courant);
+    attendreFerme();
   });
 
   it("se ferme quand la page change, et met l'accueil en évidence à la racine", () => {
     chemin = "/";
     const { rerender } = render(<MenuRapide />);
     ouvrir();
-    expect(screen.getByRole("link", { name: /Accueil/ })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: "Accueil" })).toHaveAttribute("aria-current", "page");
     chemin = "/qg";
     rerender(<MenuRapide />);
-    expect(dialogue().open).toBe(false);
-    expect(boutonMenu()).toHaveAttribute("aria-expanded", "false");
+    attendreFerme();
   });
 
-  it("suit une fermeture native du dialog (Échap : cancel puis close, simulés car jsdom ne gère pas la touche)", () => {
-    render(<MenuRapide />);
-    ouvrir();
-    act(() => {
-      dialogue().dispatchEvent(new Event("cancel", { cancelable: true }));
-      dialogue().close();
-    });
-    expect(dialogue().open).toBe(false);
-    expect(boutonMenu()).toHaveAttribute("aria-expanded", "false");
-  });
-
-  it("sur une page inconnue (404), ne marque aucune page courante et place le focus sur la première tuile", () => {
+  it("sur une page inconnue (404), ne marque aucune page courante et place le focus sur la première rangée", () => {
     chemin = "/nimporte-quoi";
     render(<MenuRapide />);
     ouvrir();
     const liens = screen.getAllByRole("link");
     expect(liens.filter((l) => l.hasAttribute("aria-current"))).toHaveLength(0);
-    expect(screen.queryByText("Tu es ici")).not.toBeInTheDocument();
     expect(liens[0]).toHaveAttribute("href", "/");
     expect(liens[0]).toHaveFocus();
   });
 
-  it("en icône seule (en-tête de la carte), garde son nom accessible et marque la carte comme page courante", () => {
+  it("sur la carte (iconeSeule), garde 48 px comme ses voisins et marque la carte comme page courante", () => {
     chemin = "/carte";
     render(<MenuRapide iconeSeule />);
-    expect(boutonMenu()).toHaveClass("size-12");
-    expect(boutonMenu()).toHaveTextContent(/^Menu$/);
+    expect(declencheur()).toHaveClass("size-12");
     ouvrir();
-    expect(screen.getByRole("link", { name: /^Carte/ })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: "Carte" })).toHaveAttribute("aria-current", "page");
+  });
+
+  it("n'emploie aucune teinte d'accent sur le bouton ni dans la boîte", () => {
+    render(<MenuRapide />);
+    ouvrir();
+    const classes = [declencheur(), dialogue(), ...dialogue().querySelectorAll("*")].map((e) => e.getAttribute("class") ?? "").join(" ");
+    expect(classes).not.toMatch(/accent/);
   });
 
   it("ne fait rien si on le ferme déjà fermé", () => {

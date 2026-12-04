@@ -4,7 +4,8 @@ export type OptionBascule<T extends string> = { valeur: T; nom: string; icone?: 
 
 /**
  * Contrôle segmenté pleine largeur : une seule rangée de segments égaux (grille à colonnes égales), un seul choix pressé,
- * façon Bertillon : piste grise et segment choisi en pastille blanche ombrée (en sombre : graphite plus clair que la piste, filet marqué). Dans un groupe étroit (requête de conteneur, panneau latéral compris), l'icône s'efface ; un libellé trop long passe sur deux lignes
+ * neutre : piste grise et segment choisi en pastille blanche ombrée (en sombre : graphite plus clair que la piste, filet marqué), jamais de bleu.
+ * Dans un groupe étroit (requête de conteneur, panneau latéral compris), l'icône s'efface ; un libellé trop long passe sur deux lignes
  * dans son segment, plutôt que d'empiler les segments.
  */
 export function GroupeBascule<T extends string>({

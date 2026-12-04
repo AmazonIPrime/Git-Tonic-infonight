@@ -11,6 +11,6 @@ describe("thème au rendu serveur", () => {
   });
 
   it("rend la bascule en clair, comme le premier rendu du client", () => {
-    expect(renderToString(<BoutonTheme />)).toContain('aria-pressed="false"');
+    expect(renderToString(<BoutonTheme />)).toContain('aria-checked="false"');
   });
 });

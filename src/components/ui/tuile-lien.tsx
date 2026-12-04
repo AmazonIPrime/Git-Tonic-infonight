@@ -4,10 +4,10 @@ import { Icone, type NomIcone } from "./icones";
 
 export type VarianteTuile = "tuile" | "ligne" | "rangee";
 
-/** Carte façon Bertillon (rx-card) : 14 px, filet fin ; la page courante prend la teinte d'accent bordée (chip active). */
-const ACTIF = "border-accent-700/45 bg-linear-to-b from-accent-500/16 to-accent-500/6";
-const REPOS = "border-ligne bg-surface hover:border-accent-700/35";
-const PASTILLE = "grid size-9 shrink-0 place-items-center rounded-md border border-ligne bg-creux/70 text-encre-2 group-aria-[current=page]:border-accent-700/30 group-aria-[current=page]:text-accent-800";
+/** Carte sobre : 14 px, filet fin ; la page courante passe sur le fond creux au filet marqué, sans couleur. */
+const ACTIF = "border-ligne-forte/60 bg-creux";
+const REPOS = "border-ligne bg-surface hover:bg-creux/60";
+const PASTILLE = "grid size-9 shrink-0 place-items-center rounded-md border border-ligne bg-creux/70 text-encre-2 group-aria-[current=page]:bg-surface group-aria-[current=page]:text-encre";
 const SOCLES: Record<VarianteTuile, string> = {
   // Téléphone : rangée de 56 px (pastille, titre, chevron), comme « ligne ». À partir de sm : tuile en colonne.
   tuile:
@@ -26,7 +26,7 @@ const RESUME: Record<VarianteTuile, string> = {
 /** « Tu es ici » : masqué aux lecteurs d'écran, aria-current l'annonce déjà. */
 function ici(classe?: string) {
   return (
-    <span aria-hidden="true" className={cx("shrink-0 rounded-full border border-accent-700/40 px-2 py-0.5 text-xs font-semibold text-accent-800", classe)}>
+    <span aria-hidden="true" className={cx("shrink-0 rounded-full border border-ligne-forte/50 px-2 py-0.5 text-xs font-semibold text-encre-2", classe)}>
       Tu es ici
     </span>
   );

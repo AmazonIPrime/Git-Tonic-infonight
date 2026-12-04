@@ -23,7 +23,7 @@ describe("Bouton", () => {
     );
     const bouton = screen.getByRole("button", { name: "Me localiser" });
     expect(container.querySelector("svg")).toBeInTheDocument();
-    expect(bouton).toHaveClass("from-accent-500/20", "mt-3");
+    expect(bouton).toHaveClass("bg-encre", "mt-3");
     expect(bouton).toBeDisabled();
     fireEvent.click(bouton);
     expect(clic).not.toHaveBeenCalled();
@@ -32,12 +32,22 @@ describe("Bouton", () => {
 
 describe("classesBouton", () => {
   it.each([
-    ["primaire", "text-accent-900"],
+    ["primaire", "bg-encre"],
     ["secondaire", "bg-surface"],
     ["discret", "bg-transparent"],
     ["danger", "text-danger"],
   ] as const)("habille la variante %s", (variante, classe) => {
     expect(classesBouton({ variante }).split(" ")).toContain(classe);
+  });
+
+  it.each(["primaire", "secondaire", "discret", "danger"] as const)("reste sans bleu ni dégradé en variante %s", (variante) => {
+    const classes = classesBouton({ variante });
+    expect(classes).not.toMatch(/accent|bg-linear|from-|to-/);
+    expect(classes.split(" ")).toContain("rounded-lg");
+  });
+
+  it("habille le principal d'un aplat encre, texte couleur surface (inversé en sombre par les jetons)", () => {
+    expect(classesBouton({ variante: "primaire" }).split(" ")).toEqual(expect.arrayContaining(["bg-encre", "text-surface", "border-encre", "font-semibold"]));
   });
 
   it.each([

@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useLayoutEffect, useSyncExternalStore } from "react";
-import { classesBouton } from "./bouton";
 import { cx } from "./classes";
 import { Icone } from "./icones";
 
@@ -93,22 +92,30 @@ export function ScriptTheme() {
   );
 }
 
-/** Bascule du mode sombre : nom fixe, l'état passe par aria-pressed ; 44 px. */
-export function BoutonTheme() {
+/**
+ * Interrupteur du mode sombre (role switch, état par aria-checked) : rangée de 46 px du menu, nom fixe « Mode sombre ».
+ * Neutre : piste grise au repos, piste encre une fois allumé (noire en clair, claire en sombre), pastille couleur surface.
+ * Icône fixe (lune) : elle nomme le réglage, l'état est porté par l'interrupteur.
+ */
+export function BoutonTheme({ className }: Readonly<{ className?: string }>) {
   const { theme, basculer } = useTheme();
   const sombre = theme === "sombre";
   return (
     <button
       type="button"
-      aria-pressed={sombre}
+      role="switch"
+      aria-checked={sombre}
       onClick={basculer}
       className={cx(
-        classesBouton(),
-        "px-3 aria-pressed:border-accent-700/45 aria-pressed:bg-accent-50 aria-pressed:text-accent-900",
+        "group flex min-h-11.5 w-full items-center gap-3 rounded-[0.625rem] bg-transparent px-3 text-left text-base font-medium text-encre normal-nums transition-colors hover:bg-creux focus-visible:outline-offset-[-2px]",
+        className,
       )}
     >
-      <Icone nom={sombre ? "soleil" : "lune"} />
-      Mode sombre
+      <Icone nom="lune" taille={18} className="text-encre-3" />
+      <span className="min-w-0 flex-1">Mode sombre</span>
+      <span aria-hidden="true" className="relative h-6 w-10 shrink-0 rounded-full bg-ligne-forte transition-colors duration-200 group-aria-checked:bg-encre">
+        <span className="absolute top-0.5 left-0.5 size-5 rounded-full bg-surface shadow-sm transition-[translate] duration-200 ease-(--ease-sortie) group-aria-checked:translate-x-4" />
+      </span>
     </button>
   );
 }

@@ -12,6 +12,13 @@ describe("TuileLien", () => {
     expect(screen.getByText("Carte, distance et dénivelé")).toBeInTheDocument();
   });
 
+  it("marque la tuile active en neutre (fond creux, filet marqué), sans teinte d'accent", () => {
+    const { container } = render(<TuileLien href="/trajet" titre="Trajet" icone="trace" actif />);
+    const lien = screen.getByRole("link", { name: /Trajet/ });
+    expect(lien).toHaveClass("bg-creux");
+    expect(container.innerHTML).not.toMatch(/accent/);
+  });
+
   it.each(["tuile", "ligne", "rangee"] as const)("reste au repos en variante %s", (variante) => {
     render(<TuileLien variante={variante} href="/qg" titre="QG" icone="signal" />);
     expect(screen.getByRole("link", { name: "QG" })).not.toHaveAttribute("aria-current");

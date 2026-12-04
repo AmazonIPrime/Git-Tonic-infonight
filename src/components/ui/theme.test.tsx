@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BoutonTheme, SCRIPT_THEME, ScriptTheme, useTheme } from "./theme";
 
 const racine = () => document.documentElement;
-const bouton = () => screen.getByRole("button", { name: "Mode sombre" });
+const bouton = () => screen.getByRole("switch", { name: "Mode sombre" });
 
 function poserMetaCouleur(): HTMLMetaElement {
   const meta = document.createElement("meta");
@@ -33,21 +33,22 @@ describe("BoutonTheme", () => {
   it("est clair par défaut, bascule en sombre et retour, et mémorise le choix", async () => {
     const meta = poserMetaCouleur();
     render(<BoutonTheme />);
-    expect(bouton()).toHaveAttribute("aria-pressed", "false");
-    expect(bouton()).toHaveClass("min-h-11");
+    expect(bouton()).toHaveAttribute("aria-checked", "false");
+    expect(bouton()).toHaveClass("min-h-11.5");
+    expect(bouton().className).not.toMatch(/accent/);
 
     fireEvent.click(bouton());
     expect(racine()).toHaveClass("sombre");
     expect(localStorage.getItem("theme")).toBe("sombre");
     expect(meta.content).toBe("#0f1012");
     // L'état suit la classe de <html> par un MutationObserver (notifié en micro-tâche).
-    await waitFor(() => expect(bouton()).toHaveAttribute("aria-pressed", "true"));
+    await waitFor(() => expect(bouton()).toHaveAttribute("aria-checked", "true"));
 
     fireEvent.click(bouton());
     expect(racine()).not.toHaveClass("sombre");
     expect(localStorage.getItem("theme")).toBe("clair");
     expect(meta.content).toBe("#f4f5f7");
-    await waitFor(() => expect(bouton()).toHaveAttribute("aria-pressed", "false"));
+    await waitFor(() => expect(bouton()).toHaveAttribute("aria-checked", "false"));
   });
 
   it("bascule quand même si le stockage est bloqué (pour la visite en cours)", async () => {
@@ -57,7 +58,7 @@ describe("BoutonTheme", () => {
     render(<BoutonTheme />);
     fireEvent.click(bouton());
     expect(racine()).toHaveClass("sombre");
-    await waitFor(() => expect(bouton()).toHaveAttribute("aria-pressed", "true"));
+    await waitFor(() => expect(bouton()).toHaveAttribute("aria-checked", "true"));
   });
 });
 

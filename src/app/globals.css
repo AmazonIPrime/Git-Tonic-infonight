@@ -433,7 +433,7 @@
     cursor: pointer;
   }
   summary::marker {
-    color: var(--accent-700);
+    color: var(--encre-3);
   }
 
   :where([role="status"]:not([class])) {
