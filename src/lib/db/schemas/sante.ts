@@ -7,6 +7,12 @@ CREATE TABLE IF NOT EXISTS constantes (
   eau_litres REAL NOT NULL CHECK (eau_litres BETWEEN 0 AND 20),
   symptomes TEXT NOT NULL
 );
+-- Source du pouls d'une saisie, en table à part : la table constantes existe déjà en prod et reste inchangée.
+-- Pas de ligne : saisie à la main (relevés antérieurs à la mesure par caméra).
+CREATE TABLE IF NOT EXISTS sources_pouls (
+  constante_id INTEGER PRIMARY KEY REFERENCES constantes (id) ON DELETE CASCADE,
+  source TEXT NOT NULL CHECK (source IN ('saisie', 'camera'))
+);
 CREATE TABLE IF NOT EXISTS conditions_sante (
   id INTEGER PRIMARY KEY CHECK (id = 1),
   lat REAL NOT NULL,

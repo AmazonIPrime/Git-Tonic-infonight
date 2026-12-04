@@ -36,6 +36,13 @@ describe("action des constantes", () => {
     expect(refresh).toHaveBeenCalled();
   });
 
+  it("enregistre un pouls mesuré par la caméra et refuse une source inconnue", async () => {
+    const champs: [string, string][] = [["frequenceCardiaque", "72"], ["eauLitres", "3"]];
+    await expect(enregistrer(formulaire([...champs, ["sourcePouls", "camera"]]))).rejects.toThrow(/^redirection \/sante$/);
+    await expect(enregistrer(formulaire([...champs, ["sourcePouls", "montre"]]))).rejects.toThrow("erreur=saisie");
+    expect(listerConstantes()).toMatchObject([{ frequenceCardiaque: 72, sourcePouls: "camera" }]);
+  });
+
   it("garde la position après l'enregistrement", async () => {
     const champs: [string, string][] = [["frequenceCardiaque", "70"], ["eauLitres", "3"], ["lat", "-24.7"], ["lon", "15.4"]];
     await expect(enregistrer(formulaire(champs))).rejects.toThrow(/^redirection \/sante\?lat=-24\.7&lon=15\.4$/);

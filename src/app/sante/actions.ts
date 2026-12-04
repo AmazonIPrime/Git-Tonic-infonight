@@ -25,6 +25,7 @@ export async function enregistrer(formData: FormData) {
     frequenceCardiaque: formData.get("frequenceCardiaque"),
     eauLitres: formData.get("eauLitres"),
     symptomes: formData.getAll("symptomes"),
+    sourcePouls: formData.get("sourcePouls"),
   });
   if (constantes) {
     enregistrerConstantes(constantes, new Date().toISOString());

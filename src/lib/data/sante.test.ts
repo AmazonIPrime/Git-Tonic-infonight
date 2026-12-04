@@ -43,8 +43,16 @@ describe("données de santé", () => {
     expect(listerConstantes(1)).toHaveLength(1);
   });
 
-  it("refuse une valeur hors bornes au niveau de la base", () => {
+  it("refuse une valeur hors bornes au niveau de la base, sans rien garder", () => {
     expect(() => enregistrerConstantes({ frequenceCardiaque: 500, eauLitres: 1, symptomes: [] }, "2026-12-03T08:00:00.000Z")).toThrow();
+    expect(listerConstantes()).toEqual([]);
+  });
+
+  it("garde la source du pouls ; une saisie d'avant la mesure par caméra compte comme saisie", () => {
+    getDb().prepare("INSERT INTO constantes (saisie, frequence_cardiaque, eau_litres, symptomes) VALUES (?, 70, 2, '')").run("2026-12-03T06:00:00.000Z");
+    enregistrerConstantes({ frequenceCardiaque: 72, eauLitres: 3, symptomes: [] }, "2026-12-03T08:00:00.000Z");
+    enregistrerConstantes({ frequenceCardiaque: 74, eauLitres: 3, symptomes: [], sourcePouls: "camera" }, "2026-12-03T09:00:00.000Z");
+    expect(listerConstantes().map((c) => c.sourcePouls)).toEqual(["camera", "saisie", "saisie"]);
   });
 
   it("ne renvoie rien sans position, sans réseau ni relevé enregistré", async () => {

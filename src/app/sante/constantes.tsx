@@ -3,6 +3,7 @@ import { BORNES, dateLisible, LIBELLES_SYMPTOMES, SYMPTOMES, type ConstantesDate
 import { enregistrer } from "./actions";
 import { BoutonEnvoi } from "./bouton-envoi";
 import { CHAMP, ChampsPosition } from "./champs";
+import { ChampPouls } from "./pouls-camera";
 
 export function FormulaireConstantes({ erreur, position }: Readonly<{ erreur: boolean; position: Position | null }>) {
   const { frequenceCardiaque: fc, eauLitres: eau } = BORNES;
@@ -15,10 +16,7 @@ export function FormulaireConstantes({ erreur, position }: Readonly<{ erreur: bo
           Saisie invalide : fréquence cardiaque entière de {fc.min} à {fc.max} bpm, eau de {eau.min} à {eau.max} L.
         </p>
       )}
-      <label>
-        Fréquence cardiaque au repos (bpm)
-        <input className={CHAMP} name="frequenceCardiaque" type="number" min={fc.min} max={fc.max} step="1" required />
-      </label>
+      <ChampPouls />
       <label>
         Eau bue sur les dernières 24 h (litres)
         <input className={CHAMP} name="eauLitres" type="number" min={eau.min} max={eau.max} step="0.1" required />
@@ -44,7 +42,7 @@ export function HistoriqueConstantes({ historique }: Readonly<{ historique: read
       <ul>
         {historique.map((c) => (
           <li key={c.id} className="border-b py-1">
-            {dateLisible(c.saisie)} : {c.frequenceCardiaque} bpm, {c.eauLitres} L d&apos;eau
+            {dateLisible(c.saisie)} : {c.frequenceCardiaque} bpm{c.sourcePouls === "camera" && " (mesuré par caméra)"}, {c.eauLitres} L d&apos;eau
             {c.symptomes.length > 0 && `, ${c.symptomes.map((s) => LIBELLES_SYMPTOMES[s]).join(", ")}`}
           </li>
         ))}

@@ -2,6 +2,7 @@ import { getDb } from "@/lib/db/connexion";
 import type { Position } from "@/lib/domain/cockpit";
 import {
   lireConditions,
+  lireSourcePouls,
   SYMPTOMES,
   VARIABLES_JOUR,
   type Conditions,
@@ -12,20 +13,35 @@ import {
 
 /** Dernières saisies, la plus récente d'abord. */
 export function listerConstantes(limite = 10): ConstantesDatees[] {
-  const lignes = getDb().prepare("SELECT * FROM constantes ORDER BY saisie DESC, id DESC LIMIT ?").all(limite);
+  const lignes = getDb()
+    .prepare(
+      "SELECT c.*, s.source FROM constantes c LEFT JOIN sources_pouls s ON s.constante_id = c.id ORDER BY c.saisie DESC, c.id DESC LIMIT ?",
+    )
+    .all(limite);
   return lignes.map((l) => ({
     id: Number(l.id),
     saisie: l.saisie as string,
     frequenceCardiaque: Number(l.frequence_cardiaque),
     eauLitres: Number(l.eau_litres),
     symptomes: SYMPTOMES.filter((s) => String(l.symptomes).split(",").includes(s)),
+    sourcePouls: lireSourcePouls(l.source) ?? "saisie",
   }));
 }
 
+/** Enregistre la saisie et la source du pouls dans la même transaction. */
 export function enregistrerConstantes(c: Constantes, saisie: string): void {
-  getDb()
-    .prepare("INSERT INTO constantes (saisie, frequence_cardiaque, eau_litres, symptomes) VALUES (?, ?, ?, ?)")
-    .run(saisie, c.frequenceCardiaque, c.eauLitres, c.symptomes.join(","));
+  const db = getDb();
+  db.exec("BEGIN");
+  try {
+    const { lastInsertRowid } = db
+      .prepare("INSERT INTO constantes (saisie, frequence_cardiaque, eau_litres, symptomes) VALUES (?, ?, ?, ?)")
+      .run(saisie, c.frequenceCardiaque, c.eauLitres, c.symptomes.join(","));
+    db.prepare("INSERT INTO sources_pouls (constante_id, source) VALUES (?, ?)").run(lastInsertRowid, c.sourcePouls ?? "saisie");
+    db.exec("COMMIT");
+  } catch (erreur) {
+    db.exec("ROLLBACK");
+    throw erreur;
+  }
 }
 
 /** positionDemandee : celle de la page ou, à défaut, celle du cockpit ; elle peut différer du relevé hors ligne. */

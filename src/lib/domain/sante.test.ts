@@ -80,7 +80,15 @@ describe("santé : saisie des constantes", () => {
       frequenceCardiaque: 88,
       eauLitres: 2.5,
       symptomes: ["nausee", "crampes"],
+      sourcePouls: "saisie",
     });
+  });
+
+  it("garde la source du pouls : mesuré par la caméra ou saisi", () => {
+    const saisie = { frequenceCardiaque: "72", eauLitres: "3", symptomes: [] };
+    expect(validerConstantes({ ...saisie, sourcePouls: "camera" })?.sourcePouls).toBe("camera");
+    expect(validerConstantes({ ...saisie, sourcePouls: "saisie" })?.sourcePouls).toBe("saisie");
+    expect(validerConstantes({ ...saisie, sourcePouls: "montre" })).toBeNull();
   });
 
   it("refuse les valeurs absentes, hors bornes ou inconnues", () => {

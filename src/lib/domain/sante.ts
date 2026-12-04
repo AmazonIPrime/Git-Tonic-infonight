@@ -24,7 +24,11 @@ export type Jour = {
 };
 /** Jours passés et prévus à la position, avec le décalage horaire local renvoyé par Open-Meteo. */
 export type Conditions = { decalageSecondes: number; jours: Jour[] };
-export type Constantes = { frequenceCardiaque: number; eauLitres: number; symptomes: Symptome[] };
+/** Origine de la fréquence cardiaque : mesurée par la caméra du téléphone ou saisie à la main. */
+export const SOURCES_POULS = ["saisie", "camera"] as const;
+export type SourcePouls = (typeof SOURCES_POULS)[number];
+/** sourcePouls absente : saisie à la main (relevés antérieurs à la mesure par caméra). */
+export type Constantes = { frequenceCardiaque: number; eauLitres: number; symptomes: Symptome[]; sourcePouls?: SourcePouls };
 export type ConstantesDatees = Constantes & { id: number; saisie: string };
 /** Origine d'un relevé météo : position et heure de réception, en direct ou repris de la base. */
 export type ReleveSante = { position: Position; positionDemandee: Position | null; recu: string; enDirect: boolean };
@@ -182,18 +186,26 @@ function nombreBorne(v: unknown, { min, max }: { min: number; max: number }): nu
   return Number.isFinite(n) && n >= min && n <= max ? n : null;
 }
 
+/** Source envoyée par le formulaire ; absente : saisie à la main. */
+export function lireSourcePouls(v: unknown): SourcePouls | null {
+  if (v === null || v === undefined) return "saisie";
+  return SOURCES_POULS.find((s) => s === v) ?? null;
+}
+
 /** Valide une saisie de formulaire ; null si une valeur est absente, hors bornes ou inconnue. */
 export function validerConstantes(saisie: {
   frequenceCardiaque: unknown;
   eauLitres: unknown;
   symptomes: readonly unknown[];
+  sourcePouls?: unknown;
 }): Constantes | null {
   const frequenceCardiaque = nombreBorne(saisie.frequenceCardiaque, BORNES.frequenceCardiaque);
   const eauLitres = nombreBorne(saisie.eauLitres, BORNES.eauLitres);
   const symptomes = SYMPTOMES.filter((s) => saisie.symptomes.includes(s));
   if (frequenceCardiaque === null || !Number.isInteger(frequenceCardiaque) || eauLitres === null) return null;
-  if (symptomes.length !== new Set(saisie.symptomes).size) return null;
-  return { frequenceCardiaque, eauLitres, symptomes };
+  const sourcePouls = lireSourcePouls(saisie.sourcePouls);
+  if (symptomes.length !== new Set(saisie.symptomes).size || sourcePouls === null) return null;
+  return { frequenceCardiaque, eauLitres, symptomes, sourcePouls };
 }
 
 function facteurChaleur(jour: Jour): Facteur {
