@@ -9,8 +9,11 @@ import { usePause } from "./reglages-memorises";
 
 /** Route de la page de réglages de l'explorateur. */
 export const ROUTE_TELEPHONE = "/qg/telephone";
-/** Pages où la pastille se tait : la carte (feuille du bas et contrôles), le QG (tableau de bord) et les réglages. */
-const SANS_PASTILLE = new Set(["/carte", "/qg", ROUTE_TELEPHONE]);
+/**
+ * Pages où la pastille se tait : la carte (feuille du bas et contrôles), le QG (tableau de bord), les réglages, et le test
+ * de vigilance, dont la zone de réaction occupe l'écran : un pouce fatigué ne doit pas la quitter en la touchant.
+ */
+const SANS_PASTILLE = new Set(["/carte", "/qg", ROUTE_TELEPHONE, "/qg/vigilance"]);
 
 export function pastilleVisible(chemin: string): boolean {
   return !SANS_PASTILLE.has(chemin);

@@ -116,7 +116,7 @@ function Activation() {
           <span className="text-base">Relance « Tout va bien ? »</span>
         </Interrupteur>
       )}
-      <p role="status" className="font-medium empty:hidden">
+      <p role="status" aria-label="État de la télé-assistance" className="font-medium empty:hidden">
         {message}
       </p>
     </Boite>
@@ -291,13 +291,12 @@ function EtatTelephone() {
 }
 
 /**
- * Page « Ce téléphone » : réglages et gestes de l'explorateur, mobile d'abord. Gestes vitaux en tête (Je vais bien,
- * SOS), puis la pause, l'état des capteurs et les contacts d'urgence.
+ * Page « Ce téléphone » : réglages et gestes de l'explorateur, mobile d'abord. Gestes vitaux en tête, visibles sans
+ * défiler (Je vais bien, SOS), puis l'activation, la pause, l'état des capteurs et les contacts d'urgence.
  */
 export function ReglagesTelephone() {
   return (
     <div className="flex flex-col gap-6 pb-[env(safe-area-inset-bottom)]">
-      <Activation />
       <Boite as="section" aria-labelledby="titre-gestes" rembourrage="lg" className="flex flex-col gap-5">
         <h2 id="titre-gestes" className="sr-only">
           Gestes vers le QG
@@ -305,6 +304,7 @@ export function ReglagesTelephone() {
         <JeVaisBien />
         <BoutonSos />
       </Boite>
+      <Activation />
       <div className="grid gap-6 md:grid-cols-2">
         <PauseCamp />
         <EtatTelephone />

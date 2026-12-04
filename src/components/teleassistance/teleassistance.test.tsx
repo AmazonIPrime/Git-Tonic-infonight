@@ -160,11 +160,12 @@ describe("télé-assistance globale du téléphone", () => {
     expect(await debloquerSonGlobal()).toBe("impossible");
   });
 
-  it("masque la pastille sur la carte, le QG et la page de réglages", () => {
+  it("masque la pastille sur la carte, le QG, la page de réglages et le test de vigilance", () => {
     expect(pastilleVisible("/carte")).toBe(false);
     expect(pastilleVisible("/qg")).toBe(false);
     expect(pastilleVisible("/qg/telephone")).toBe(false);
-    expect(pastilleVisible("/qg/vigilance")).toBe(true);
+    expect(pastilleVisible("/qg/vigilance")).toBe(false);
+    expect(pastilleVisible("/sante")).toBe(true);
     etat.chemin = "/carte";
     render(<Teleassistance />);
     expect(screen.queryByRole("link")).toBeNull();

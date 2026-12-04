@@ -58,6 +58,15 @@ describe("page « Ce téléphone »", () => {
     vi.clearAllMocks();
   });
 
+  it("met « Je vais bien » et le SOS avant l'activation, pour qu'ils se voient sans défiler", () => {
+    render(<ReglagesTelephone />);
+    const jeVaisBien = screen.getByRole("button", { name: "Je vais bien" });
+    const sos = screen.getByRole("button", { name: /^SOS/ });
+    const activation = interrupteur(/Télé-assistance active/);
+    expect(jeVaisBien.compareDocumentPosition(sos) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(sos.compareDocumentPosition(activation) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("active tout d'un seul geste : capteur de mouvement iOS d'abord, puis son et GPS", async () => {
     render(<ReglagesTelephone />);
     expect(interrupteur(/Télé-assistance active/)).toHaveAttribute("aria-checked", "false");
@@ -66,7 +75,7 @@ describe("page « Ce téléphone »", () => {
     expect(localStorage.getItem(CLE_TELEASSISTANCE)).toBe("oui");
     expect(localStorage.getItem(CLE_SURVEILLANCE)).toBe("oui");
     expect(interrupteur(/Télé-assistance active/)).toHaveAttribute("aria-checked", "true");
-    expect(screen.getAllByRole("status")[0]).toHaveTextContent("Télé-assistance active : le QG reçoit tes nouvelles.");
+    expect(screen.getByRole("status", { name: "État de la télé-assistance" })).toHaveTextContent("Télé-assistance active : le QG reçoit tes nouvelles.");
   });
 
   it("dit ce qui manque après l'activation : mouvement refusé, pas de son", async () => {
@@ -74,7 +83,7 @@ describe("page « Ce téléphone »", () => {
     inscrireDeblocageSon(null);
     render(<ReglagesTelephone />);
     await cliquer(interrupteur(/Télé-assistance active/));
-    const statut = screen.getAllByRole("status")[0];
+    const statut = screen.getByRole("status", { name: "État de la télé-assistance" });
     expect(statut).toHaveTextContent("Capteur de mouvement refusé");
     expect(statut).toHaveTextContent("Pas de son sur ce navigateur");
   });
@@ -90,7 +99,7 @@ describe("page « Ce téléphone »", () => {
     await cliquer(interrupteur(/Télé-assistance active/));
     expect(localStorage.getItem(CLE_TELEASSISTANCE)).toBeNull();
     expect(screen.queryByRole("switch", { name: /Relance/ })).toBeNull();
-    expect(screen.getAllByRole("status")[0]).toHaveTextContent("Télé-assistance arrêtée");
+    expect(screen.getByRole("status", { name: "État de la télé-assistance" })).toHaveTextContent("Télé-assistance arrêtée");
   });
 
   it("« Je vais bien » part en check-in avec la position, et dit s'il attend le réseau", async () => {

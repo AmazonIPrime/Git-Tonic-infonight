@@ -10,21 +10,16 @@ export const metadata: Metadata = { title: "Ce téléphone : télé-assistance" 
 export default function PageTelephone() {
   return (
     <div className="mx-auto max-w-3xl">
-      <TitrePage
-        titre="Ce téléphone"
-        sousTitre="Télé-assistance de l'explorateur : ce que le QG Star Command reçoit de ce téléphone, et tes gestes vers lui."
-        actions={
-          <>
-            <Link href="/qg" className={classesBouton()}>
-              Star Command
-            </Link>
-            <Link href="/qg/vigilance" className={classesBouton()}>
-              Test de vigilance
-            </Link>
-          </>
-        }
-      />
+      <TitrePage titre="Ce téléphone" sousTitre="Tes gestes vers le QG Star Command, et ce qu'il reçoit de ce téléphone." />
       <ReglagesTelephone />
+      <nav aria-label="Autres écrans de la télé-assistance" className="mt-6 flex flex-wrap gap-2">
+        <Link href="/qg" className={classesBouton()}>
+          Star Command
+        </Link>
+        <Link href="/qg/vigilance" className={classesBouton()}>
+          Test de vigilance
+        </Link>
+      </nav>
     </div>
   );
 }
