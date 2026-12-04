@@ -62,6 +62,14 @@ describe("BlocEtapes", () => {
     expect(screen.queryByLabelText("Étape")).toBeNull();
   });
 
+  it("rend le focus à « Ajouter une étape » quand la dernière étape est retirée", () => {
+    const puits = etape(-24.75, 15.35, "Puits");
+    const p = bloc({ etapes: [puits] });
+    fireEvent.click(screen.getByRole("button", { name: "Retirer l'étape 1 : Puits" }));
+    expect(p.surEtapes).toHaveBeenCalledWith([]);
+    expect(screen.getByRole("button", { name: "Ajouter une étape" })).toHaveFocus();
+  });
+
   it("dit pourquoi un ajout est refusé", () => {
     bloc({ erreur: "Une étape existe déjà à cet endroit." });
     expect(screen.getByText("Une étape existe déjà à cet endroit.")).toBeInTheDocument();

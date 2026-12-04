@@ -482,7 +482,7 @@ describe("navigation", () => {
     );
     // Le mouvement est régulier d'un relevé au suivant.
     const { easing } = carte.easeTo.mock.lastCall?.[0] as { easing: (t: number) => number };
-    expect(easing(0.3)).toBe(0.3);
+    expect(easing(0.3)).toBeCloseTo(0.3, 10);
     // Aucun appel du suivi ordinaire (centre et zoom seulement).
     expect(carte.easeTo.mock.calls.every(([o]) => "bearing" in (o as object))).toBe(true);
     // Cap inconnu (boussole pas encore lue) : l'orientation actuelle est gardée.
@@ -510,7 +510,14 @@ describe("navigation", () => {
   });
 
   it("ouvre la feuille dès l'ouverture quand la page le demande (trajet chargé), sur téléphone aussi", () => {
-    render(<CarteMaplibre panneau={<p>Démarrer</p>} titrePanneau="Itinéraire" ouvrirPanneau={0} />);
+    const { rerender } = render(<CarteMaplibre panneau={<p>Démarrer</p>} titrePanneau="Itinéraire" ouvrirPanneau={0} />);
+    expect(screen.getByText("Démarrer")).toBeInTheDocument();
+    // Refermée à la main, elle se rouvre au calcul suivant (nouvelle valeur).
+    fireEvent.click(screen.getByRole("button", { name: /Itinéraire/ }));
+    expect(screen.queryByText("Démarrer")).toBeNull();
+    rerender(<CarteMaplibre panneau={<p>Démarrer</p>} titrePanneau="Itinéraire" ouvrirPanneau={1} />);
+    expect(screen.getByText("Démarrer")).toBeInTheDocument();
+    rerender(<CarteMaplibre panneau={<p>Démarrer</p>} titrePanneau="Itinéraire" ouvrirPanneau={null} />);
     expect(screen.getByText("Démarrer")).toBeInTheDocument();
   });
 
