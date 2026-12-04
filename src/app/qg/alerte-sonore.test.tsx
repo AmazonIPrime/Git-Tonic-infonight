@@ -1,14 +1,8 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  DUREE_BIP_S,
-  FREQUENCE_BIP_HZ,
-  INTERVALLE_RAFRAICHISSEMENT_QG_MS,
-  MOTIF_VIBRATION_ALERTE,
-  RAPPEL_ALERTE_MS,
-  type Statut,
-} from "@/lib/domain/qg";
-import { AlerteSonore, CLE_ALERTES_SONORES } from "./alerte-sonore";
+import { DUREE_BIP_S, FREQUENCE_BIP_HZ, MOTIF_VIBRATION_ALERTE, RAPPEL_ALERTE_MS } from "@/lib/domain/qg";
+import { INTERVALLE_ETAT_QG_MS } from "@/lib/domain/qg-contrat";
+import { AlerteSonore, CLE_ALERTES_SONORES, planifierSonnerieQg } from "./alerte-sonore";
 
 const oscillateur = { type: "", frequency: { value: 0 }, connect: vi.fn((n: unknown) => n), start: vi.fn(), stop: vi.fn() };
 const volume = { gain: { value: 0 }, connect: vi.fn((n: unknown) => n) };
@@ -41,14 +35,18 @@ class FauxContexte {
 
 const vibrate = vi.fn();
 
-function afficher(statut: Statut) {
-  const rendu = render(<AlerteSonore statut={statut} />);
-  /** Rafraîchissement périodique du QG : le serveur renvoie le statut du moment. */
-  return async (suivant: Statut, apresMs = INTERVALLE_RAFRAICHISSEMENT_QG_MS) => {
+/** Clés des alertes non prises en charge ; liste vide = rien à prendre en charge. */
+function afficher(cles: string[]) {
+  const rendu = render(<AlerteSonore alerteNonAcquittee={cles.length > 0} cles={cles} />);
+  /** Rafraîchissement périodique du QG : le serveur renvoie les alertes du moment. */
+  return async (suivantes: string[], apresMs = INTERVALLE_ETAT_QG_MS) => {
     act(() => vi.advanceTimersByTime(apresMs));
-    await act(async () => rendu.rerender(<AlerteSonore statut={suivant} />));
+    await act(async () => rendu.rerender(<AlerteSonore alerteNonAcquittee={suivantes.length > 0} cles={suivantes} />));
   };
 }
+
+const INACTIVITE = "inactivite:2026-12-04T01:00:00.000Z";
+const SOS = "sos:12";
 
 async function cliquer(nom: string) {
   await act(async () => fireEvent.click(screen.getByRole("button", { name: nom })));
@@ -62,7 +60,22 @@ async function geste(evenement: "click" | "keyDown" | "pointerDown" = "click") {
   await act(async () => fireEvent[evenement](document.body, { key: "Enter" }));
 }
 
-const BLOQUE = "touche l'écran une fois, sinon le téléphone ne pourra ni sonner ni vibrer";
+const BLOQUE = "le navigateur attend un geste : touche l'écran une fois";
+const ACTIF = "un bip à chaque nouvelle alerte";
+
+describe("plan de sonnerie du QG", () => {
+  it("se tait sans alerte non prise en charge", () => {
+    expect(planifierSonnerieQg(null, [])).toEqual({ immediate: false, rappelMs: null });
+    expect(planifierSonnerieQg([SOS], [])).toEqual({ immediate: false, rappelMs: null });
+  });
+
+  it("attend le premier rappel à l'ouverture, sonne tout de suite pour une alerte nouvelle", () => {
+    expect(planifierSonnerieQg(null, [SOS])).toEqual({ immediate: false, rappelMs: RAPPEL_ALERTE_MS });
+    expect(planifierSonnerieQg([], [SOS])).toEqual({ immediate: true, rappelMs: RAPPEL_ALERTE_MS });
+    expect(planifierSonnerieQg([INACTIVITE], [INACTIVITE, SOS])).toEqual({ immediate: true, rappelMs: RAPPEL_ALERTE_MS });
+    expect(planifierSonnerieQg([INACTIVITE, SOS], [SOS])).toEqual({ immediate: false, rappelMs: RAPPEL_ALERTE_MS });
+  });
+});
 
 describe("alerte sonore du QG", () => {
   beforeEach(() => {
@@ -80,17 +93,17 @@ describe("alerte sonore du QG", () => {
     vi.restoreAllMocks();
   });
 
-  it("est désactivée par défaut : vibre au passage en ALERTE, sans son", async () => {
-    const rafraichir = afficher("ok");
-    expect(message()).toHaveTextContent("Alertes sonores désactivées.");
-    await rafraichir("alerte");
+  it("est coupée par défaut : vibre à une nouvelle alerte, sans son", async () => {
+    const rafraichir = afficher([]);
+    expect(message()).toHaveTextContent("Son du QG coupé");
+    await rafraichir([SOS]);
     expect(vibrate).toHaveBeenCalledExactlyOnceWith(MOTIF_VIBRATION_ALERTE);
     expect(contextes).toHaveLength(0);
   });
 
   it("s'active d'un geste, mémorise le choix et joue un bip de contrôle", async () => {
-    afficher("ok");
-    await cliquer("Activer les alertes sonores");
+    afficher([]);
+    await cliquer("Activer le son du QG");
     expect(localStorage.getItem(CLE_ALERTES_SONORES)).toBe("oui");
     expect(contextes[0].resume).toHaveBeenCalled();
     expect(oscillateur.frequency.value).toBe(FREQUENCE_BIP_HZ);
@@ -98,18 +111,18 @@ describe("alerte sonore du QG", () => {
     expect(volume.connect).toHaveBeenCalledWith(contextes[0].destination);
     expect(oscillateur.start).toHaveBeenCalledWith(2);
     expect(oscillateur.stop).toHaveBeenCalledWith(2 + DUREE_BIP_S);
-    expect(message()).toHaveTextContent("un bip retentit quand le QG passe en ALERTE");
+    expect(message()).toHaveTextContent(ACTIF);
     expect(screen.getByRole("button", { name: "Couper le son" })).toBeInTheDocument();
   });
 
-  it("bipe et vibre au passage en ALERTE, puis toutes les 10 s, sans repartir à chaque rafraîchissement", async () => {
-    const rafraichir = afficher("surveiller");
-    await cliquer("Activer les alertes sonores");
+  it("bipe à une nouvelle alerte, puis toutes les 10 s, sans repartir à chaque rafraîchissement", async () => {
+    const rafraichir = afficher([]);
+    await cliquer("Activer le son du QG");
     oscillateur.start.mockClear();
-    await rafraichir("alerte");
+    await rafraichir([SOS]);
     expect(oscillateur.start).toHaveBeenCalledOnce();
     expect(vibrate).toHaveBeenCalledExactlyOnceWith(MOTIF_VIBRATION_ALERTE);
-    await rafraichir("alerte", RAPPEL_ALERTE_MS / 2);
+    await rafraichir([SOS], RAPPEL_ALERTE_MS / 2);
     expect(oscillateur.start).toHaveBeenCalledOnce();
     act(() => vi.advanceTimersByTime(RAPPEL_ALERTE_MS / 2));
     expect(oscillateur.start).toHaveBeenCalledTimes(2);
@@ -118,67 +131,64 @@ describe("alerte sonore du QG", () => {
     expect(vibrate).toHaveBeenCalledTimes(3);
   });
 
-  it("se tait quand l'opérateur touche « Alerte vue », pour cette alerte seulement", async () => {
-    const rafraichir = afficher("ok");
-    await cliquer("Activer les alertes sonores");
-    await rafraichir("alerte");
+  it("sonne tout de suite pour un SOS arrivé pendant une alerte pas encore prise en charge", async () => {
+    const rafraichir = afficher([INACTIVITE]);
+    await rafraichir([INACTIVITE, SOS], 1000);
+    expect(vibrate).toHaveBeenCalledExactlyOnceWith(MOTIF_VIBRATION_ALERTE);
+  });
+
+  it("se tait dès que tout est pris en charge, et l'ordre des clés ne compte pas", async () => {
+    const rafraichir = afficher([]);
+    await cliquer("Activer le son du QG");
+    await rafraichir([SOS, INACTIVITE]);
+    vibrate.mockClear();
+    await rafraichir([INACTIVITE, SOS], 1000);
+    expect(vibrate).not.toHaveBeenCalled();
     oscillateur.stop.mockClear();
-    await cliquer("Alerte vue");
+    await rafraichir([], 1000);
     expect(oscillateur.stop).toHaveBeenCalledOnce();
     expect(vibrate).toHaveBeenLastCalledWith(0);
-    expect(screen.queryByRole("button", { name: "Alerte vue" })).not.toBeInTheDocument();
-    oscillateur.start.mockClear();
-    vibrate.mockClear();
-    await rafraichir("alerte");
-    expect(oscillateur.start).not.toHaveBeenCalled();
-    expect(vibrate).not.toHaveBeenCalled();
-    await rafraichir("ok");
-    expect(screen.queryByRole("button", { name: "Alerte vue" })).not.toBeInTheDocument();
-    await rafraichir("alerte");
-    expect(oscillateur.start).toHaveBeenCalledOnce();
-    expect(screen.getByRole("button", { name: "Alerte vue" })).toBeInTheDocument();
-  });
-
-  it("ne sonne pas dès l'ouverture d'une page déjà en ALERTE, mais au premier rappel", async () => {
-    localStorage.setItem(CLE_ALERTES_SONORES, "oui");
-    afficher("alerte");
-    act(() => vi.advanceTimersByTime(RAPPEL_ALERTE_MS - 1));
-    expect(vibrate).not.toHaveBeenCalled();
-    act(() => vi.advanceTimersByTime(1));
-    expect(vibrate).toHaveBeenCalledOnce();
-    expect(screen.getByRole("button", { name: "Alerte vue" })).toBeInTheDocument();
-  });
-
-  it("arrête les rappels quand l'alerte se termine", async () => {
-    const rafraichir = afficher("ok");
-    await rafraichir("alerte");
-    await rafraichir("ok", RAPPEL_ALERTE_MS / 2);
     vibrate.mockClear();
     act(() => vi.advanceTimersByTime(RAPPEL_ALERTE_MS * 3));
     expect(vibrate).not.toHaveBeenCalled();
   });
 
-  it("retrouve le choix après un rechargement et attend un geste valable sur téléphone pour débloquer le son", async () => {
+  it("ne sonne pas dès l'ouverture d'une page déjà en alerte, mais au premier rappel", async () => {
     localStorage.setItem(CLE_ALERTES_SONORES, "oui");
-    afficher("ok");
+    afficher([SOS]);
+    act(() => vi.advanceTimersByTime(RAPPEL_ALERTE_MS - 1));
+    expect(vibrate).not.toHaveBeenCalled();
+    act(() => vi.advanceTimersByTime(1));
+    expect(vibrate).toHaveBeenCalledOnce();
+  });
+
+  it("ignore les clés quand aucune alerte n'attend de prise en charge", () => {
+    render(<AlerteSonore alerteNonAcquittee={false} cles={[SOS]} />);
+    act(() => vi.advanceTimersByTime(RAPPEL_ALERTE_MS * 2));
+    expect(vibrate).not.toHaveBeenCalledWith(MOTIF_VIBRATION_ALERTE);
+  });
+
+  it("retrouve le choix après un rechargement et attend un geste valable pour débloquer le son", async () => {
+    localStorage.setItem(CLE_ALERTES_SONORES, "oui");
+    afficher([]);
     expect(message()).toHaveTextContent(BLOQUE);
     await geste("pointerDown");
     expect(contextes).toHaveLength(0);
     await geste("click");
     expect(contextes[0].resume).toHaveBeenCalled();
-    expect(message()).toHaveTextContent("un bip retentit");
+    expect(message()).toHaveTextContent(ACTIF);
   });
 
   it("se débloque aussi au clavier", async () => {
     localStorage.setItem(CLE_ALERTES_SONORES, "oui");
-    afficher("ok");
+    afficher([]);
     await geste("keyDown");
-    expect(message()).toHaveTextContent("un bip retentit");
+    expect(message()).toHaveTextContent(ACTIF);
   });
 
   it("continue d'écouter les gestes tant que le navigateur refuse le son, puis arrête", async () => {
     localStorage.setItem(CLE_ALERTES_SONORES, "oui");
-    afficher("ok");
+    afficher([]);
     autorisation = "non";
     await geste();
     autorisation = "erreur";
@@ -186,21 +196,21 @@ describe("alerte sonore du QG", () => {
     expect(message()).toHaveTextContent(BLOQUE);
     autorisation = "oui";
     await geste();
-    expect(message()).toHaveTextContent("un bip retentit");
+    expect(message()).toHaveTextContent(ACTIF);
     await geste();
     expect(contextes[0].resume).toHaveBeenCalledTimes(3);
   });
 
-  it("repasse en bloqué quand le téléphone suspend le son, et se réarme au geste suivant", async () => {
-    const rafraichir = afficher("ok");
-    await cliquer("Activer les alertes sonores");
+  it("repasse en bloqué quand le navigateur suspend le son, et se réarme au geste suivant", async () => {
+    const rafraichir = afficher([]);
+    await cliquer("Activer le son du QG");
     act(() => contextes[0].changer("suspended"));
     expect(message()).toHaveTextContent(BLOQUE);
     oscillateur.start.mockClear();
-    await rafraichir("alerte");
+    await rafraichir([SOS]);
     expect(oscillateur.start).not.toHaveBeenCalled();
     await geste();
-    expect(message()).toHaveTextContent("un bip retentit");
+    expect(message()).toHaveTextContent(ACTIF);
   });
 
   it("reste juste quand la création de l'AudioContext échoue", async () => {
@@ -212,45 +222,45 @@ describe("alerte sonore du QG", () => {
         }
       },
     );
-    afficher("ok");
-    await cliquer("Activer les alertes sonores");
+    afficher([]);
+    await cliquer("Activer le son du QG");
     expect(message()).toHaveTextContent(BLOQUE);
   });
 
   it("ferme l'AudioContext quand la page est quittée", async () => {
-    afficher("ok");
-    await cliquer("Activer les alertes sonores");
+    afficher([]);
+    await cliquer("Activer le son du QG");
     cleanup();
     expect(contextes[0].close).toHaveBeenCalled();
   });
 
   it("coupe le son, la vibration et oublie le choix", async () => {
-    afficher("ok");
-    await cliquer("Activer les alertes sonores");
+    afficher([]);
+    await cliquer("Activer le son du QG");
     await cliquer("Couper le son");
-    expect(oscillateur.stop).toHaveBeenCalledTimes(2);
+    expect(oscillateur.stop).toHaveBeenCalled();
     expect(vibrate).toHaveBeenCalledWith(0);
     expect(contextes[0].close).toHaveBeenCalled();
     expect(localStorage.getItem(CLE_ALERTES_SONORES)).toBeNull();
-    expect(message()).toHaveTextContent("Alertes sonores désactivées.");
+    expect(message()).toHaveTextContent("Son du QG coupé");
   });
 
   it("se rabat sur webkitAudioContext (Safari ancien)", async () => {
     vi.stubGlobal("AudioContext", undefined);
     vi.stubGlobal("webkitAudioContext", FauxContexte);
-    afficher("ok");
-    await cliquer("Activer les alertes sonores");
+    afficher([]);
+    await cliquer("Activer le son du QG");
     expect(contextes).toHaveLength(1);
-    expect(message()).toHaveTextContent("un bip retentit");
+    expect(message()).toHaveTextContent(ACTIF);
   });
 
   it("prévient quand le navigateur ne sait pas jouer de son", async () => {
     vi.stubGlobal("AudioContext", undefined);
     vi.stubGlobal("navigator", {});
-    const rafraichir = afficher("ok");
-    await cliquer("Activer les alertes sonores");
-    expect(message()).toHaveTextContent("seule la vibration préviendra");
-    await rafraichir("alerte");
+    const rafraichir = afficher([]);
+    await cliquer("Activer le son du QG");
+    expect(message()).toHaveTextContent("surveille l'écran");
+    await rafraichir([SOS]);
     expect(contextes).toHaveLength(0);
   });
 
@@ -261,8 +271,8 @@ describe("alerte sonore du QG", () => {
     vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
       throw new Error("stockage refusé");
     });
-    afficher("ok");
-    await cliquer("Activer les alertes sonores");
-    expect(message()).toHaveTextContent("un bip retentit");
+    afficher([]);
+    await cliquer("Activer le son du QG");
+    expect(message()).toHaveTextContent(ACTIF);
   });
 });

@@ -10,6 +10,9 @@ import {
   ECART_RELEVES_MOUVEMENT_MS,
   INTENSITE_MAX,
   RAPPEL_ALERTE_MS,
+  dateMarquee,
+  decouperMessage,
+  messageEnTexte,
   avancerRelance,
   relanceDue,
   classerVigilance,
@@ -340,5 +343,21 @@ describe("relance « Tout va bien ? » sur le téléphone", () => {
     const rendue = avancerRelance(dejaVue, visible(retour, true));
     expect(rendue.etat).toMatchObject({ phase: "relance", declarer: false });
     expect(rendue.suivi.afficheeMs).toBe(retour);
+  });
+});
+
+describe("heures marquées dans les messages du QG", () => {
+  it("découpe le texte et les dates, et écrit le texte brut en UTC", () => {
+    const message = `SOS à ${dateMarquee("2026-12-04T02:18:00.000Z")}, puis ${dateMarquee("2026-12-04T02:19:00.000Z")}.`;
+    expect(decouperMessage(message)).toEqual([
+      { texte: "SOS à ", date: false },
+      { texte: "2026-12-04T02:18:00.000Z", date: true },
+      { texte: ", puis ", date: false },
+      { texte: "2026-12-04T02:19:00.000Z", date: true },
+      { texte: ".", date: false },
+    ]);
+    expect(messageEnTexte(message)).toBe("SOS à 02:18 UTC, puis 02:19 UTC.");
+    expect(messageEnTexte("Sans heure.")).toBe("Sans heure.");
+    expect(decouperMessage("")).toEqual([]);
   });
 });

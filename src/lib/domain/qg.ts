@@ -82,7 +82,11 @@ export type RelanceSansReponse = { date: string };
 
 export const STATUTS = ["ok", "surveiller", "alerte"] as const;
 export type Statut = (typeof STATUTS)[number];
-type Constat = { gravite: Statut; message: string };
+/**
+ * Constat d'une règle du statut. `cle` est stable d'un rafraîchissement à l'autre (jamais dérivée de l'heure du calcul) :
+ * le QG s'en sert comme clé React et comme cible de la prise en charge (voir qg-etat.ts).
+ */
+export type Constat = { cle: string; gravite: Exclude<Statut, "ok">; message: string };
 
 export type EtatExplorateur = {
   statut: Statut;
@@ -173,7 +177,7 @@ export function validerIntensite(v: unknown): number | null {
   return Math.min(v, INTENSITE_MAX);
 }
 
-function plusRecent<T extends { date: string }>(liste: readonly T[]): T | null {
+export function plusRecent<T extends { date: string }>(liste: readonly T[]): T | null {
   let retenu: T | null = null;
   for (const element of liste) {
     if (retenu === null || Date.parse(element.date) > Date.parse(retenu.date)) retenu = element;
@@ -181,11 +185,11 @@ function plusRecent<T extends { date: string }>(liste: readonly T[]): T | null {
   return retenu;
 }
 
-function minutesEcoulees(date: string, maintenant: Date): number {
+export function minutesEcoulees(date: string, maintenant: Date): number {
   return Math.max(0, Math.floor((maintenant.getTime() - Date.parse(date)) / 60_000));
 }
 
-function dernierSigneDeVie(tests: readonly TestEnregistre[], signes: readonly SigneDeVie[]): SigneDeVie | null {
+export function dernierSigneDeVie(tests: readonly TestEnregistre[], signes: readonly SigneDeVie[]): SigneDeVie | null {
   return plusRecent<SigneDeVie>([...signes, ...tests.map((t) => ({ type: "test" as const, date: t.date }))]);
 }
 
@@ -208,26 +212,35 @@ export function relanceSansReponseEnCours(
   return reponse === null || Date.parse(relance.date) > Date.parse(reponse.date) ? relance : null;
 }
 
-function constatRelance(relance: RelanceSansReponse | null, maintenant: Date): Constat | null {
+export function constatRelance(relance: RelanceSansReponse | null, maintenant: Date): Constat | null {
   if (relance === null) return null;
   const minutes = minutesEcoulees(relance.date, maintenant);
-  return { gravite: "alerte", message: `L'explorateur ne répond pas à la relance « Tout va bien ? » (signalé il y a ${minutes} min).` };
+  return { cle: `relance:${relance.date}`, gravite: "alerte", message: `L'explorateur ne répond pas à la relance « Tout va bien ? » (signalé il y a ${minutes} min).` };
 }
 
-function constatActivite(minutes: number | null): Constat | null {
-  if (minutes === null) return { gravite: "surveiller", message: "Aucun signe de vie enregistré pour l'instant." };
-  if (minutes >= INACTIVITE_MAX_MINUTES) return { gravite: "alerte", message: `Aucun signe de vie depuis ${minutes} min.` };
-  return null;
+/** Sans signe de vie : à surveiller ; INACTIVITE_MAX_MINUTES et plus depuis le dernier : alerte. */
+export function constatActivite(dernierSigne: SigneDeVie | null, maintenant: Date): Constat | null {
+  if (dernierSigne === null) return { cle: "aucun:signe", gravite: "surveiller", message: "Aucun signe de vie enregistré pour l'instant." };
+  const minutes = minutesEcoulees(dernierSigne.date, maintenant);
+  if (minutes < INACTIVITE_MAX_MINUTES) return null;
+  return { cle: `inactivite:${dernierSigne.date}`, gravite: "alerte", message: `Aucun signe de vie depuis ${minutes} min.` };
 }
 
-function constatVigilance(test: TestEnregistre | null, maintenant: Date): Constat | null {
-  if (test?.niveau === "degradee") {
+export function constatVigilance(test: TestEnregistre | null, maintenant: Date): Constat | null {
+  if (test === null) return null;
+  const cle = `vigilance:${test.date}`;
+  if (test.niveau === "degradee") {
     const minutes = minutesEcoulees(test.date, maintenant);
-    if (minutes <= ANCIENNETE_MAX_TEST_MINUTES) return { gravite: "alerte", message: "Dernier test : vigilance dégradée." };
-    return { gravite: "surveiller", message: `Dernier test ancien (dégradé il y a ${minutes} min) : refais le test.` };
+    if (minutes <= ANCIENNETE_MAX_TEST_MINUTES) return { cle, gravite: "alerte", message: "Dernier test : vigilance dégradée." };
+    return { cle, gravite: "surveiller", message: `Dernier test ancien (dégradé il y a ${minutes} min) : refais le test.` };
   }
-  if (test?.niveau === "moyenne") return { gravite: "surveiller", message: "Dernier test : vigilance moyenne." };
+  if (test.niveau === "moyenne") return { cle, gravite: "surveiller", message: "Dernier test : vigilance moyenne." };
   return null;
+}
+
+/** Statut le plus grave d'une liste de constats (ok sans constat). */
+export function statutDe(constats: readonly Pick<Constat, "gravite">[]): Statut {
+  return STATUTS[Math.max(0, ...constats.map((c) => STATUTS.indexOf(c.gravite)))];
 }
 
 /**
@@ -266,10 +279,10 @@ export function evaluerEtat(
   const minutesDepuis = dernierSigne ? minutesEcoulees(dernierSigne.date, maintenant) : null;
   const constats = [
     constatRelance(relanceSansReponseEnCours(tests, signes, relances), maintenant),
-    constatActivite(minutesDepuis),
+    constatActivite(dernierSigne, maintenant),
     constatVigilance(dernierTest, maintenant),
   ].filter((c) => c !== null);
-  const statut = STATUTS[Math.max(0, ...constats.map((c) => STATUTS.indexOf(c.gravite)))];
+  const statut = statutDe(constats);
   return { statut, dernierSigne, minutesDepuis, alertes: constats.map((c) => c.message) };
 }
 
@@ -347,4 +360,28 @@ export function formaterHorodatage(date: Date | string, { fuseau, jour = true }:
   const valeur = (type: Intl.DateTimeFormatPartTypes) => parties.find((p) => p.type === type)?.value ?? "";
   const heure = `${valeur("hour")}:${valeur("minute")}`;
   return jour ? `${valeur("day")}/${valeur("month")} à ${heure}` : heure;
+}
+
+/* Un message rendu par le serveur ne connaît pas le fuseau de l'opérateur : il porte ses heures sous la forme
+ * `[[date ISO]]`, que l'affichage remplace par l'heure du navigateur (voir MessageQg) et que le texte brut écrit en UTC. */
+const MARQUE_DATE = /\[\[(\d{4}-\d{2}-\d{2}T[\d:.]+Z)\]\]/;
+
+/** Date ISO marquée dans un message, à écrire à la place de l'heure. */
+export function dateMarquee(iso: string): string {
+  return `[[${iso}]]`;
+}
+
+/** Morceaux d'un message : texte, ou date marquée ; les dates sont aux rangs impairs. */
+export function decouperMessage(message: string): { texte: string; date: boolean }[] {
+  return message
+    .split(MARQUE_DATE)
+    .map((morceau, i) => ({ texte: morceau, date: i % 2 === 1 }))
+    .filter((m) => m.texte !== "");
+}
+
+/** Le message en texte brut (étiquettes, lecteurs d'écran) : les heures y sont en UTC, dites. */
+export function messageEnTexte(message: string): string {
+  return decouperMessage(message)
+    .map((m) => (m.date ? `${formaterHorodatage(m.texte, { fuseau: "UTC", jour: false })} UTC` : m.texte))
+    .join("");
 }
