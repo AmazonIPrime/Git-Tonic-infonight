@@ -17,7 +17,7 @@ type Appel = { url: string; corps: Corps };
 
 let appels: Appel[] = [];
 /** Réponse du faux serveur à chaque requête (par défaut : tout est accepté). */
-let repondre: (appel: Appel) => Promise<{ ok: boolean; status: number; json: () => Promise<unknown> }>;
+let repondre: (appel: Appel) => Promise<{ ok: boolean; status: number; redirected?: boolean; json: () => Promise<unknown> }>;
 
 function accepterTout(appel: Appel) {
   const ids = [...(appel.corps.battements ?? []), ...(appel.corps.evenements ?? [])].map((e) => e.id);
@@ -105,13 +105,27 @@ describe("file d'envoi hors ligne du téléphone", () => {
     expect(idsEnFile()).toEqual([]);
   });
 
-  it("retire tout le paquet sur une réponse 200, même illisible", async () => {
+  it("garde tout sur une réponse 200 illisible ou venue d'une redirection (portail captif, page de connexion)", async () => {
     repondre = () => Promise.resolve({ ok: true, status: 200, json: () => Promise.reject(new SyntaxError("pas du JSON")) });
-    await mettreEnFile({ route: "battement", donnee: battement("b-0000001") });
-    expect(idsEnFile()).toEqual([]);
-    repondre = () => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ acceptes: [1], refuses: ["b-0000002"] }) });
-    await mettreEnFile({ route: "battement", donnee: battement("b-0000002") });
-    expect(idsEnFile()).toEqual([]);
+    await mettreEnFile({ route: "evenement", donnee: { id: "e-0000001", type: "sos", date: "2026-12-04T02:00:00.000Z", position: null } });
+    expect(idsEnFile()).toEqual(["e-0000001"]);
+    repondre = () => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ autre: true }) });
+    await viderFile();
+    expect(idsEnFile()).toEqual(["e-0000001"]);
+    repondre = (appel) => accepterTout(appel).then((r) => ({ ...r, redirected: true }));
+    await viderFile();
+    expect(idsEnFile()).toEqual(["e-0000001"]);
+    expect(magasinEchec.lire()).toBe(true);
+  });
+
+  it("ne retire que les ids cités par le serveur, plus ceux dont le format ne sera jamais cité", async () => {
+    repondre = () => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ acceptes: [1, "b-0000001"], refuses: ["b-0000002"] }) });
+    envoyerBattement(battement("b-0000001"));
+    envoyerBattement(battement("b-0000002"));
+    envoyerBattement(battement("b-0000003"));
+    envoyerBattement(battement("court"));
+    await viderFile();
+    expect(idsEnFile()).toEqual(["b-0000003"]);
   });
 
   it("n'envoie qu'un vidage à la fois et garde ce qui arrive pendant l'envoi", async () => {

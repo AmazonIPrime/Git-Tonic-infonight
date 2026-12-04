@@ -1,5 +1,6 @@
 import type { BattementEntrant, EvenementEntrant, PositionEntrante, ReponseEnvoi, TypeEvenement } from "@/lib/domain/qg-contrat";
 import { ajouterAFile, corpsDuPaquet, paquetSuivant, retirerTraites, type ElementFile, type Paquet } from "@/lib/domain/qg-telephone";
+import { validerIdClient } from "@/lib/domain/qg-validation";
 import { nouvelId } from "./identifiant";
 import { creerMagasinLocal, creerMagasinMemoire, estObjet, useMagasin } from "./magasin";
 
@@ -41,9 +42,11 @@ function lireReponse(v: unknown): ReponseEnvoi | null {
 }
 
 /**
- * Envoie un paquet. 200 : tout le paquet est traité (un id que le serveur n'a pas cité était illisible pour lui : on ne
- * le renverra pas). 400 / 413 : le paquet est refusé en bloc, on le jette (sinon il bloquerait la file pour toujours).
- * Réseau coupé, 5xx, route absente (ancien déploiement) : on garde tout pour plus tard.
+ * Envoie un paquet. 200 avec une réponse lisible : on retire les ids que le serveur cite (acceptés ou refusés) et ceux
+ * dont le format ne pourra jamais être cité (illisibles pour lui). 200 illisible ou venu d'une redirection (page de
+ * connexion d'un proxy, portail captif) : le serveur n'a rien confirmé, on garde tout. 400 / 413 : le paquet est refusé
+ * en bloc, on le jette (sinon il bloquerait la file pour toujours). Réseau coupé, 5xx, route absente (ancien
+ * déploiement) : on garde tout pour plus tard.
  */
 async function envoyer(file: readonly ElementFile[], paquet: Paquet): Promise<ReponseEnvoi | null> {
   try {
@@ -54,9 +57,12 @@ async function envoyer(file: readonly ElementFile[], paquet: Paquet): Promise<Re
       cache: "no-store",
     });
     if (reponse.status === 400 || reponse.status === 413) return { acceptes: [], refuses: paquet.ids };
-    if (!reponse.ok) return null;
+    if (!reponse.ok || reponse.redirected) return null;
     const lue = lireReponse(await reponse.json().catch(() => null));
-    return { acceptes: [...paquet.ids, ...(lue?.acceptes ?? [])], refuses: lue?.refuses ?? [] };
+    if (lue === null) return null;
+    // Un id au format invalide n'est jamais cité par le serveur : le garder bloquerait la file.
+    const illisibles = paquet.ids.filter((id) => validerIdClient(id) === null);
+    return { acceptes: lue.acceptes, refuses: [...lue.refuses, ...illisibles] };
   } catch {
     return null;
   }
