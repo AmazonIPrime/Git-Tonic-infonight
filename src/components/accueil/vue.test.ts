@@ -14,6 +14,7 @@ const montee: Trajet = {
     { lat: -24.725, lon: 15.47, altitude: 650 },
     { lat: -24.72, lon: 15.47, altitude: 630 },
   ],
+  etapes: [],
 };
 const sansAltitude: Trajet = {
   id: 9,
@@ -23,6 +24,7 @@ const sansAltitude: Trajet = {
     { lat: -24, lon: 15, altitude: null },
     { lat: -24.01, lon: 15, altitude: null },
   ],
+  etapes: [],
 };
 
 describe("vue d'un trajet", () => {

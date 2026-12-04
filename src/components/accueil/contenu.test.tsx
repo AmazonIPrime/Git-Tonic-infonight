@@ -15,6 +15,7 @@ const trajet = (id: number, nom: string, creeLe: string, altitude: number | null
     { lat: -24.7, lon: 15.3, altitude },
     { lat: -24.71, lon: 15.3, altitude: altitude === null ? null : altitude + 40 },
   ],
+  etapes: [],
 });
 
 async function afficher() {

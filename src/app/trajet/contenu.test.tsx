@@ -27,7 +27,7 @@ describe("contenu de la page trajet", () => {
 
   it("résume chaque trajet et liste les lieux", async () => {
     vi.mocked(listerTrajets).mockReturnValue([
-      { id: 1, nom: "Dune 45", creeLe: "2026-12-03T20:00:00.000Z", points: [{ lat: 0, lon: 0, altitude: 100 }, { lat: 0.01, lon: 0, altitude: null }] },
+      { id: 1, nom: "Dune 45", creeLe: "2026-12-03T20:00:00.000Z", points: [{ lat: 0, lon: 0, altitude: 100 }, { lat: 0.01, lon: 0, altitude: null }], etapes: [] },
     ]);
     vi.mocked(listerLieux).mockReturnValue([{ id: 2, nom: "Camp", type: "camp", lat: 0, lon: 0 }]);
     await afficher({});
