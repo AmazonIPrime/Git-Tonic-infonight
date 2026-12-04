@@ -2,9 +2,14 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { Bouton, type VarianteBouton } from "@/components/ui/bouton";
 
 /** Bouton qui recharge `destination` (par défaut le cockpit) avec la position du téléphone en `?lat=..&lon=..`. */
-export function BoutonPosition({ destination = "/cockpit" }: Readonly<{ destination?: string }>) {
+export function BoutonPosition({
+  destination = "/cockpit",
+  libelle = "Me localiser",
+  variante = "primaire",
+}: Readonly<{ destination?: string; libelle?: string; variante?: VarianteBouton }>) {
   const routeur = useRouter();
   const [etat, setEtat] = useState("");
 
@@ -26,10 +31,12 @@ export function BoutonPosition({ destination = "/cockpit" }: Readonly<{ destinat
 
   return (
     <div>
-      <button type="button" onClick={localiser} className="w-full rounded border-2 px-4 py-4 text-xl font-bold">
-        Me localiser
-      </button>
-      <p role="status">{etat}</p>
+      <Bouton variante={variante} taille="lg" pleineLargeur icone="localiser" onClick={localiser}>
+        {libelle}
+      </Bouton>
+      <p role="status" className="mt-1 text-sm text-encre-2">
+        {etat}
+      </p>
     </div>
   );
 }

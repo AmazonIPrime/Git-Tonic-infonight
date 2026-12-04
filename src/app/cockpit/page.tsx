@@ -1,12 +1,12 @@
 import { Suspense } from "react";
+import { TitrePage } from "@/components/ui/titre-page";
 import { ContenuCockpit } from "./contenu";
 
-/** Chantier C1 : voir docs/SUJET.md. */
+/** Chantier C1 : voir docs/SUJET.md. Avant et pendant la sortie : puis-je partir, dois-je m'abriter, et l'essentiel en boîtes. */
 export default function PageCockpit({ searchParams }: Readonly<PageProps<"/cockpit">>) {
   return (
     <div>
-      <h1 className="text-2xl font-bold">Cockpit</h1>
-      <p className="mt-2">Position, météo et alertes.</p>
+      <TitrePage titre="Cockpit" />
       <Suspense fallback={<p>Lecture de la météo…</p>}>
         <ContenuCockpit searchParams={searchParams} />
       </Suspense>

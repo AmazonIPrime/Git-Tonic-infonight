@@ -64,4 +64,27 @@ describe("données météo", () => {
     expect(lendemain?.releve.previsions).toEqual([]);
     expect(alertes(lendemain!.releve)).toEqual(["Prévision périmée : aucun danger ne peut être exclu."]);
   });
+
+  it("demande les mesures du jour et garde lever et coucher hors ligne, le jour même seulement", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-03T21:20:00Z"));
+    const complete = {
+      ...reponse,
+      current: { ...reponse.current, apparent_temperature: 18, wind_gusts_10m: 12, uv_index: 0, visibility: 24000 },
+      daily: { time: ["2026-12-03"], sunrise: ["2026-12-03T06:00"], sunset: ["2026-12-03T19:35"], temperature_2m_max: [38], relative_humidity_2m_min: [9] },
+    };
+    const appel = vi.fn().mockResolvedValueOnce(Response.json(complete)).mockRejectedValue(new Error("hors ligne"));
+    vi.stubGlobal("fetch", appel);
+    const direct = await obtenirMeteo(ici);
+    const adresse = String(appel.mock.calls[0][0]);
+    for (const variable of ["apparent_temperature", "wind_gusts_10m", "uv_index", "visibility", "sunrise", "sunset"]) expect(adresse).toContain(variable);
+    expect(direct?.releve.actuel).toMatchObject({ ressentie: 18, rafales: 12, uv: 0, visibiliteM: 24000 });
+
+    vi.advanceTimersByTime(11 * 60 * 1000);
+    const secours = await obtenirMeteo(ici);
+    expect(secours).toMatchObject({ enDirect: false, releve: { journee: { lever: "2026-12-03T06:00", coucher: "2026-12-03T19:35" } } });
+
+    vi.advanceTimersByTime(24 * 60 * 60 * 1000);
+    expect((await obtenirMeteo(ici))?.releve.journee).toBeNull();
+  });
 });
