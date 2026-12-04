@@ -38,6 +38,7 @@ export type Affichage = {
 export const MODES: Record<Affichage["mode"], string> = {
   pied: "À pied par sentier",
   "vol-oiseau": "À vol d'oiseau, hors piste",
+  mixte: "En partie à pied, en partie hors piste",
   enregistre: "Trajet enregistré",
 };
 
@@ -73,7 +74,7 @@ export function lireReponseItineraire(json: unknown): { itineraire: Itineraire; 
   const it = objet(racine?.itineraire);
   const r = objet(racine?.resume);
   if (!it || !r) return null;
-  const modeOk = it.mode === "pied" || it.mode === "vol-oiseau";
+  const modeOk = it.mode === "pied" || it.mode === "vol-oiseau" || it.mode === "mixte";
   const points = Array.isArray(it.points) && it.points.length > 1 && it.points.every(estPointGps) ? (it.points as PointGps[]) : null;
   const chiffres = [r.distanceM, r.deniveleMonteeM, r.deniveleDescenteM, r.dureeH].every(nombre);
   if (!modeOk || !points || typeof it.source !== "string" || !chiffres) return null;

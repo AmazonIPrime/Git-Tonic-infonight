@@ -5,7 +5,8 @@
 import { distanceMetres, estPointGps, RAYON_TERRE_M, type PointGps } from "@/lib/domain/trajet";
 
 export type ResultatRecherche = { nom: string; detail: string; lat: number; lon: number };
-export type ModeItineraire = "pied" | "vol-oiseau";
+/** « mixte » : à pied sur certains tronçons entre étapes, à vol d'oiseau sur les autres. */
+export type ModeItineraire = "pied" | "vol-oiseau" | "mixte";
 export type Itineraire = { mode: ModeItineraire; points: PointGps[]; source: string };
 
 /** Nombre maximal de résultats de recherche renvoyés. */
@@ -72,13 +73,36 @@ export function lireResultatsPhoton(json: unknown): ResultatRecherche[] {
   return resultats;
 }
 
-/** Un waypoint OSRM trop loin du point demandé : le « chemin » part d'une route sans rapport. */
-function waypointsTropLoin(waypoints: unknown): boolean {
-  if (!Array.isArray(waypoints)) return false;
-  return waypoints.some((w) => {
-    const ecart = estObjet(w) ? w.distance : null;
-    return typeof ecart !== "number" || Number.isNaN(ecart) || ecart > ECART_ROUTE_MAX_M;
-  });
+/** Écart (m) entre un point demandé et la route où OSRM l'a raccroché ; Infinity s'il est illisible. */
+function ecartWaypoint(w: unknown): number {
+  const ecart = estObjet(w) ? w.distance : null;
+  return typeof ecart === "number" && !Number.isNaN(ecart) ? ecart : Infinity;
+}
+
+/**
+ * Route OSRM lue sans jugement : tracé complet, et pour chaque point demandé (départ, étapes, arrivée) l'écart à
+ * la route et le point où OSRM l'a raccroché. ecarts et ancrages valent null si la réponse n'a pas de waypoints.
+ */
+export type RouteOsrm = { trace: PointGps[]; ecarts: number[] | null; ancrages: (PointGps | null)[] | null };
+
+/** Tracé et waypoints de la première route d'une réponse OSRM (geometries=geojson) ; null sans route valide. */
+export function lireRouteOsrm(json: unknown): RouteOsrm | null {
+  if (!estObjet(json) || json.code !== "Ok" || !Array.isArray(json.routes)) return null;
+  const route: unknown = json.routes[0];
+  if (!estObjet(route) || !estObjet(route.geometry) || !Array.isArray(route.geometry.coordinates)) return null;
+  const points = route.geometry.coordinates.map(pointGeoJson);
+  if (points.length < 2 || points.some((p) => p === null)) return null;
+  const waypoints = Array.isArray(json.waypoints) ? (json.waypoints as unknown[]) : null;
+  return {
+    trace: points as PointGps[],
+    ecarts: waypoints && waypoints.map(ecartWaypoint),
+    ancrages: waypoints && waypoints.map((w) => (estObjet(w) ? pointGeoJson(w.location) : null)),
+  };
+}
+
+/** Vrai si un point demandé a été raccroché à plus de ECART_ROUTE_MAX_M (ou à une distance illisible). */
+export function ecartTropGrand(ecart: number): boolean {
+  return ecart > ECART_ROUTE_MAX_M;
 }
 
 /**
@@ -87,12 +111,9 @@ function waypointsTropLoin(waypoints: unknown): boolean {
  * les deux points sont ramenés sur le même sentier à des dizaines de km, la « route » fait 0 m).
  */
 export function lireItineraireOsrm(json: unknown): PointGps[] | null {
-  if (!estObjet(json) || json.code !== "Ok" || !Array.isArray(json.routes) || waypointsTropLoin(json.waypoints)) return null;
-  const route: unknown = json.routes[0];
-  if (!estObjet(route) || !estObjet(route.geometry) || !Array.isArray(route.geometry.coordinates)) return null;
-  const points = route.geometry.coordinates.map(pointGeoJson);
-  if (points.length < 2 || points.some((p) => p === null)) return null;
-  return points as PointGps[];
+  const route = lireRouteOsrm(json);
+  if (!route || route.ecarts?.some(ecartTropGrand)) return null;
+  return route.trace;
 }
 
 const radians = (deg: number) => (deg * Math.PI) / 180;

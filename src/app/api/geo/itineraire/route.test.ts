@@ -33,7 +33,17 @@ describe("GET /api/geo/itineraire", () => {
     vi.restoreAllMocks();
   });
 
-  it.each(["", "de=-22.67,14.53", "a=-22.67,14.53", "de=abc&a=-22.67,14.53", "de=-22.67,14.53&a=95,14", "de=12,&a=-22.67,14.53"])(
+  it.each([
+    "",
+    "de=-22.67,14.53",
+    "a=-22.67,14.53",
+    "de=abc&a=-22.67,14.53",
+    "de=-22.67,14.53&a=95,14",
+    "de=12,&a=-22.67,14.53",
+    "de=-22.67,14.53&a=-22.68,14.53&etapes=abc",
+    "de=-22.67,14.53&a=-22.68,14.53&etapes=-22.675,14.535,Puits|-22.675,14.535,Puits",
+    "de=-22.67,14.53&a=-22.68,14.53&etapes=-22.67005,14.53,Trop%20pr%C3%A8s",
+  ])(
     "refuse des paramètres invalides (%s) sans appeler de source",
     async (q) => {
       const appel = vi.fn();
@@ -57,12 +67,50 @@ describe("GET /api/geo/itineraire", () => {
     expect(corps.resume.deniveleMonteeM).toBeGreaterThan(0);
   });
 
+  it("passe par les étapes et résume chaque tronçon, avec les manœuvres pour la navigation", async () => {
+    const appel = vi.fn().mockImplementation((url: URL | string) => {
+      const u = new URL(String(url));
+      if (!u.pathname.includes("/route/v1/")) return sources(u);
+      return Promise.resolve(
+        Response.json({
+          code: "Ok",
+          routes: [
+            {
+              geometry: { coordinates: [[14.5301, -22.6701], [14.5349, -22.6749], [14.5301, -22.6799]] },
+              legs: [
+                { steps: [{ name: "Piste", maneuver: { type: "depart", location: [14.5301, -22.6701] } }, { name: "", maneuver: { type: "arrive", location: [14.5349, -22.6749] } }] },
+                { steps: [{ name: "", maneuver: { type: "depart", location: [14.5349, -22.6749] } }, { name: "", maneuver: { type: "arrive", location: [14.5301, -22.6799] } }] },
+              ],
+            },
+          ],
+          waypoints: [{ distance: 15 }, { distance: 14 }, { distance: 15 }],
+        }),
+      );
+    });
+    vi.stubGlobal("fetch", appel);
+    const r = await GET(requete("de=-22.67,14.53&a=-22.68,14.53&etapes=-22.675,14.535,Puits%20du%20col"));
+    expect(r.status).toBe(200);
+    expect(new URL(String(appel.mock.calls[0][0])).pathname).toContain("14.530000,-22.670000;14.535000,-22.675000;14.530000,-22.680000");
+    const corps = (await r.json()) as {
+      itineraire: { mode: string; points: { lat: number; lon: number }[] };
+      resume: { distanceM: number };
+      troncons: { mode: string; distanceM: number; dureeH: number }[];
+      manoeuvres: { type: string }[];
+    };
+    expect(corps.itineraire.mode).toBe("pied");
+    expect(corps.itineraire.points).toContainEqual({ lat: -22.675, lon: 14.535 });
+    expect(corps.troncons.map((t) => t.mode)).toEqual(["pied", "pied"]);
+    expect(corps.troncons[0].distanceM + corps.troncons[1].distanceM).toBeCloseTo(corps.resume.distanceM, 6);
+    expect(corps.manoeuvres.map((m) => m.type)).toEqual(["depart", "arrive"]);
+  });
+
   it("garde la ligne à vol d'oiseau sans réseau, altitudes signalées incomplètes", async () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("fetch failed")));
     const r = await GET(requete("de=-25.2,15.1&a=-25.05,15.25"));
     expect(r.status).toBe(200);
-    const corps = (await r.json()) as { itineraire: { mode: string }; resume: { altitudesIncompletes: boolean } };
+    const corps = (await r.json()) as { itineraire: { mode: string }; resume: { altitudesIncompletes: boolean }; manoeuvres: unknown[] };
     expect(corps.itineraire.mode).toBe("vol-oiseau");
+    expect(corps.manoeuvres).toEqual([]);
     expect(corps.resume.altitudesIncompletes).toBe(true);
   });
 

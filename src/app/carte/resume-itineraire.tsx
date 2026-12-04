@@ -54,7 +54,7 @@ function Enregistrer({ affichage, nom }: Readonly<{ affichage: Affichage; nom: s
 /** Résumé d'un itinéraire dans la feuille : mesures en boîtes, mode en clair, source citée, enregistrer, effacer. */
 export function ResumeItineraire({ affichage, surEffacer }: Readonly<{ affichage: Affichage; surEffacer: () => void }>) {
   const r = affichage.resume;
-  const horsPiste = affichage.mode === "vol-oiseau";
+  const horsPiste = affichage.mode === "vol-oiseau" || affichage.mode === "mixte";
   return (
     <section aria-label="Résumé de l'itinéraire" className="space-y-2.5">
       <h2 className="px-1 text-base font-semibold tracking-[-0.01em]">{affichage.titre}</h2>

@@ -25,6 +25,11 @@ describe("ResumeItineraire", () => {
     expect(screen.getByText("Ligne droite à vol d'oiseau")).toBeInTheDocument();
   });
 
+  it("signale en prudence un trajet en partie hors piste", () => {
+    render(<ResumeItineraire affichage={{ ...calcule, mode: "mixte" }} surEffacer={vi.fn()} />);
+    expect(screen.getByText("En partie à pied, en partie hors piste")).toHaveClass("text-prudence-texte");
+  });
+
   it("enregistre au plus 200 points avec le nom proposé, puis le confirme", async () => {
     enregistrer.mockResolvedValue(undefined);
     render(<ResumeItineraire affichage={calcule} surEffacer={vi.fn()} />);

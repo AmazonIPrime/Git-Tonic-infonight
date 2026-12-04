@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lireReponseItineraire, lireResultatsRecherche, MA_POSITION, nomPropose, pointDe, resumeCourt, urlItineraire, urlRecherche, type Affichage } from "./etapes";
+import { lireReponseItineraire, lireResultatsRecherche, MA_POSITION, MODES, nomPropose, pointDe, resumeCourt, urlItineraire, urlRecherche, type Affichage } from "./etapes";
 
 const a = { lat: -24.7, lon: 15.3 };
 const b = { lat: -24.8, lon: 15.4 };
@@ -37,6 +37,12 @@ describe("lireReponseItineraire", () => {
 
   it("lit une réponse complète", () => {
     expect(lireReponseItineraire(bonne)).toEqual({ itineraire: { mode: "pied", points: [a, b], source: "OSRM" }, resume });
+  });
+
+  it("accepte un trajet mixte (en partie à pied, en partie hors piste) et l'écrit en clair", () => {
+    const mixte = { ...bonne, itineraire: { ...bonne.itineraire, mode: "mixte" } };
+    expect(lireReponseItineraire(mixte)?.itineraire.mode).toBe("mixte");
+    expect(MODES.mixte).toBe("En partie à pied, en partie hors piste");
   });
 
   it.each([
