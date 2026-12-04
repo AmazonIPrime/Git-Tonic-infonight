@@ -15,6 +15,7 @@ import {
   type RequeteBattement,
   type RequeteEvenement,
 } from "./qg-contrat";
+import { PAUSE_MAX_HEURES } from "./qg-etat";
 import { distanceMetres } from "./trajet";
 
 /** Ce que le téléphone sait au moment de décider d'un envoi. */
@@ -22,8 +23,8 @@ export type ResumeTelephone = { position: PositionEntrante | null; batterie: Bat
 
 /** Plafond de la file hors ligne : au-delà, les plus vieux battements partent, jamais un événement. */
 export const FILE_MAX = 300;
-/** Pause « Je suis au camp » : 12 h au plus, comme le vérifie le serveur (PAUSE_MAX_HEURES de qg-etat). */
-export const PAUSE_MAX_MS = 12 * 3_600_000;
+/** Pause « Je suis au camp » : la borne du serveur (PAUSE_MAX_HEURES, 12 h), en ms. */
+export const PAUSE_MAX_MS = PAUSE_MAX_HEURES * 3_600_000;
 /** Durées proposées pour la pause, en heures. */
 export const DUREES_PAUSE_H: readonly number[] = [1, 2, 4, 6, 8, 10, 12];
 /** Appui maintenu qui déclenche le SOS : assez long pour ne pas partir dans une poche. */
