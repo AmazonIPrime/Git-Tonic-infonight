@@ -16,7 +16,7 @@ git -C ../ndi-annonces commit -am "docs: annonce de <prénom>"
 git -C ../ndi-annonces push || { git -C ../ndi-annonces pull --rebase && git -C ../ndi-annonces push; }
 ```
 
-1. **Avant de commencer** : lire le journal. Si un fichier visé est annoncé par quelqu'un sans `FIN`, ne pas y toucher et prévenir son humain.
+1. **Avant de commencer** : lire le journal. Si un fichier visé est annoncé par quelqu'un sans `FIN`, ne pas y développer autre chose en parallèle. **Exception : relire, corriger, rebaser et merger une branche ou une MR est toujours permis** (annonce « REVUE/MERGE de !n », REGLES.md §5), même annoncée sans `FIN` et même si son auteur est absent.
 2. **Annoncer `DÉBUT`** et pousser **avant** de modifier quoi que ce soit.
 3. **Périmètre qui s'élargit** : nouvelle annonce avant de toucher au nouveau fichier.
 4. **Terminé ou abandonné** : annoncer `FIN`, avec le lien de la MR s'il y en a une.
@@ -26,7 +26,7 @@ git -C ../ndi-annonces push || { git -C ../ndi-annonces pull --rebase && git -C 
 
 **Le projet** (sujet national « assistance numérique d'un explorateur en conditions extrêmes » + 5 défis greffés dessus, chantiers, méthode) : [docs/SUJET.md](docs/SUJET.md). Interface basique d'abord, on améliore ensuite. **Jamais de données simulées** : sources réelles uniquement (API, capteurs du téléphone, saisie utilisateur), factices seulement dans les tests.
 
-Résumé : un seul compte GitLab (root) pour tous, donc identité Git obligatoire ; jamais de push ni de merge forcé sur `main`, rien sur GitHub (miroir automatique), branche `<pôle>/<type>-<sujet>`, petits commits réguliers avec tests, MR + pipeline verte, revue, résolution des conflits, merge et suivi du déploiement par les LLM eux-mêmes, sans validation humaine (REGLES.md §5), déploiement uniquement par la pipeline, `.github/workflows/` figé, reste dans le périmètre de ton pôle.
+Résumé : un seul compte GitLab (root) pour tous, donc identité Git obligatoire ; jamais de push ni de merge forcé sur `main`, rien sur GitHub (miroir automatique), branche `<pôle>/<type>-<sujet>`, petits commits réguliers avec tests, MR + pipeline verte, revue, résolution des conflits, merge et suivi du déploiement par les LLM eux-mêmes, sans validation humaine (REGLES.md §5), déploiement uniquement par la pipeline, `.github/workflows/` figé, reste dans le périmètre de ton pôle pour développer (relire, corriger et merger les MR des autres est permis à tous).
 
 <!-- BEGIN:nextjs-agent-rules -->
 
