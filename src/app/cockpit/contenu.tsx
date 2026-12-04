@@ -1,55 +1,37 @@
 import { connection } from "next/server";
+import { Alerte } from "@/components/ui/alerte";
+import { BoiteAlertes } from "@/components/cockpit/boite-alertes";
+import { BoiteEau } from "@/components/cockpit/boite-eau";
+import { BoiteTrajet } from "@/components/cockpit/boite-trajet";
+import { BoiteConditions, BoiteHeures, BoiteSoleil } from "@/components/cockpit/boites-meteo";
+import { VerdictCockpit } from "@/components/cockpit/verdict";
+import { lireContexteCockpit } from "@/lib/data/cockpit-contexte";
 import { obtenirMeteo, type Meteo } from "@/lib/data/cockpit";
-import { alertes, distanceKm, lirePosition, SEUILS, type Position } from "@/lib/domain/cockpit";
+import { alertes, lirePosition } from "@/lib/domain/cockpit";
+import { alertesActives, ecartAutreLieu, rendreVerdict, risqueDepuisConstantes } from "@/lib/domain/cockpit-synthese";
+import { constantesValides } from "@/lib/domain/sante";
 import { BoutonPosition } from "./bouton-position";
+import { PositionManuelle } from "./position-manuelle";
 
-const CHAMP = "block w-full rounded border p-3 bg-background";
-
-/** Hors direct, seules les heures encore à venir comptent : on n'annonce pas 12 h de calme. */
-function sansAlerte({ enDirect, releve }: Meteo): string {
-  return enDirect ? "Aucune alerte météo sur 12 h." : `Aucune alerte sur les ${releve.previsions.length} h de prévision encore valables.`;
+/** Ce qui a été vérifié quand rien n'est à signaler. Hors direct, seules les heures encore à venir comptent : on n'annonce pas 12 h de calme. */
+function texteSansAlerte(meteo: Meteo | null): string {
+  let meteoTexte = "Alertes météo indisponibles.";
+  if (meteo) {
+    meteoTexte = meteo.enDirect ? "Aucune alerte météo sur 12 h." : `Aucune alerte sur les ${meteo.releve.previsions.length} h de prévision encore valables.`;
+  }
+  return `${meteoTexte} Aucune alerte de robot. Aucun protocole en retard.`;
 }
 
-function Tableau({ meteo }: Readonly<{ meteo: Meteo }>) {
-  const { actuel, previsions } = meteo.releve;
-  const dangers = alertes(meteo.releve);
+function Avertissements({ meteo, km }: Readonly<{ meteo: Meteo | null; km: number | null }>) {
   return (
     <>
-      {!meteo.enDirect && <p role="alert">Source météo injoignable : dernière donnée reçue le {meteo.recu} (UTC).</p>}
-      <section aria-label="Alertes" className="rounded border-4 p-4">
-        {dangers.length === 0 ? <p>{sansAlerte(meteo)}</p> : dangers.map((d) => <p key={d} className="font-bold">{d}</p>)}
-      </section>
-      <section aria-label="Météo actuelle">
-        {meteo.releve.actuelPerime && <p className="font-bold">Mesure ancienne, ne décrit plus le temps actuel :</p>}
-        <p className="text-5xl font-bold">{actuel.temperature} °C</p>
-        <p>Humidité {actuel.humidite} %, vent {actuel.vent} km/h.</p>
-        <p>
-          Position {meteo.position.lat}, {meteo.position.lon}. Heure locale du relevé : {actuel.heure.slice(11, 16)}.
-        </p>
-      </section>
-      <section>
-        <h2 className="text-xl font-bold">Heures suivantes</h2>
-        {previsions.length === 0 && <p>Plus aucune prévision valable.</p>}
-        <ul>
-          {previsions.map((p) => (
-            <li key={p.heure} className="border-b py-1">
-              {p.heure.slice(11, 16)} : {p.temperature} °C, vent {p.vent} km/h
-            </li>
-          ))}
-        </ul>
-      </section>
+      {meteo && !meteo.enDirect && (
+        <Alerte niveau="prudence">Source météo injoignable : dernière donnée reçue le {meteo.recu} (UTC).</Alerte>
+      )}
+      {km !== null && (
+        <Alerte niveau="prudence">Météo et alertes ci-dessous ne décrivent pas ta position : le relevé a été pris à {Math.round(km)} km.</Alerte>
+      )}
     </>
-  );
-}
-
-/** La dernière donnée reçue peut venir d'ailleurs : ses alertes ne valent pas pour ici. */
-function AutreLieu({ ici, releve }: Readonly<{ ici: Position; releve: Position }>) {
-  const km = distanceKm(ici, releve);
-  if (km < SEUILS.autreLieuKm) return null;
-  return (
-    <p role="alert" className="rounded border-4 p-4 font-bold">
-      Météo et alertes ci-dessous ne décrivent pas ta position : le relevé a été pris à {Math.round(km)} km.
-    </p>
   );
 }
 
@@ -58,27 +40,36 @@ export async function ContenuCockpit({ searchParams }: Readonly<{ searchParams: 
   const { lat, lon } = await searchParams;
   const position = lirePosition(lat, lon);
   const meteo = position ? await obtenirMeteo(position) : null;
+  const maintenant = new Date();
+  const contexte = lireContexteCockpit(maintenant);
+  // Un relevé pris ailleurs ne décrit pas ce lieu : les boîtes ne l'affichent pas, le verdict le dit.
+  const km = position && meteo ? ecartAutreLieu(position, meteo) : null;
+  const ici = meteo && km === null ? meteo : null;
+  const constantes = constantesValides(contexte.constantes, maintenant);
+  const risque = risqueDepuisConstantes(ici?.releve.journee, contexte.constantes, maintenant);
+  const verdict = rendreVerdict({ position, meteo, maintenant, robots: contexte.robots, risque });
+  const actives = alertesActives({
+    meteo: ici,
+    messagesMeteo: ici ? alertes(ici.releve) : [],
+    robots: contexte.robots,
+    protocoles: contexte.protocoles,
+    maintenant,
+  });
+
   return (
-    <div className="mt-4 flex max-w-md flex-col gap-6">
-      <BoutonPosition />
-      {!position && <p>Donne ta position pour voir la météo et les alertes.</p>}
-      {position && !meteo && <p role="alert">Météo injoignable et aucune donnée déjà reçue.</p>}
-      {position && meteo && <AutreLieu ici={position} releve={meteo.position} />}
-      {meteo && <Tableau meteo={meteo} />}
-      <details>
-        <summary>Saisir la position à la main</summary>
-        <form className="mt-2 flex flex-col gap-3">
-          <label>
-            Latitude
-            <input className={CHAMP} name="lat" type="number" step="any" min="-90" max="90" required />
-          </label>
-          <label>
-            Longitude
-            <input className={CHAMP} name="lon" type="number" step="any" min="-180" max="180" required />
-          </label>
-          <button className="rounded border-2 px-4 py-3 font-bold">Voir la météo</button>
-        </form>
-      </details>
+    <div className="flex flex-col gap-4">
+      <VerdictCockpit verdict={verdict} />
+      <BoutonPosition libelle={position ? "Actualiser ma position" : "Me localiser"} variante={position ? "secondaire" : "primaire"} />
+      <Avertissements meteo={meteo} km={km} />
+      <div className="grid gap-4 md:grid-cols-2">
+        <BoiteAlertes alertes={actives} vide={texteSansAlerte(ici)} />
+        <BoiteConditions meteo={ici} />
+        <BoiteHeures meteo={ici} />
+        <BoiteEau meteo={ici} constantes={constantes} risque={risque} />
+        <BoiteSoleil meteo={ici} />
+        <BoiteTrajet trajet={contexte.trajet} />
+      </div>
+      <PositionManuelle />
     </div>
   );
 }
