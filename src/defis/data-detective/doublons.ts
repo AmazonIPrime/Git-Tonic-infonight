@@ -1,5 +1,5 @@
 /** Contrôle « doublon probable » sur le paquetage saisi. Fonctions pures. */
-import { evaluerPaquetage, type Difficulte, type Equipement } from "@/lib/domain/sortie";
+import { evaluerPaquetage, total, type Difficulte, type Equipement } from "@/lib/domain/sortie";
 import type { EquipementEnregistre } from "@/lib/data/sortie";
 
 export type Anomalie = {
@@ -58,20 +58,9 @@ export function sansDoublon(equipements: readonly EquipementEnregistre[], anomal
   return equipements.filter((e) => !retirees.has(e.id));
 }
 
-function lireTotal(problemes: readonly string[], debut: string): number {
-  return Number.parseFloat(problemes.find((p) => p.startsWith(debut))?.slice(debut.length) ?? "");
-}
-
-/**
- * Totaux eau et vivres tels que le domaine les calcule, sans recopier sa règle :
- * pour une durée infinie, il signale toujours les deux manques, avec le total.
- */
+/** Totaux eau et vivres comptés par le domaine « sortie ». */
 export function totaux(equipements: readonly Equipement[]) {
-  const { problemes } = evaluerPaquetage(equipements, Number.POSITIVE_INFINITY, "facile");
-  return {
-    eauLitres: lireTotal(problemes, "Eau insuffisante : "),
-    vivresKcal: lireTotal(problemes, "Vivres insuffisants : "),
-  };
+  return { eauLitres: total(equipements, "eau"), vivresKcal: total(equipements, "vivres") };
 }
 
 export type Sortie = { heures: number; difficulte: Difficulte };
