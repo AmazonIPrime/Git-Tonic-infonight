@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Barre } from "@/components/ui/barre";
 import { fraunces, geist } from "@/components/ui/polices";
-import { Surveillance } from "./qg/surveillance";
+import { Teleassistance } from "@/components/teleassistance/teleassistance";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -23,8 +23,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         </a>
         <Barre />
         <main id="contenu" className="mx-auto w-full max-w-6xl flex-1 px-6 py-8 md:px-8 md:py-12">
-          {/* La surveillance active vit dans le layout : la relance « Tout va bien ? » survit hors de /qg. */}
-          <Surveillance />
+          {/* La télé-assistance vit dans le layout : battement, chute et relance suivent toutes les pages. */}
+          <Teleassistance />
           {children}
         </main>
       </body>

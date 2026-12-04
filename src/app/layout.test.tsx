@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import RootLayout, { metadata, viewport } from "./layout";
@@ -6,8 +6,6 @@ import RootLayout, { metadata, viewport } from "./layout";
 const etatChemin = vi.hoisted(() => ({ chemin: "/" }));
 vi.mock("@/components/ui/polices", () => ({ geist: { variable: "police-geist" }, fraunces: { variable: "police-fraunces" } }));
 vi.mock("next/navigation", () => ({ usePathname: () => etatChemin.chemin }));
-// Les Server Actions du QG entraînent la base SQLite (node:sqlite) : hors d'un test de base, on les simule.
-vi.mock("./qg/actions", () => ({ signalerBienEtre: vi.fn(), signalerRelanceSansReponse: vi.fn() }));
 
 function page() {
   const html = renderToStaticMarkup(RootLayout({ children: <p>Contenu</p> } as LayoutProps<"/">));
@@ -45,21 +43,23 @@ describe("layout racine", () => {
     expect(viewport.themeColor).toBe("#F5F2EA");
   });
 
-  it("montre les commandes de surveillance sur la page QG", () => {
+  it("monte la télé-assistance : rien sur le tableau de bord du QG, la pastille ailleurs", () => {
+    vi.stubGlobal("fetch", vi.fn(() => Promise.reject(new TypeError("hors ligne"))));
     etatChemin.chemin = "/qg";
-    rendre("Télé-assistance");
-    expect(screen.getByText("Télé-assistance")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Activer la surveillance active" })).toBeInTheDocument();
+    rendre("Star Command");
+    expect(screen.getByText("Star Command")).toBeInTheDocument();
+    // Les commandes de la télé-assistance vivent sur /qg/telephone : plus rien dans le layout.
+    expect(screen.queryByRole("button", { name: "Activer la surveillance active" })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Télé-assistance/ })).toBeNull();
+    cleanup();
+    etatChemin.chemin = "/cockpit";
+    rendre("Contenu du cockpit");
+    expect(screen.getByRole("link", { name: /Télé-assistance inactive/ }).getAttribute("href")).toBe("/qg/telephone");
+    vi.unstubAllGlobals();
   });
 
-  it("porte la surveillance active sur les autres pages, sans aucune commande", () => {
+  it("ne rend aucune pastille au rendu serveur (l'état vit sur le téléphone)", () => {
     etatChemin.chemin = "/cockpit";
-    localStorage.setItem("qg-surveillance-active", "oui");
-    rendre("Contenu du cockpit");
-    expect(screen.getByText("Contenu du cockpit")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Activer la surveillance active" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Arrêter la surveillance" })).toBeNull();
-    // Aucune commande de surveillance hors du QG : seule l'alerte plein écran apparaîtra (voir surveillance.test).
-    expect(screen.queryByRole("region", { name: "Surveillance active" })).toBeNull();
+    expect(page().querySelector('a[href="/qg/telephone"]')).toBeNull();
   });
 });

@@ -1,15 +1,19 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { formaterHorodatage } from "@/lib/domain/qg";
+import { telephoneValide } from "@/lib/domain/qg-validation";
 import {
   CLE_CONTACTS,
   ajouterContactUrgence,
+  composerMessageChute,
+  composerMessageSos,
   composerMessageUrgence,
+  contactsASynchroniser,
   estContactUrgence,
   lienSms,
   lireContactsUrgence,
   retirerContactUrgence,
-  telephoneValide,
+  synchroniserContacts,
   useContactsUrgence,
   type ContactUrgence,
 } from "./contacts-urgence";
@@ -36,8 +40,17 @@ function ContactsPourAlerte() {
 
 const SARAH: ContactUrgence = { nom: "Sarah", telephone: "+267 12 345 678" };
 
+/** Faux serveur du QG : réponse HTTP à chaque PUT des contacts. */
+const fetchContacts = vi.fn(() => Promise.resolve({ ok: true, status: 200 }));
+
+beforeEach(() => {
+  vi.stubGlobal("fetch", fetchContacts);
+});
+
 describe("contacts d'urgence sur le téléphone", () => {
   afterEach(() => {
+    vi.unstubAllGlobals();
+    fetchContacts.mockClear();
     localStorage.clear();
     vi.restoreAllMocks();
   });
@@ -60,10 +73,37 @@ describe("contacts d'urgence sur le téléphone", () => {
     expect(lireContactsUrgence()).toEqual([{ nom: "Karim", telephone: "06 12 34 56 78" }]);
   });
 
-  it("refuse un nom vide ou un téléphone sans assez de chiffres", () => {
+  it("refuse un nom vide ou trop long, un téléphone sans assez de chiffres, et plus de 10 contacts", () => {
     expect(ajouterContactUrgence("", "123456")).toBe(false);
     expect(ajouterContactUrgence("Sarah", "123")).toBe(false);
+    expect(ajouterContactUrgence("x".repeat(61), "123456")).toBe(false);
+    expect(estContactUrgence({ nom: 3, telephone: "123456" })).toBe(false);
     expect(lireContactsUrgence()).toEqual([]);
+    for (let i = 0; i < 10; i += 1) expect(ajouterContactUrgence(`Contact ${i}`, `06 00 00 00 0${i}`)).toBe(true);
+    expect(ajouterContactUrgence("Onzième", "06 11 11 11 11")).toBe(false);
+  });
+
+  it("envoie la liste complète au QG à chaque changement, et retient un envoi raté", async () => {
+    ajouterContactUrgence("Sarah", "+267 12 345 678");
+    expect(fetchContacts).toHaveBeenCalledWith("/api/qg/contacts", expect.objectContaining({ method: "PUT", body: JSON.stringify({ contacts: [SARAH] }) }));
+    fetchContacts.mockRejectedValueOnce(new TypeError("hors ligne"));
+    expect(await synchroniserContacts()).toBe(false);
+    expect(contactsASynchroniser()).toBe(true);
+    fetchContacts.mockResolvedValueOnce({ ok: false, status: 503 });
+    expect(await synchroniserContacts()).toBe(false);
+    fetchContacts.mockResolvedValueOnce({ ok: false, status: 400 });
+    expect(await synchroniserContacts()).toBe(true);
+    expect(await synchroniserContacts()).toBe(true);
+    expect(contactsASynchroniser()).toBe(false);
+  });
+
+  it("compose les SMS d'un SOS et d'une chute", () => {
+    const quand = formaterHorodatage(new Date("2026-12-03T22:00:00Z"));
+    const position = { latitude: 1, longitude: 2 };
+    expect(composerMessageSos(Date.parse("2026-12-03T22:00:00Z"), position)).toBe(
+      `SOS : j'ai besoin d'aide, envoyé le ${quand} (heure du téléphone). Préviens les secours. Ma position : 1.0000, 2.0000.`,
+    );
+    expect(composerMessageChute(Date.parse("2026-12-03T22:00:00Z"), null)).toContain(`détecté une chute le ${quand}`);
   });
 
   it("ignore les entrées abîmées du stockage", () => {
@@ -99,8 +139,9 @@ describe("contacts d'urgence sur le téléphone", () => {
   });
 });
 
-describe("gestion des contacts d'urgence sur la page QG", () => {
+describe("gestion des contacts d'urgence sur la page « Ce téléphone »", () => {
   afterEach(() => {
+    vi.unstubAllGlobals();
     localStorage.clear();
     vi.restoreAllMocks();
   });
@@ -115,8 +156,8 @@ describe("gestion des contacts d'urgence sur la page QG", () => {
     render(<GestionContactsUrgence />);
     expect(screen.getByText("Aucun contact pour l'instant.")).toBeInTheDocument();
     await ajouterViaFormulaire();
-    expect(screen.getByText("Sarah — +267 12 345 678")).toBeInTheDocument();
-    expect(screen.getByText("Contact ajouté : il sera proposé sur l'écran « Tout va bien ? ».")).toBeInTheDocument();
+    expect(screen.getByText("+267 12 345 678")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Contact ajouté, et transmis au QG dès que le réseau le permet.");
     fireEvent.click(screen.getByRole("button", { name: "Retirer Sarah" }));
     expect(screen.getByText("Aucun contact pour l'instant.")).toBeInTheDocument();
   });
@@ -126,19 +167,19 @@ describe("gestion des contacts d'urgence sur la page QG", () => {
     await ajouterViaFormulaire();
     fireEvent.change(screen.getByLabelText("Nom"), { target: { value: "" } });
     fireEvent.click(screen.getByRole("button", { name: "Ajouter le contact" }));
-    expect(screen.getByText("Nom et téléphone obligatoires (au moins 6 chiffres).")).toBeInTheDocument();
-    expect(screen.getByText("Sarah — +267 12 345 678")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent(/Nom \(60 caractères au plus\) et téléphone \(au moins 6 chiffres\) obligatoires/);
+    expect(screen.getByText("+267 12 345 678")).toBeInTheDocument();
   });
 
   it("active l'option SMS seulement avec au moins un contact", async () => {
     render(<GestionContactsUrgence />);
-    fireEvent.click(screen.getByRole("button", { name: "Proposer les SMS d'urgence sur l'écran d'alerte" }));
+    fireEvent.click(screen.getByRole("button", { name: "Proposer les SMS sur les écrans d'alerte" }));
     expect(screen.getByText("Ajoute d'abord un contact : sans numéro, personne ne peut être prévenu.")).toBeInTheDocument();
     expect(localStorage.getItem(CLE_CONTACTS_ACTIFS)).toBeNull();
     await ajouterViaFormulaire();
-    fireEvent.click(screen.getByRole("button", { name: "Proposer les SMS d'urgence sur l'écran d'alerte" }));
+    fireEvent.click(screen.getByRole("button", { name: "Proposer les SMS sur les écrans d'alerte" }));
     expect(localStorage.getItem(CLE_CONTACTS_ACTIFS)).toBe("oui");
-    expect(screen.getByRole("button", { name: "Ne plus proposer les SMS d'urgence" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Ne plus proposer les SMS sur les écrans d'alerte" })).toBeInTheDocument();
   });
 
   it("ne propose à l'alerte que les contacts, et seulement si l'option est active", async () => {
