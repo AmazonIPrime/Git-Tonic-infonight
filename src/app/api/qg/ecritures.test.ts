@@ -7,7 +7,11 @@ import { PUT as putContacts } from "./contacts/route";
 import { POST as postEvenement } from "./evenement/route";
 
 const envoi = (methode: string, corps: unknown) =>
-  new Request("https://app.test/api/qg", { method: methode, body: typeof corps === "string" ? corps : JSON.stringify(corps) });
+  new Request("https://app.test/api/qg", {
+    method: methode,
+    headers: { "Content-Type": "application/json" },
+    body: typeof corps === "string" ? corps : JSON.stringify(corps),
+  });
 const compter = (table: string) => Number(getDb().prepare(`SELECT COUNT(*) AS n FROM ${table}`).get()?.n);
 const maintenant = () => new Date().toISOString();
 
