@@ -26,6 +26,14 @@ export const BESOINS_PAR_HEURE: Record<Difficulte, { eauLitres: number; vivresKc
 };
 export const MARGE_SECURITE = 1.25;
 export const DUREE_MAX_HEURES = 72;
+/** Au-delà, c'est une faute de frappe : la ligne masquerait un manque réel. */
+export const QUANTITE_MAX: Record<Categorie, number> = {
+  communication: 100,
+  securite: 100,
+  eau: 1000,
+  vivres: 200_000,
+  technique: 1000,
+};
 
 export function calculerBesoins(heures: number, difficulte: Difficulte) {
   const parHeure = BESOINS_PAR_HEURE[difficulte];
@@ -102,7 +110,7 @@ export function validerEquipement(saisie: Record<string, unknown>): Equipement |
   const batterie = nombre(saisie.batterie);
   const autonomie = nombre(saisie.autonomie);
   if (!nom || nom.length > 80 || !categorie) return null;
-  if (quantite === null || !Number.isFinite(quantite) || quantite <= 0) return null;
+  if (quantite === null || !Number.isFinite(quantite) || quantite <= 0 || quantite > QUANTITE_MAX[categorie]) return null;
   if (!batterieValide(batterie, autonomie)) return null;
   return { nom, categorie, quantite, operationnel: saisie.operationnel === "on", batterie, autonomie };
 }

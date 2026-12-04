@@ -2,7 +2,7 @@ import { connection } from "next/server";
 import { ControlePaquetage } from "@/defis/data-detective/controle-paquetage";
 import { TirageVerifications } from "@/defis/ux/tirage-verifications";
 import { listerEquipements, type EquipementEnregistre } from "@/lib/data/sortie";
-import { CATEGORIES, DIFFICULTES, DUREE_MAX_HEURES, evaluerPaquetage, lireSortie } from "@/lib/domain/sortie";
+import { CATEGORIES, DIFFICULTES, DUREE_MAX_HEURES, evaluerPaquetage, lireSortie, QUANTITE_MAX } from "@/lib/domain/sortie";
 import { ajouter, supprimer } from "./actions";
 
 const CHAMP = "block w-full rounded border p-3 bg-background";
@@ -77,7 +77,15 @@ export async function ContenuSortie({ searchParams }: Readonly<{ searchParams: P
 
       <form action={ajouter} className="flex flex-col gap-3">
         <h2 className="text-xl font-bold">Ajouter un équipement</h2>
-        {erreur === "saisie" && <p role="alert">Saisie incomplète ou incohérente : batterie et autonomie vont ensemble.</p>}
+        {erreur === "saisie" && (
+          <p role="alert">
+            Saisie refusée : batterie et autonomie vont ensemble, et la quantité est limitée à {QUANTITE_MAX.eau} L d&apos;eau,{" "}
+            {QUANTITE_MAX.vivres} kcal ou {QUANTITE_MAX.technique} unités ({QUANTITE_MAX.communication} pour la communication et la sécurité).
+          </p>
+        )}
+        <input type="hidden" name="heures" value={typeof heures === "string" ? heures : ""} />
+        <input type="hidden" name="difficulte" value={typeof difficulte === "string" ? difficulte : ""} />
+        <input type="hidden" name="apresErreur" value={erreur === "saisie" ? "1" : ""} />
         <label>
           Nom
           <input className={CHAMP} name="nom" required maxLength={80} />
@@ -92,7 +100,7 @@ export async function ContenuSortie({ searchParams }: Readonly<{ searchParams: P
         </label>
         <label>
           Quantité (litres pour l&apos;eau, kcal pour les vivres, unités sinon)
-          <input className={CHAMP} name="quantite" type="number" min="0.1" step="0.1" required />
+          <input className={CHAMP} name="quantite" type="number" min="0.01" step="any" required />
         </label>
         <label>
           Batterie (%), si l&apos;équipement en a une

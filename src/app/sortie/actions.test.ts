@@ -40,4 +40,15 @@ describe("actions du paquetage", () => {
     await expect(ajouter(formulaire({ nom: "" }))).rejects.toThrow("redirection /sortie?erreur=saisie");
     expect(listerEquipements()).toHaveLength(0);
   });
+
+  it("conserve la sortie choisie et quitte le message d'erreur après un ajout réussi", async () => {
+    const sortie = { heures: "4", difficulte: "moderee" };
+    await expect(ajouter(formulaire({ ...sortie, nom: "" }))).rejects.toThrow(
+      "redirection /sortie?heures=4&difficulte=moderee&erreur=saisie",
+    );
+    const radio = { nom: "Radio", categorie: "communication", quantite: "1", apresErreur: "1" };
+    await expect(ajouter(formulaire({ ...sortie, ...radio }))).rejects.toThrow("redirection /sortie?heures=4&difficulte=moderee");
+    await expect(ajouter(formulaire(radio))).rejects.toThrow(/redirection \/sortie$/);
+    expect(listerEquipements()).toHaveLength(2);
+  });
 });
