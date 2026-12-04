@@ -41,7 +41,7 @@ export function Sources({ equipements, sortie }: Readonly<{ equipements: readonl
           </li>
           <li>
             Contrôle : deux lignes de même catégorie et de même nom (casse, accents et ponctuation ignorés) forment un
-            doublon probable. La correction garde la ligne la plus ancienne et retire les autres.
+            doublon probable. La correction garde la ligne saisie en dernier, la plus à jour, et retire les autres.
           </li>
         </ul>
         <Calcul sortie={sortie} />

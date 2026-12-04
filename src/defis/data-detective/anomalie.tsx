@@ -1,7 +1,7 @@
 import type { EquipementEnregistre } from "@/lib/data/sortie";
 import { decider } from "./actions";
 import type { Decision } from "./decisions";
-import { MOTIF_MAX, rejouer, type Anomalie, type Sortie } from "./doublons";
+import { ecarts, MOTIF_MAX, rejouer, type Anomalie, type Sortie } from "./doublons";
 import { Comparaison, TableLignes } from "./tableaux";
 
 const BOUTON = "rounded border-2 px-4 py-3 font-bold";
@@ -19,6 +19,7 @@ export function CarteAnomalie({ anomalie, equipements, sortie, attente, refus }:
   const { conservee, lignes, retirees, signature } = anomalie;
   const titre = `Doublon probable : ${conservee.nom} (${conservee.categorie}), ${lignes.length} lignes`;
   const { avant, apres } = rejouer(equipements, anomalie, sortie);
+  const differences = ecarts(anomalie);
   return (
     <article aria-label={titre} className="flex flex-col gap-3 rounded border-2 p-3">
       <h3 className="font-bold">{titre}</h3>
@@ -28,6 +29,12 @@ export function CarteAnomalie({ anomalie, equipements, sortie, attente, refus }:
         </p>
       )}
       <TableLignes legende="Lignes concernées" lignes={lignes} />
+      {differences.length > 0 && (
+        <p>
+          <strong>Ces lignes diffèrent ({differences.join(", ")}).</strong> La correction ne garde que la ligne n°{" "}
+          {conservee.id}, la plus récente : vérifie sur place avant d&apos;accepter.
+        </p>
+      )}
       <details>
         <summary className="cursor-pointer font-bold">Rejouer sans le doublon et comparer</summary>
         <p className="my-2">

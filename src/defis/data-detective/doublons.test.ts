@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { EquipementEnregistre } from "@/lib/data/sortie";
-import { detecterDoublons, lireDecision, MOTIF_MAX, normaliserNom, rejouer, resultat, sansDoublon, totaux } from "./doublons";
+import { detecterDoublons, ecarts, lireDecision, MOTIF_MAX, normaliserNom, rejouer, resultat, sansDoublon, totaux } from "./doublons";
 
 function ligne(id: number, champs: Partial<EquipementEnregistre> = {}): EquipementEnregistre {
   return { id, nom: "Gourde", categorie: "eau", quantite: 1.5, operationnel: true, batterie: null, autonomie: null, ...champs };
@@ -11,7 +11,7 @@ describe("détection des doublons", () => {
     expect(normaliserNom("  Réserve   d'EAU - n°2 ")).toBe("reserve d eau n 2");
   });
 
-  it("groupe par catégorie et nom, garde la ligne la plus ancienne", () => {
+  it("groupe par catégorie et nom, garde la ligne la plus récente", () => {
     const [anomalie, ...autres] = detecterDoublons([
       ligne(7, { nom: "GOURDE " }),
       ligne(2),
@@ -20,8 +20,24 @@ describe("détection des doublons", () => {
     ]);
     expect(autres).toHaveLength(0);
     expect(anomalie.signature).toBe("2-7");
-    expect(anomalie.conservee.id).toBe(2);
-    expect(anomalie.retirees.map((l) => l.id)).toEqual([7]);
+    expect(anomalie.conservee.id).toBe(7);
+    expect(anomalie.retirees.map((l) => l.id)).toEqual([2]);
+  });
+
+  it("ne rend pas prêt avec une ancienne ligne périmée par une plus récente", () => {
+    const radio = { nom: "Radio", categorie: "communication", quantite: 1, batterie: 100, autonomie: 20 } as const;
+    const equipements = [ligne(1, radio), ligne(2, { ...radio, operationnel: false, batterie: 5 })];
+    const [anomalie] = detecterDoublons(equipements);
+    expect(sansDoublon(equipements, anomalie)).toEqual([equipements[1]]);
+    const { apres } = rejouer(equipements, anomalie, { heures: 2, difficulte: "facile" });
+    expect(apres.verdict?.problemes).toContain("Radio : non opérationnel.");
+  });
+
+  it("liste ce qui diffère entre les lignes d'un doublon", () => {
+    const [identiques] = detecterDoublons([ligne(1), ligne(2)]);
+    expect(ecarts(identiques)).toEqual([]);
+    const [differentes] = detecterDoublons([ligne(1), ligne(2, { quantite: 3, operationnel: false, batterie: 5, autonomie: 2 })]);
+    expect(ecarts(differentes)).toEqual(["quantité", "état", "batterie", "autonomie"]);
   });
 
   it("ne confond pas des noms faits uniquement de symboles", () => {
@@ -44,7 +60,7 @@ describe("rejeu", () => {
   it("compare le résultat avant et après retrait du doublon", () => {
     const equipements = [ligne(1), ligne(2)];
     const [anomalie] = detecterDoublons(equipements);
-    expect(sansDoublon(equipements, anomalie)).toEqual([equipements[0]]);
+    expect(sansDoublon(equipements, anomalie)).toEqual([equipements[1]]);
     const { avant, apres } = rejouer(equipements, anomalie, { heures: 2, difficulte: "facile" });
     expect([avant.eauLitres, apres.eauLitres]).toEqual([3, 1.5]);
     expect(avant.verdict?.problemes).not.toContain("Eau insuffisante : 0 L pour 1.3 L nécessaires.");
