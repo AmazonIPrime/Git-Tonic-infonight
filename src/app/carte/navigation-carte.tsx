@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { BandeauNavigation } from "@/components/navigation-gps/bandeau-navigation";
 import { EcranArrivee } from "@/components/navigation-gps/ecran-arrivee";
 import { PiedNavigation } from "@/components/navigation-gps/pied-navigation";
@@ -12,6 +12,7 @@ import { vitesseTheorique } from "@/lib/domain/navigation";
 import type { PointGps } from "@/lib/domain/trajet";
 import { PanneauEtapeEnRoute } from "./bloc-etapes";
 import { demanderItineraire } from "./demande";
+import { premiereRestante, prendreEnCompte, suivreEtapes } from "./etapes-atteintes";
 import { ajouterChoix, type Affichage, type Etape, type EtapePassage } from "./etapes";
 
 /** Réserve du bas de la carte pendant la navigation : la hauteur du pied, pour garder les boutons au-dessus. */
@@ -20,17 +21,20 @@ export const RESERVE_PIED_NAVIGATION = "13rem";
 export type Recalcul = { enCours: boolean; erreur: string | null };
 
 const AUCUN_POINT: readonly PointGps[] = [];
+const AUCUNE_ETAPE: readonly EtapePassage[] = [];
 const AU_REPOS: Recalcul = { enCours: false, erreur: null };
 
 export type NavigationCarte = {
   actif: boolean;
   nav: Navigation;
   recalcul: Recalcul;
-  /** Étapes pas encore atteintes, dans l'ordre : celles qu'un recalcul garde. */
+  /** Étapes pas encore atteintes, dans l'ordre : celles qu'un recalcul garde et que la carte montre en route. */
   restantes: EtapePassage[];
   /** À appeler sur le geste « Démarrer » : la boussole d'iPhone ne s'autorise que pendant ce geste. */
   demarrer: () => void;
   quitter: () => void;
+  /** Oublie le recalcul en cours : sa réponse, si elle arrive, est ignorée (itinéraire effacé ou remplacé). */
+  annuler: () => void;
   /** Nouvel itinéraire depuis la position GPS réelle, par ces étapes (par défaut, les restantes). */
   recalculer: (etapes?: readonly EtapePassage[]) => Promise<void>;
   /** Ajoute une étape en route (au plus petit détour), puis recalcule. */
@@ -39,24 +43,48 @@ export type NavigationCarte = {
 
 /**
  * Navigation en temps réel sur l'itinéraire affiché : suivi GPS, boussole, écran allumé (useNavigation), recalcul depuis
- * la position (hors itinéraire, ou après l'ajout d'une étape en route). Les étapes déjà passées ne sont jamais renvoyées.
- * En cas d'échec, l'ancienne route reste et le message est affiché : jamais de tracé inventé.
+ * la position (hors itinéraire, ou après l'ajout d'une étape en route). Les étapes déjà passées ne sont jamais renvoyées,
+ * et une étape n'est passée qu'approchée par le GPS puis dépassée sur la route (etapes-atteintes.ts) : hors itinéraire,
+ * rien n'avance. En cas d'échec, l'ancienne route reste et le message est affiché : jamais de tracé inventé. Une réponse
+ * qui arrive après « Quitter », un autre recalcul ou l'effacement de l'itinéraire est ignorée.
  */
 export function useNavigationCarte(affichage: Affichage | null, remplacer: (a: Affichage) => void): NavigationCarte {
   const [actif, setActif] = useState(false);
   const [recalcul, setRecalcul] = useState<Recalcul>(AU_REPOS);
+  // Numéro de la dernière demande : une réponse d'un autre numéro est périmée.
+  const demande = useRef(0);
+  const route = affichage?.points ?? AUCUN_POINT;
+  const etapes = affichage?.etapes ?? AUCUNE_ETAPE;
   const nav = useNavigation({
-    route: affichage?.points ?? AUCUN_POINT,
-    etapes: affichage?.etapes,
+    route,
+    etapes,
     manoeuvres: affichage?.manoeuvres,
     vitesseTheoriqueMs: affichage ? vitesseTheorique(affichage.resume) : null,
     nomArrivee: affichage?.nomArrivee ?? null,
     actif: actif && affichage !== null,
   });
-  const etapes = affichage?.etapes ?? [];
-  // Sans relevé encore placé sur la route, aucune étape n'est passée ; ensuite, on part de la prochaine (aucune : toutes passées).
-  const debut = nav.suivi === null ? 0 : (nav.prochaine?.index ?? etapes.length);
-  const restantes = etapes.slice(debut);
+
+  // État ajusté pendant le rendu, à chaque nouvel état de suivi ; un autre tracé (recalcul, autre calcul) repart de zéro.
+  const [atteintes, setAtteintes] = useState(() => suivreEtapes(route, etapes));
+  let suivies = atteintes.route === route && atteintes.etapes === etapes ? atteintes : suivreEtapes(route, etapes, nav.suivi);
+  const position = nav.gps.position;
+  if (nav.suivi !== null && position !== null) {
+    suivies = prendreEnCompte(suivies, {
+      suivi: nav.suivi,
+      surRoute: nav.vue.statut !== "hors-itineraire",
+      prochaine: nav.prochaine?.index ?? null,
+      position,
+      precisionM: nav.gps.precisionM,
+    });
+  }
+  if (suivies !== atteintes) setAtteintes(suivies);
+  const debut = premiereRestante(suivies);
+  const restantes = useMemo(() => etapes.slice(debut), [etapes, debut]);
+
+  function annuler() {
+    demande.current += 1;
+    setRecalcul(AU_REPOS);
+  }
 
   async function recalculer(choisies: readonly EtapePassage[] = restantes) {
     const de = nav.gps.position;
@@ -65,8 +93,11 @@ export function useNavigationCarte(affichage: Affichage | null, remplacer: (a: A
       setRecalcul({ enCours: false, erreur: "Position GPS inconnue : recalcul impossible pour le moment." });
       return;
     }
+    demande.current += 1;
+    const numero = demande.current;
     setRecalcul({ enCours: true, erreur: null });
     const r = await demanderItineraire(de, a, choisies);
+    if (numero !== demande.current) return;
     if (typeof r === "string") {
       setRecalcul({ enCours: false, erreur: r });
       return;
@@ -85,16 +116,16 @@ export function useNavigationCarte(affichage: Affichage | null, remplacer: (a: A
     demarrer() {
       // En premier et sans attendre : Safari n'accorde la boussole que dans le geste de l'utilisateur.
       void nav.cap.demander();
-      setRecalcul(AU_REPOS);
+      annuler();
       setActif(true);
     },
     quitter() {
       setActif(false);
-      setRecalcul(AU_REPOS);
+      annuler();
     },
+    annuler,
     recalculer,
     ajouter(choix) {
-      const position = nav.gps.position;
       const r = ajouterChoix(restantes, choix, position, position, affichage?.points.at(-1) ?? null);
       if (r.ok) void recalculer(r.etapes);
       else setRecalcul({ enCours: false, erreur: r.message });

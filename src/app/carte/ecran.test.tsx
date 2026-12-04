@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ProprietesCarte } from "@/components/carte/types";
-import { creerEtape, type Etape as EtapePassage } from "@/lib/domain/etapes";
+import { creerEtape, lireEtapes, type Etape as EtapePassage } from "@/lib/domain/etapes";
 import { EcranCarte, type ProprietesEcranCarte } from "./ecran";
 
 /** La vraie carte (WebGL) ne tourne pas dans jsdom : une fausse carte garde ses dernières propriétés et rend la feuille. */
@@ -322,5 +322,123 @@ describe("EcranCarte : navigation", () => {
     expect(screen.queryByRole("region", { name: "Navigation" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Terminer" }));
     expect(props().navigation).toBeNull();
+  });
+});
+
+describe("EcranCarte : étapes en route", () => {
+  /** Point décalé de `est` et `nord` mètres de (45, 6) (données de test). */
+  const decale = (est: number, nord: number) => ({ lat: 45 + nord / 111_195, lon: 6 + est / (111_195 * Math.cos((45 * Math.PI) / 180)) });
+  /** 2 km tout droit vers l'est, trois étapes à 500, 1 000 et 1 500 m. */
+  const droite = {
+    id: 9,
+    nom: "Lac du col",
+    points: Array.from({ length: 21 }, (_, i) => decale(i * 100, 0)),
+    resume,
+    etapes: [etape(45, 6.0063, "Source"), etape(45, 6.0127, "Refuge"), etape(45, 6.019, "Gué")],
+  };
+  /** Boucle : retour au camp, l'arrivée à 8 m du départ ; l'étape « Lac » est au coin le plus éloigné. */
+  const boucle = {
+    id: 10,
+    nom: "Retour au camp",
+    points: [
+      { lat: 45, lon: 6 },
+      { lat: 45.009, lon: 6 },
+      { lat: 45.009, lon: 6.013 },
+      { lat: 45, lon: 6.013 },
+      { lat: 45, lon: 6.0001 },
+    ],
+    resume,
+    etapes: [etape(45.009, 6.013, "Lac")],
+  };
+  type Trajet = typeof droite;
+
+  function demarrerSur(t: Trajet) {
+    gps.etat = { position: t.points[0], precisionM: 8, mesureeLe: new Date(horloge), erreur: null, enCours: false };
+    const vue = ecran({ trajet: t });
+    fireEvent.click(screen.getByRole("button", { name: "Démarrer la navigation" }));
+    const marcher = (position: { lat: number; lon: number }) => {
+      releve(position);
+      vue.rerender(<EcranCarte lieux={[]} traces={[]} trajet={t} trajetInconnu={false} chercher={false} vers={null} />);
+    };
+    return marcher;
+  }
+  const nomsEnvoyes = (appel: ReturnType<typeof vi.fn>, n = 0) =>
+    lireEtapes(new URL(String(appel.mock.calls[n][0]), "https://x").searchParams.get("etapes"))?.map((e) => e.nom);
+
+  it("ne renvoie au recalcul que les étapes pas encore passées, et n'affiche qu'elles en route, sans pastille A", async () => {
+    const appel = vi.fn().mockResolvedValue(Response.json(reponse));
+    vi.stubGlobal("fetch", appel);
+    const marcher = demarrerSur(droite);
+    // En route, la pastille du départ cacherait le point GPS : elle disparaît.
+    expect(props().depart).toBeNull();
+    marcher(decale(10, 0));
+    expect(props().etapes?.map((e) => e.nom)).toEqual(["Source", "Refuge", "Gué"]);
+    marcher(decale(500, 0));
+    marcher(decale(700, 0));
+    expect(props().etapes?.map((e) => e.nom)).toEqual(["Refuge", "Gué"]);
+    // Sortie de la route après la 1re étape : le recalcul repart d'ici, par les deux étapes restantes.
+    marcher(decale(720, 90));
+    fireEvent.click(screen.getByRole("button", { name: "Recalculer depuis ici" }));
+    await waitFor(() => expect(appel).toHaveBeenCalled());
+    expect(nomsEnvoyes(appel)).toEqual(["Refuge", "Gué"]);
+    await waitFor(() => expect(props().itineraire).toEqual([ici, sossus]));
+  });
+
+  it("sur une boucle, sortir de la route près du départ ne fait perdre aucune étape au recalcul", async () => {
+    const appel = vi.fn().mockResolvedValue(Response.json(reponse));
+    vi.stubGlobal("fetch", appel);
+    const marcher = demarrerSur(boucle);
+    marcher({ lat: 45.0001, lon: 6 });
+    // 55 m à côté de la route, tout près du départ… et de l'arrivée : la position projetée saute au bout de la boucle.
+    marcher({ lat: 44.9995, lon: 6.0005 });
+    expect(screen.getByRole("region", { name: "Navigation" })).toHaveTextContent(/Hors itinéraire/);
+    expect(props().etapes?.map((e) => e.nom)).toEqual(["Lac"]);
+    // La caméra cadre aussi le point où rejoindre la ligne.
+    expect(props().navigation?.retour).toMatchObject({ lat: expect.any(Number), lon: expect.any(Number) });
+    fireEvent.click(screen.getByRole("button", { name: "Recalculer depuis ici" }));
+    await waitFor(() => expect(appel).toHaveBeenCalled());
+    expect(nomsEnvoyes(appel)).toEqual(["Lac"]);
+  });
+
+  it("ajoute une étape en route : les restantes et la nouvelle, dans l'ordre de la route", async () => {
+    const appel = vi.fn().mockResolvedValue(Response.json(reponse));
+    vi.stubGlobal("fetch", appel);
+    const marcher = demarrerSur(droite);
+    marcher(decale(500, 0));
+    marcher(decale(700, 0));
+    fireEvent.click(screen.getByRole("button", { name: "Ajouter une étape" }));
+    fireEvent.click(screen.getByRole("button", { name: /Choisir sur la carte/ }));
+    act(() => props().surClic?.(decale(1250, 30)));
+    await waitFor(() => expect(appel).toHaveBeenCalled());
+    expect(nomsEnvoyes(appel)).toEqual(["Refuge", expect.stringMatching(/^Point choisi/), "Gué"]);
+    expect(new URL(String(appel.mock.calls[0][0]), "https://x").searchParams.get("de")).toBe(`${decale(700, 0).lat},${decale(700, 0).lon}`);
+  });
+
+  it("ignore la réponse d'un recalcul arrivée après « Quitter » et l'effacement de l'itinéraire", async () => {
+    const enAttente: { repondre?: (r: Response) => void } = {};
+    vi.stubGlobal("fetch", vi.fn().mockReturnValue(new Promise<Response>((r) => (enAttente.repondre = r))));
+    const marcher = demarrerSur(droite);
+    marcher(decale(300, 80));
+    fireEvent.click(screen.getByRole("button", { name: "Recalculer depuis ici" }));
+    expect(await screen.findByText("Nouvel itinéraire en calcul…")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Quitter" }));
+    fireEvent.click(screen.getByRole("button", { name: "Effacer l'itinéraire" }));
+    expect(props().itineraire).toBeUndefined();
+    await act(async () => enAttente.repondre?.(Response.json(reponse)));
+    expect(props().itineraire).toBeUndefined();
+    expect(screen.queryByRole("button", { name: "Démarrer la navigation" })).toBeNull();
+  });
+
+  it("ignore un calcul d'itinéraire arrivé après le démarrage de la navigation sur l'itinéraire affiché", async () => {
+    const enAttente: { repondre?: (r: Response) => void } = {};
+    vi.stubGlobal("fetch", vi.fn().mockReturnValue(new Promise<Response>((r) => (enAttente.repondre = r))));
+    gps.etat = { position: ici, precisionM: 8, mesureeLe: new Date(horloge), erreur: null, enCours: false };
+    ecran({ trajet: droite, vers: sossus });
+    fireEvent.click(screen.getByRole("button", { name: "Calculer l'itinéraire" }));
+    fireEvent.click(screen.getByRole("button", { name: "Fermer la recherche" }));
+    fireEvent.click(screen.getByRole("button", { name: "Démarrer la navigation" }));
+    await act(async () => enAttente.repondre?.(Response.json(reponse)));
+    expect(props().itineraire).toEqual(droite.points);
+    expect(props()).toMatchObject({ suivre: true, navigation: { cap: null, retour: null } });
   });
 });

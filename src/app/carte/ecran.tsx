@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type CSSProperties } from "react";
+import { useRef, useState, type CSSProperties } from "react";
 import { Carte, type TraceCarte } from "@/components/carte/carte";
 import { useSuiviPosition } from "@/components/carte/position";
 import { AnnonceNavigation } from "@/components/navigation-gps/annonce-navigation";
@@ -12,7 +12,7 @@ import type { PointGps } from "@/lib/domain/trajet";
 import { BlocEtapes } from "./bloc-etapes";
 import { demanderItineraire } from "./demande";
 import { ajouterChoix, MA_POSITION, nomPropose, pointDe, resumeCourt, type Affichage, type Etape, type EtapePassage, type ResumeItineraire as Resume } from "./etapes";
-import { CoucheNavigation, RESERVE_PIED_NAVIGATION, useNavigationCarte } from "./navigation-carte";
+import { CoucheNavigation, RESERVE_PIED_NAVIGATION, useNavigationCarte, type NavigationCarte } from "./navigation-carte";
 import { PanneauRecherche } from "./recherche";
 import { ResumeItineraire } from "./resume-itineraire";
 
@@ -84,6 +84,31 @@ function BandeauChoix({ choix, surAnnuler }: Readonly<{ choix: Choix; surAnnuler
   );
 }
 
+type SourcesEtapes = {
+  navigation: boolean;
+  recherche: boolean;
+  affichage: Affichage | null;
+  preparees: readonly EtapePassage[];
+  restantes: readonly EtapePassage[];
+};
+
+/**
+ * Étapes posées sur la carte. En route, les seules restantes : numérotées comme le compteur du pied, les passées
+ * disparaissent (après un recalcul, la liste du tracé est déjà celle-là). Pendant la préparation, celles de la
+ * recherche ; sinon, celles du tracé affiché.
+ */
+function etapesAMontrer(e: SourcesEtapes): readonly EtapePassage[] {
+  if (e.navigation) return e.restantes;
+  if (e.recherche || !e.affichage) return e.preparees;
+  return e.affichage.etapes;
+}
+
+/** Caméra de navigation : le cap et, hors itinéraire, le point où rejoindre la ligne (cadré avec la position). */
+function cameraNavigation(n: NavigationCarte) {
+  const retour = n.nav.vue.statut === "hors-itineraire" ? (n.nav.suivi?.pointProjete ?? null) : null;
+  return { cap: n.nav.cap.cap, retour };
+}
+
 /** Étapes de l'écran : celles qu'on prépare dans la recherche (avant le calcul) et le refus du dernier ajout. */
 function useEtapesPreparees() {
   const [etapes, setEtapes] = useState<EtapePassage[]>([]);
@@ -126,13 +151,23 @@ export function EcranCarte(p: Readonly<ProprietesEcranCarte>) {
   const preparees = useEtapesPreparees();
   const n = useNavigationCarte(affichage, setAffichage);
   const navigation = n.actif;
+  // Numéro du dernier calcul : une réponse arrivée après un autre calcul, l'effacement ou le démarrage est ignorée.
+  const demande = useRef(0);
+
+  function oublierCalcul() {
+    demande.current += 1;
+    setCalcul({ enCours: false, erreur: null });
+  }
 
   async function calculer() {
     const de = pointDe(depart, gps.position);
     const a = arrivee ? pointDe(arrivee, gps.position) : null;
     if (!de || !a || !arrivee) return;
+    demande.current += 1;
+    const numero = demande.current;
     setCalcul({ enCours: true, erreur: null });
     const r = await demanderItineraire(de, a, preparees.etapes);
+    if (numero !== demande.current) return;
     if (typeof r === "string") {
       setCalcul({ enCours: false, erreur: r });
       return;
@@ -159,6 +194,8 @@ export function EcranCarte(p: Readonly<ProprietesEcranCarte>) {
   }
 
   function effacer() {
+    oublierCalcul();
+    n.annuler();
     setAffichage(null);
     setCadre(null);
     setArrivee(null);
@@ -169,6 +206,7 @@ export function EcranCarte(p: Readonly<ProprietesEcranCarte>) {
   function demarrer() {
     // La navigation demande la boussole en premier, pendant le geste (iPhone).
     n.demarrer();
+    oublierCalcul();
     setRecherche(false);
     setChoix(null);
     setSuivre(true);
@@ -217,8 +255,7 @@ export function EcranCarte(p: Readonly<ProprietesEcranCarte>) {
   const points = affichage?.points;
   const pastilleA = points ? points[0] : depart.point;
   const pastilleB = points ? points.at(-1) : arrivee?.point;
-  // Pendant la préparation, les étapes de la recherche ; sinon, celles du tracé affiché (en route : les restantes).
-  const etapesCarte = recherche || !affichage ? preparees.etapes : affichage.etapes;
+  const etapesCarte = etapesAMontrer({ navigation, recherche, affichage, preparees: preparees.etapes, restantes: n.restantes });
   const charge = p.trajet;
   // Le trajet ouvert est déjà tracé à l'accent : on ne le redouble pas en gris.
   const traces = charge ? p.traces.filter((t) => t.id !== charge.id) : p.traces;
@@ -240,11 +277,12 @@ export function EcranCarte(p: Readonly<ProprietesEcranCarte>) {
         lieux={p.lieux}
         traces={traces}
         itineraire={points}
-        depart={pastilleA ?? null}
+        // En route, le départ est derrière soi et sa pastille cacherait le point GPS : elle disparaît.
+        depart={navigation ? null : (pastilleA ?? null)}
         arrivee={pastilleB ?? null}
         etapes={etapesCarte}
         cadrer={cadre}
-        navigation={navigation ? { cap: n.nav.cap.cap } : null}
+        navigation={navigation ? cameraNavigation(n) : null}
         masquerPanneau={navigation}
         decalageBas={navigation ? RESERVE_PIED_NAVIGATION : undefined}
         surClic={choix ? pointChoisi : undefined}
