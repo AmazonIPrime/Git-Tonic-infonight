@@ -3,7 +3,7 @@ import { formaterHorodatage } from "./qg";
 import { BORNES_ENVOI, CADENCE_BATTEMENT, type BattementEntrant, type EvenementEntrant } from "./qg-contrat";
 import {
   FILE_MAX,
-  PAUSE_MAX_HEURES,
+  PAUSE_MAX_MS,
   ajouterAFile,
   corpsDuPaquet,
   finDePause,
@@ -139,7 +139,7 @@ describe("pause « Je suis au camp »", () => {
 
   it("finit au bout de la durée choisie, 12 h au plus", () => {
     expect(finDePause(T0, 2)).toBe("2026-12-04T04:00:00.000Z");
-    expect(finDePause(T0, 30)).toBe(new Date(T0 + PAUSE_MAX_HEURES * 60 * MINUTE).toISOString());
+    expect(finDePause(T0, 30)).toBe(new Date(T0 + PAUSE_MAX_MS).toISOString());
     expect(finDePause(T0, 0)).toBe("2026-12-04T02:01:00.000Z");
   });
 });

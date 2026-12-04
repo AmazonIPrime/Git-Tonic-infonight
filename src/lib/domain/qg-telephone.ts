@@ -22,8 +22,8 @@ export type ResumeTelephone = { position: PositionEntrante | null; batterie: Bat
 
 /** Plafond de la file hors ligne : au-delà, les plus vieux battements partent, jamais un événement. */
 export const FILE_MAX = 300;
-/** Pause « Je suis au camp » : 12 h au plus (borne vérifiée aussi par le serveur). */
-export const PAUSE_MAX_HEURES = 12;
+/** Pause « Je suis au camp » : 12 h au plus, comme le vérifie le serveur (PAUSE_MAX_HEURES de qg-etat). */
+export const PAUSE_MAX_MS = 12 * 3_600_000;
 /** Durées proposées pour la pause, en heures. */
 export const DUREES_PAUSE_H: readonly number[] = [1, 2, 4, 6, 8, 10, 12];
 /** Appui maintenu qui déclenche le SOS : assez long pour ne pas partir dans une poche. */
@@ -135,10 +135,10 @@ export function pauseEnCours(pause: { jusqua: string } | null, maintenantMs: num
   return pause !== null && Date.parse(pause.jusqua) > maintenantMs;
 }
 
-/** Fin d'une pause de `heures` (bornée à PAUSE_MAX_HEURES, et à au moins une minute), en ISO. */
+/** Fin d'une pause de `heures` (au moins une minute, au plus PAUSE_MAX_MS : la borne du serveur), en ISO. */
 export function finDePause(debutMs: number, heures: number): string {
-  const minutes = Math.min(Math.max(1, Math.round(heures * 60)), PAUSE_MAX_HEURES * 60);
-  return new Date(debutMs + minutes * 60_000).toISOString();
+  const duree = Math.min(Math.max(60_000, Math.round(heures * 60) * 60_000), PAUSE_MAX_MS);
+  return new Date(debutMs + duree).toISOString();
 }
 
 /** Ce que montre la pastille d'état, en bas de l'écran. */
