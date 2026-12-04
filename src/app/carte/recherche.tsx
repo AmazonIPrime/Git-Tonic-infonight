@@ -204,7 +204,7 @@ export function PanneauRecherche(p: Readonly<ProprietesRecherche>) {
       onKeyDown={(e) => {
         if (e.key === "Escape") p.surFermer();
       }}
-      className="fixed inset-x-0 top-0 z-50 max-h-[88dvh] overflow-y-auto overscroll-contain rounded-b-3xl border-b border-ligne bg-surface pt-[max(0.75rem,env(safe-area-inset-top))] pr-[max(0.75rem,env(safe-area-inset-right))] pb-4 pl-[max(0.75rem,env(safe-area-inset-left))] text-encre shadow-xl md:inset-x-auto md:left-3 md:top-3 md:w-[26rem] md:rounded-2xl md:border"
+      className="fixed inset-x-0 top-(--hauteur-barre) z-50 max-h-[calc(100dvh-var(--hauteur-barre)-1rem)] overflow-y-auto overscroll-contain rounded-b-3xl border-b border-ligne bg-surface pt-3 pr-[max(0.75rem,env(safe-area-inset-right))] pb-4 pl-[max(0.75rem,env(safe-area-inset-left))] text-encre shadow-xl md:inset-x-auto md:left-3 md:top-[calc(var(--hauteur-barre)+0.75rem)] md:w-[26rem] md:rounded-2xl md:border"
     >
       <div className="mb-2 flex items-center gap-2">
         <Bouton variante="discret" taille="icone" aria-label="Fermer la recherche" onClick={p.surFermer}>

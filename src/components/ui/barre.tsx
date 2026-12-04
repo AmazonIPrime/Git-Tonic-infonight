@@ -2,22 +2,18 @@
 
 import "@fontsource-variable/inter";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { CARTE } from "@/components/navigation";
 import { FilAriane } from "./fil-ariane";
 import { MenuRapide } from "./menu-rapide";
 import { ScriptTheme } from "./theme";
 
 /**
  * Barre du haut, de hauteur fixe (--hauteur-barre), dans le flux, sur le fond de page flouté.
- * Sur la carte plein écran (/carte), elle s'efface : la carte porte son propre en-tête (retour, recherche, menu).
- * Le script anti-flash du thème reste posé sur toutes les pages, carte comprise.
+ * Elle reste sur TOUTES les pages, carte comprise : le nom « explorateur » à gauche, le menu à droite ; sur /carte,
+ * la carte occupe l'écran sous elle et pose sa recherche « Où aller ? » en dessous.
  * La police Inter (paquet @fontsource-variable/inter, OFL) et le script du thème sont posés ici :
  * la barre est sur toutes les pages, et layout.tsx n'est pas au kit.
  */
 export function Barre() {
-  const chemin = usePathname();
-  if (chemin === CARTE.href) return <ScriptTheme />;
   return (
     <>
       <ScriptTheme />

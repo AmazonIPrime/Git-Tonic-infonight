@@ -42,12 +42,15 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("EcranCarte", () => {
-  it("ouvre une carte mobile qui suit le GPS, avec retour, « Où aller ? » et menu en haut", () => {
-    ecran();
+  it("ouvre une carte mobile qui suit le GPS, sous la barre de l'appli, avec « Où aller ? » en haut", () => {
+    const { container } = ecran();
     expect(props()).toMatchObject({ meteo: true, controles: "mobiles", suivre: true, position: ici, precisionM: 12, titrePanneau: "Autour de moi" });
     expect(props().surClic).toBeUndefined();
-    expect(screen.getByRole("link", { name: "Retour à l'accueil" })).toHaveAttribute("href", "/");
-    expect(screen.getByRole("button", { name: /menu/i })).toBeInTheDocument();
+    // La barre (nom « explorateur » et menu) reste au-dessus : la carte commence sous elle, sans en-tête concurrent.
+    expect(container.firstElementChild).toHaveClass("top-(--hauteur-barre)");
+    expect(screen.queryByRole("link", { name: "Retour à l'accueil" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /menu/i })).toBeNull();
+    expect(screen.getByRole("button", { name: /Où aller/ })).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByRole("region", { name: "Itinéraire" })).toBeNull();
     // Un glisser coupe le suivi ; le bouton de position le relance.
     act(() => props().surSuivi?.(false));

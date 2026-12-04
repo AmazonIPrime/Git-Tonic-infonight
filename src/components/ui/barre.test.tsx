@@ -16,10 +16,13 @@ describe("Barre", () => {
     expect(container.querySelector("header")).toHaveClass("sticky");
   });
 
-  it("s'efface sur la carte plein écran, en gardant le script du thème", () => {
+  it("reste sur la carte plein écran : nom de l'appli, menu et script du thème", () => {
     chemin = "/carte";
     const { container } = render(<Barre />);
-    expect(container.querySelector("header")).toBeNull();
+    expect(container.querySelector("header")).toHaveClass("sticky");
+    expect(screen.getByRole("link", { name: "Explorateur, accueil" })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("button", { name: /menu/i })).toBeInTheDocument();
+    expect(container.querySelector("header > div > p")).toHaveTextContent("Carte");
     expect(container.querySelector("script")?.innerHTML).toContain("sombre");
   });
 

@@ -1,13 +1,11 @@
 "use client";
 
-import Link from "next/link";
 import { useState, type CSSProperties } from "react";
 import { Carte, type TraceCarte } from "@/components/carte/carte";
 import { useSuiviPosition } from "@/components/carte/position";
 import { Alerte } from "@/components/ui/alerte";
 import { Bouton } from "@/components/ui/bouton";
 import { Icone } from "@/components/ui/icones";
-import { MenuRapide } from "@/components/ui/menu-rapide";
 import type { Lieu } from "@/lib/data/trajet";
 import type { PointGps } from "@/lib/domain/trajet";
 import { lireReponseItineraire, MA_POSITION, nomPropose, pointDe, resumeCourt, urlItineraire, type Affichage, type Etape, type ResumeItineraire as Resume } from "./etapes";
@@ -29,8 +27,11 @@ export type ProprietesEcranCarte = {
   vers: PointGps | null;
 };
 
-/** Hauteur de l'en-tête (48 px + marge du haut) : le panneau latéral et les cadrages commencent dessous. */
-const SOUS_L_ENTETE = { "--haut-panneau": "calc(max(0.75rem, env(safe-area-inset-top)) + 3.75rem)" } as CSSProperties;
+/**
+ * La carte occupe l'écran sous la barre de l'appli (nom « explorateur » et menu, comme partout). Rangée de recherche
+ * (48 px + marges) en haut de la carte : le panneau latéral (grand écran) commence dessous.
+ */
+const SOUS_L_ENTETE = { "--haut-panneau": "4.5rem" } as CSSProperties;
 const BOITE = "pointer-events-auto rounded-xl border border-ligne bg-surface/96 text-encre shadow-md backdrop-blur-xl";
 
 function depuisTrajet(t: TrajetCharge): Affichage {
@@ -107,7 +108,7 @@ export function EcranCarte(p: Readonly<ProprietesEcranCarte>) {
   const traces = charge ? p.traces.filter((t) => t.id !== charge.id) : p.traces;
 
   return (
-    <div style={SOUS_L_ENTETE} className="fixed inset-0 z-0">
+    <div style={SOUS_L_ENTETE} className="fixed inset-x-0 top-(--hauteur-barre) bottom-0 z-0">
       <Carte
         classeConteneur="relative h-full w-full"
         meteo
@@ -139,11 +140,8 @@ export function EcranCarte(p: Readonly<ProprietesEcranCarte>) {
 
       <header
         data-obstacle-carte=""
-        className="pointer-events-none fixed inset-x-0 top-0 z-40 flex items-center gap-2 pt-[max(0.75rem,env(safe-area-inset-top))] pr-[max(0.75rem,env(safe-area-inset-right))] pl-[max(0.75rem,env(safe-area-inset-left))]"
+        className="pointer-events-none fixed inset-x-0 top-[calc(var(--hauteur-barre)+0.75rem)] z-40 flex items-center pr-[max(0.75rem,env(safe-area-inset-right))] pl-[max(0.75rem,env(safe-area-inset-left))]"
       >
-        <Link href="/" aria-label="Retour à l'accueil" className={`${BOITE} grid size-12 shrink-0 place-items-center no-underline`}>
-          <Icone nom="retour" taille={22} />
-        </Link>
         <button
           type="button"
           aria-haspopup="dialog"
@@ -154,16 +152,13 @@ export function EcranCarte(p: Readonly<ProprietesEcranCarte>) {
           <Icone nom="recherche" className="text-encre-3" />
           <span className="truncate">{arrivee ? arrivee.nom : "Où aller ?"}</span>
         </button>
-        <div className="pointer-events-auto ml-auto shrink-0">
-          <MenuRapide iconeSeule />
-        </div>
       </header>
 
       {choix && (
         <div
           role="status"
           data-obstacle-carte=""
-          className={`${BOITE} fixed top-[calc(max(0.75rem,env(safe-area-inset-top))+3.75rem)] right-[max(0.75rem,env(safe-area-inset-right))] left-[max(0.75rem,env(safe-area-inset-left))] z-40 flex items-center gap-2 py-1 pr-1 pl-4 md:right-auto md:w-[26rem]`}
+          className={`${BOITE} fixed top-[calc(var(--hauteur-barre)+4.5rem)] right-[max(0.75rem,env(safe-area-inset-right))] left-[max(0.75rem,env(safe-area-inset-left))] z-40 flex items-center gap-2 py-1 pr-1 pl-4 md:right-auto md:w-[26rem]`}
         >
           <span className="flex-1 font-medium">Touche la carte pour placer {choix === "depart" ? "le départ" : "l'arrivée"}.</span>
           <Bouton
