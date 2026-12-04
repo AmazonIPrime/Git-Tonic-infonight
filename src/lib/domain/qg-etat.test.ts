@@ -169,15 +169,23 @@ describe("état consolidé du QG", () => {
     it("après : alerte 30 min après la fin si rien n'a suivi, pas avant", () => {
       expect(cles({ ...situation, evenements: [pause] }, new Date(a("12:29")))).toEqual([`silence:${a("05:55")}`]);
       const etat = consoliderEtat(entrees({ ...situation, evenements: [pause] }), new Date(a("12:30")));
-      expect(etat.constats[0]).toMatchObject({ cle: `inactivite:${a("05:50")}`, message: "Aucun signe de vie depuis la fin de la pause (12:00 UTC)." });
+      expect(etat.constats[0]).toMatchObject({ cle: `inactivite:pause:${a("06:00")}`, message: "Aucun signe de vie depuis la fin de la pause (12:00 UTC)." });
       expect(etat.telephone.pause).toBeNull();
     });
 
     it("une reprise finit la pause plus tôt ; un signe de vie après la pause compte normalement", () => {
       const reprise = evenement("reprise", "08:00");
-      expect(cles({ ...situation, evenements: [pause, reprise] }, new Date(a("08:31")))[0]).toBe(`inactivite:${a("05:50")}`);
+      expect(cles({ ...situation, evenements: [pause, reprise] }, new Date(a("08:31")))[0]).toBe(`inactivite:pause:${a("06:00")}`);
       expect(cles({ ...checkin("12:10"), evenements: [pause] }, new Date(a("12:20")))).toEqual([]);
       expect(cles({ ...checkin("12:10"), evenements: [pause] }, new Date(a("12:40")))).toEqual([`inactivite:${a("12:10")}`]);
+    });
+
+    it("l'inactivité d'après la pause a sa propre clé : une prise en charge d'avant la pause ne la rend pas muette", () => {
+      const avant = cles({ ...situation }, new Date(a("06:30")));
+      const apres = cles({ ...situation, evenements: [pause] }, new Date(a("12:30")));
+      expect(avant).toEqual([`inactivite:${a("05:50")}`, `silence:${a("05:55")}`]);
+      expect(apres[0]).toBe(`inactivite:pause:${a("06:00")}`);
+      expect(apres).not.toContain(avant[0]);
     });
 
     it("borne une pause enregistrée trop longue à 12 h", () => {

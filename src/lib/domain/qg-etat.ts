@@ -154,7 +154,7 @@ function constatInactivite(dernier: SigneDeVie | null, pause: ReturnType<typeof 
   if (dernier === null || finPause === null || Date.parse(finPause) <= Date.parse(dernier.date)) return constatActivite(dernier, maintenant);
   const constat = constatActivite({ type: dernier.type, date: finPause }, maintenant);
   if (constat === null) return null;
-  return { ...constat, cle: `inactivite:${dernier.date}`, message: `Aucun signe de vie depuis la fin de la pause (${heure(finPause)}).` };
+  return { ...constat, cle: `inactivite:pause:${pause.pause.depuis}`, message: `Aucun signe de vie depuis la fin de la pause (${heure(finPause)}).` };
 }
 
 /* ------------------------------------------------------------------ Constats */
